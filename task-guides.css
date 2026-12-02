@@ -217,3 +217,23 @@
 }
 
 .workflow-requirements{padding:12px;margin:12px 0;border:1px solid #d5e3da;border-radius:8px;background:#f6faf7;font-size:12px}.workflow-requirements ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}.workflow-requirements li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;line-height:1.5}.workflow-requirements li>span:nth-child(2){flex:1;min-width:180px}.workflow-requirements .needs-input{color:#775523}.workflow-requirements .is-ready{color:#2c6e51}.workflow-requirements button{margin-left:auto}.workflow-requirements[hidden]{display:none!important}
+
+.workflow-dialog {width:min(700px,calc(100vw - 24px))}
+.workflow-dialog [data-workflow-intro]>p{font-size:19px;font-weight:650;line-height:1.4;color:#244e39}
+.workflow-dialog [data-project-resume]{margin:0 0 12px}
+.workflow-more,.workflow-outline,.workflow-explanation{margin-top:12px}
+.workflow-more summary,.workflow-outline summary,.workflow-context summary,.workflow-explanation summary,.workflow-coverage-details summary{cursor:pointer;padding:7px 0;font-size:12px;font-weight:600}
+.workflow-outline{margin:0 0 8px}
+.workflow-outline .workflow-stepper{margin:7px 0}
+.workflow-dialog .workflow-step-panel>header{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.workflow-dialog .workflow-step-status{flex:none;max-width:38%;margin:0;padding:2px 0;border:0;background:transparent;font-size:11px}
+.workflow-dialog .workflow-step-why{margin:4px 0}
+.workflow-dialog .workflow-context{padding:0;background:none;margin:12px 0 0}
+.workflow-dialog .workflow-requirements li>span:first-child{flex:1;min-width:130px}
+.workflow-dialog .workflow-actions{margin-top:8px}
+.workflow-dialog .workflow-more .workflow-cards{margin-top:6px}
+.workflow-dialog .workflow-navigation{margin-top:12px;padding-top:12px}
+.workflow-dialog .workflow-step-panel button:not(:disabled):focus-visible,.workflow-dialog summary:focus-visible,dialog [data-guide-return]:focus-visible{outline:3px solid #287f76;outline-offset:2px}
+dialog button[data-guide-return]{flex:0 1 auto;width:auto;height:auto;min-height:32px;margin-inline-start:auto;padding:5px 9px;border:1px solid #9dbbab;border-radius:5px;background:#fff;color:#245f44;font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;white-space:normal;cursor:pointer}
+@media(max-width:560px){.workflow-dialog .workflow-step-panel{padding:13px}.workflow-dialog .workflow-goal-heading{margin-bottom:8px}.workflow-dialog .workflow-stepper{grid-template-columns:1fr}.workflow-dialog .workflow-stepper button{flex-direction:row;align-items:center;min-height:36px}.workflow-dialog .workflow-navigation{position:sticky;bottom:-16px;background:#fff;padding:10px 0;z-index:1}.workflow-dialog .workflow-step-status{max-width:32%}}
+.workflow-scope-choice{margin:5px 0 8px;color:#365b49;font-size:12px;font-weight:600;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}

@@ -101,3 +101,7 @@
 .analysis-study-dialog .analysis-text-button{padding:8px 0;margin-top:12px;font-size:12px;color:#2c725a;text-decoration:underline;text-underline-offset:3px}
 .analysis-study-dialog select:focus-visible,.analysis-study-dialog button:focus-visible{outline:3px solid #79b69a;outline-offset:2px}
 .analysis-study-dialog [hidden],#drawing-dialog [hidden]{display:none!important}
+
+.analysis-scope-repairs{padding:10px 12px;border:1px solid #d5e1d7;border-radius:6px}
+.analysis-scope-repairs p{margin:0 0 8px}.analysis-scope-repairs[hidden],.analysis-scope-repairs button[hidden]{display:none!important}
+.analysis-repair-return{white-space:normal;overflow-wrap:anywhere;color:#20583f}

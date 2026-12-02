@@ -7,7 +7,8 @@ module.exports=async qa=>{
   PortalLayers.selectLayer(second.id);return {first:first.id,second:second.id,preview:preview.id,native:native.id,raster:raster.id};
  });
  const row=id=>p.locator('[data-added-row="'+id+'"]');
- const operations=await p.evaluate(ids=>Object.fromEntries(Object.entries(ids).map(([name,id])=>[name,Array.from(document.querySelectorAll('[data-added-row="'+id+'"] .added-actions [data-layer-action]')).map(b=>b.dataset.layerAction)])),ids);
+ const operations=await p.evaluate(ids=>Object.fromEntries(Object.entries(ids).map(([name,id])=>[name,Array.from(document.querySelector('[data-added-row="'+id+'"]').querySelectorAll('.layer-purpose-actions [data-layer-action]:not([hidden]),.added-actions [data-layer-action]')).map(b=>b.dataset.layerAction)])),ids);
+ ok(Object.values(operations).every(ids=>new Set(ids).size===ids.length),'Expanded layer settings do not repeat primary actions');
  ok(JSON.stringify(operations.first)===JSON.stringify(operations.second)&&['table','processing','statistics','export'].every(id=>operations.first.includes(id)),'Imported original formats expose the same analytical operations');
  ok(['preview','raster'].every(kind=>['statistics','chart','processing','quality','zones','export'].every(id=>!operations[kind].includes(id)))&&operations.native.includes('connect-engine')&&operations.native.includes('dependencies'),'Display menus omit analytical commands while offline native results offer repair actions');
  ok(await p.evaluate(id=>{const buttons=Array.from(document.querySelectorAll('[data-layer-actions-menu] [data-layer-action]'));const profile=PortalLayerActions.profile(id),expected=[...profile.data,...profile.map,...profile.management];return JSON.stringify(buttons.map(b=>b.dataset.layerAction))===JSON.stringify(expected)&&buttons.every(b=>b.dataset.layerId===id);},ids.second),'The ribbon renders the active role profile with explicit layer targets');

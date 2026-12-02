@@ -1,0 +1,64 @@
+/* Regression checks for browser scope recovery and restoring a saved Project. */
+const fs = require('fs');
+const path = require('path');
+module.exports = async qa => {
+  await qa.open();
+  const p = qa.page, resume = p.locator('.workspace-resume-project');
+  qa.ok(await resume.isHidden(), 'A fresh library has no misleading resume action');
+  const original = await p.evaluate(async () => {
+    const features = Array.from({length:1501}, (_,i) => turf.point([-80+i*.0001,36], {source_id:'original-'+i}));
+    const l = await PortalLayers.addGeoJSON('Scope Buildings', turf.featureCollection(features), {dataRole:'features'});
+    PortalProjects.open(); const name = document.querySelector('#project-name');
+    name.value='Scope 原始 records'; name.dispatchEvent(new Event('input'));
+    await PortalProjects.save();
+    document.querySelector('#map-project-dialog').close();
+    return {layerId:l.id,projectId:PortalProjects.current.id};
+  });
+  qa.ok(await resume.isHidden(), 'The open saved revision does not offer itself for replacement');
+  await p.reload();
+  await resume.waitFor({state:'visible'});
+  qa.ok((await resume.textContent()).includes('Scope 原始 records') && !(await p.evaluate(()=>PortalLayers.layers.size)), 'Reload offers the saved named Project without silently restoring layers');
+  await p.evaluate(()=>PortalI18n.setLocale('zh-CN'));
+  qa.ok((await resume.textContent()).includes('继续最近保存的项目 · Scope 原始 records'), 'Resume translates the action and preserves the Project name');
+  await p.evaluate(async()=>{await PortalLayers.addGeoJSON('Unsaved scratch',turf.featureCollection([turf.point([-80,36])]),{});});
+  await resume.click(); await p.locator('[data-project-answer=cancel]').click();
+  qa.ok(await p.evaluate(()=>PortalLayers.active.cfg.name==='Unsaved scratch'), 'Cancel preserves the unsaved map');
+  await resume.click(); await p.locator('[data-project-answer=discard]').click();
+  await p.waitForFunction(id=>PortalProjects.current.id===id&&!PortalProjects.busy,original.projectId);
+  qa.ok(await p.evaluate(()=>PortalLayers.active.cfg.name==='Scope Buildings'&&PortalLayers.active.data.features.length===1501),'Explicit resume restores all original records');
+  await p.evaluate(()=>{PortalI18n.setLocale('en');PortalAnalysis.open('spatial',{layerId:PortalLayers.active.id,scope:'all'});});
+  await p.locator('#analysis-operation').selectOption('centroid');
+  const tooLarge = async () => {
+    await p.locator('#analysis-run-spatial').click();
+    await p.waitForFunction(()=>!PortalAnalysis.busy&&/1,500/.test(PortalAnalysis.error));
+  };
+  await tooLarge();
+  qa.ok(await p.locator('#analysis-scope-repairs').isVisible() && !/zoom/i.test(await p.locator('#analysis-message').textContent()),'A real 1,501-record overlay limit opens recovery actions');
+  await p.locator('#analysis-repair-edit').click();
+  qa.ok(await p.locator('[data-dw-area-editor]').evaluate(el=>el.open&&el.contains(document.activeElement)),'The boundary action opens and focuses the normal area editor');
+  qa.ok(await p.locator('[data-analysis-scope-return=area]').isDisabled(),'Returning with an area requires an actual saved boundary');
+  await p.evaluate(async()=>{
+    const mask=turf.bboxPolygon([-80.00005,35.9999,-79.99985,36.0001]);
+    await PortalDataWorkspace.saveArea(PortalGISRange.value(mask,'Two points',{kind:'manual',crs:'EPSG:4326'}),'Two points');
+  });
+  await p.locator('[data-analysis-scope-return=area]').click();
+  await p.waitForFunction(()=>document.querySelector('#analysis-input-review').textContent.includes('2 input records'));
+  qa.ok(await p.locator('#analysis-scope').inputValue()==='area'&&await p.locator('#analysis-input-review').evaluate(e=>e.textContent.includes('2 input records')), 'Returning from an area reviews the same dataset restricted to the saved boundary');
+  await p.locator('#analysis-run-spatial').click();await p.waitForFunction(()=>!PortalAnalysis.busy&&PortalAnalysis.result?.features.length===2);
+  qa.ok(await p.evaluate(()=>PortalAnalysis.result.provenance.lineage[0].inputContract.recordMode==='area'),'The successful calculation records the restricted input');
+  await p.locator('#analysis-scope').selectOption('layer');await tooLarge();
+  await p.locator('#analysis-repair-box').click();
+  const strip=p.locator('[data-analysis-scope-return=selection]');
+  qa.ok(await strip.isDisabled() && await p.evaluate(()=>PortalGISSelection.active==='box'&&PortalLayers.active.cfg.name==='Scope Buildings'),'Box selection targets the original dataset and requires selected records');
+  await p.evaluate(()=>PortalGISSelection.selectMask(turf.bboxPolygon([-80.00005,35.9999,-79.99995,36.0001])));
+  await strip.click();
+  qa.ok(await p.locator('#analysis-scope').inputValue()==='selection' && /1 input records/.test(await p.locator('#analysis-input-review').textContent()),'Selected records return explicitly to the original analysis');
+  await p.locator('#analysis-run-spatial').click();await p.waitForFunction(()=>!PortalAnalysis.busy&&PortalAnalysis.result?.features.length===1);
+  qa.ok(await p.evaluate(()=>PortalAnalysis.result.provenance.lineage[0].inputContract.recordMode==='selection'),'The selection calculation uses exactly the selected original record');
+  await p.locator('#analysis-scope').selectOption('layer');await tooLarge();
+  await p.evaluate(()=>{const status=PortalNativeEngine.status;PortalNativeEngine.status=()=>({...status(),connected:true});});
+  await p.locator('#analysis-repair-native').click();
+  qa.ok(await p.locator('#native-task-form').isVisible() && !(await p.locator('#native-task-use-area').isChecked()) && await p.locator('#native-task-paths').inputValue()==='', 'Local recovery opens the real new-file task form without substituting a source or boundary');
+  qa.ok(!qa.errors.length,'Recovery journeys have no uncaught browser errors');
+  fs.writeFileSync(path.join(qa.out,'receipt.json'),JSON.stringify({checks:qa.checks,errors:qa.errors},null,2));
+};

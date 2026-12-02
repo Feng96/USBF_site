@@ -12,7 +12,7 @@ module.exports=async qa=>{
  const requests=[],responses=[];p.on('request',request=>{if(request.url().startsWith(n.endpoint))requests.push({url:request.url(),method:request.method(),body:request.postDataJSON?.()});});
  p.on('response',async response=>{if(response.url()===n.endpoint+'/v1/jobs/'+n.job.id+'/chart'&&response.ok())try{responses.push({body:response.request().postDataJSON(),result:await response.json()});}catch(_){}});
  const ready=()=>p.waitForFunction(()=>!PortalAnalysis.busy&&Array.from(document.querySelector('#analysis-chart-field')?.options||[]).some(o=>o.value==='height'));
- const commonOpen=async()=>{await p.locator('#toolbar-analysis-trigger').click();await p.locator('#toolbar-analysis-menu [data-layer-action=chart]').click();await ready();};
+ const commonOpen=async()=>{if(!await p.locator('#toolbar-analysis-trigger').isVisible())await p.locator('#workspace-tools-toggle').click();await p.locator('#toolbar-analysis-trigger').click();await p.locator('#toolbar-analysis-menu [data-layer-action=chart]').click();await ready();};
  await commonOpen();
  ok(await p.locator('#analysis-workspace').evaluate(d=>d.open)&&await p.locator('#analysis-tab-chart').getAttribute('aria-selected')==='true','The common Charts menu opens the existing analysis workspace for a native layer');
  const scatter=await p.locator('#analysis-chart-kind option[value=scatter]').evaluate(el=>({disabled:el.disabled,html:el.outerHTML}));

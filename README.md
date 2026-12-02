@@ -1,5 +1,9 @@
 # US Buildings
 
+Open [the building workspace](https://feng96.github.io/USBF_site/) and choose **Start a task** for a guided workflow. **Add data** opens the source catalog and file importer. **GIS tools** expands the map, selection, analysis and Project menus. The **?** button opens workspace help, data attribution and issue reporting.
+
+Choose **Save project** under the Project name to return to the same work later. The next time you visit in the same browser profile, **Continue recent Project** opens your latest saved Project.
+
 ## Native result handoff (1.21)
 
 A completed local task means its result file is ready. **Add to analysis layers**

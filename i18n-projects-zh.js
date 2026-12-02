@@ -1,6 +1,9 @@
 /* Project interface copy; project names, source records and document values stay opaque. */
 Object.assign(window.PortalTranslations['zh-CN'], Object.fromEntries(`
 Projects|项目
+Continue recent Project|继续最近保存的项目
+Last saved in this browser|上次在此浏览器保存
+Save before closing. You can reopen this Project in the same browser profile. A connected workspace also gets a .usbf.json file in Projects.|关闭前请保存。再次使用同一浏览器配置时，可以重新打开项目。如果已连接工作区文件夹，Projects 目录也会保存一份 .usbf.json 文件。
 Choose a USBF map file saved by this website.|请选择由本网站保存的 USBF 地图文件。
 This file is not a valid USBF map. Choose a .usbf.json file.|此文件不是有效的 USBF 地图，请选择 .usbf.json 文件。
 This map file has an invalid map position or coordinate system.|此地图文件的位置或坐标系无效。

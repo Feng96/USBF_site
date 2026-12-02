@@ -55,12 +55,9 @@
       title='3D models';content='<p data-i18n>The model list is loading. Try again in a moment.</p>';
     } else if(kind==='connections') {
       title='Add data';content='<p data-i18n>Choose a dataset, open a local file or paste a link to data.</p>';
-    } else if(kind==='help') {
-      title='Help';
-      content='<p data-i18n>Add data from the catalog, a public URL or a local file.</p><dl class="help-grid"><dt data-i18n>Layers</dt><dd>Choose a dataset; open its settings for opacity, source details and updates. Change colors or filter the buildings you want to see.</dd><dt data-i18n>Tools</dt><dd data-i18n>Open the attribute table, measure, draw an analysis boundary, calculate statistics, make charts or run spatial analysis.</dd><dt data-i18n>Analysis data</dt><dd data-i18n>Choose an area and a dataset, then view statistics or analyze it. Results describe that area. Use original data when a map layer only contains display tiles.</dd><dt data-i18n>3D models</dt><dd>Browse experimental US roofs and training references, or place your own OBJ / GLB using explicit units and a geographic anchor.</dd><dt>CRS</dt><dd data-i18n>Settings changes coordinate readouts and actual import / export conversions. The map renders in Web Mercator.</dd><dt data-i18n>Create map</dt><dd data-i18n>Save a PNG or PDF with title, legend, scale, north arrow and sources. PDF uses a readable paper layout.</dd><dt data-i18n>Download</dt><dd data-i18n>Export full loaded vector geometry, the buildings in your chosen area or the original raster. Use Save or open a map to keep local files, drawings and models for another day.</dd></dl>';
     } else {
-      title='About USBF';
-      content='<p data-i18n>An open GIS workspace for <strong data-i18n>building footprints, heights and roof models</strong>.</p><p>USBF reads our current Source Cooperative publication and checks for updates automatically. Inspect published footprints, inherited GBA heights and recorded edit attributes, or compare other datasets. Models contains experimental US roofs and actual 3DBAG training references.</p><p>Created for Yinan Feng.</p><a class="primary-button" href="https://feng96.github.io/research-daily/" target="_blank" rel="noopener">Research updates '+icon('external')+'</a>';
+      window.PortalWorkspaceHelp.open(kind==='help'?'help':'about');
+      return;
     }
     $('#dialog-title').textContent=title;$('#dialog-eyebrow').textContent=eyebrow;$('#dialog-content').innerHTML=content;
     if(!$('#workspace-dialog').open)$('#workspace-dialog').showModal();
@@ -304,7 +301,7 @@
     var sources={},baseLayers=[{id:'background',type:'background',paint:{'background-color':'#e9ede4'}}];
     Object.keys(basemaps).forEach(function(k){var b=basemaps[k];if(!b.url)return;sources['base-'+k]={type:'raster',tiles:[b.url],tileSize:256,maxzoom:b.maxZoom,attribution:b.attribution};baseLayers.push({id:'base-'+k,type:'raster',source:'base-'+k,layout:{visibility:k===activeBasemap?'visible':'none'},paint:{'raster-fade-duration':0}});});
     maplibregl.setWorkerCount(2);
-    map=new maplibregl.Map({container:'map',style:{version:8,sources:sources,layers:baseLayers},center:[-98.5,39.5],zoom:4,minZoom:2,maxZoom:20,maxPitch:60,attributionControl:false,renderWorldCopies:false,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true}});
+    map=new maplibregl.Map({container:'map',style:{version:8,glyphs:new URL('fonts/',document.baseURI).href+'{fontstack}/{range}.pbf',sources:sources,layers:baseLayers},center:[-98.5,39.5],zoom:4,minZoom:2,maxZoom:20,maxPitch:60,attributionControl:false,renderWorldCopies:false,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true}});
     var styleReady=new Promise(function(resolve){map.once('style.load',resolve);});
     map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
     map.addControl(new maplibregl.ScaleControl({maxWidth:80,unit:'metric'}),'bottom-left');

@@ -6,8 +6,8 @@ module.exports=async qa=>{
  const ready=async()=>{await p.evaluate(()=>PortalAnalysis.whenReady());await p.waitForFunction(()=>!PortalAnalysis.busy);const error=await p.evaluate(()=>PortalAnalysis.error);if(error)throw Error(error);};
  try{
   await qa.open();
-  qa.ok(await p.locator('.ribbon button').first().getAttribute('data-add-data')!==null,'Add data remains the first primary action');
-  qa.ok(await p.locator('[data-explorer-choose]').first().isVisible(),'The national map offers a direct place chooser');
+  qa.ok(await p.locator('.toolbar-shortcuts [data-add-data]').isVisible(),'Add data stays directly available in the quick toolbar');
+  qa.ok(await p.locator('[data-explorer-choose]:visible').count()>0,'The national map offers a direct place chooser');
   qa.ok(qa.requests.filter(u=>u.includes('geocoding.geo.census.gov')).length===0,'Opening the site does not contact an address service');
   const layer=await qa.addBuildings();await p.waitForFunction(()=>PortalInventory.rows.length>0);
   await p.locator('#place-search').fill('Seattle');await p.waitForTimeout(150);
@@ -71,7 +71,7 @@ module.exports=async qa=>{
   await qa.screenshot('map-output-desktop.png');await close('[data-close-composer]');
   await p.setViewportSize({width:390,height:844});await p.evaluate(()=>{PortalModels.hide();});
   qa.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'The beginner map remains within a phone viewport');
-  await p.locator('#workspace-tools-menu summary').click();await qa.screenshot('tools-mobile.png');await p.locator('.tools-popover [data-workspace-tool=statistics]').click();await ready();
+  if(!await p.locator('#toolbar-analysis-trigger').isVisible())await p.locator('#workspace-tools-toggle').click();await p.locator('#toolbar-analysis-trigger').click();await qa.screenshot('tools-mobile.png');await p.locator('.tools-popover [data-workspace-tool=statistics]').click();await ready();
   qa.ok(await p.locator('#analysis-workspace').evaluate(e=>e.scrollWidth<=e.clientWidth),'Automatic statistics fit a phone without horizontal scrolling');await qa.screenshot('statistics-mobile.png');
   qa.ok(!qa.errors.length,'No uncaught application errors in the beginner workflows');
   const result={passed:true,fixtureNetwork:true,checks:qa.checks.slice(start),errors:qa.errors,consoleErrors:qa.consoleErrors};fs.writeFileSync(path.join(qa.out,'wave1.json'),JSON.stringify(result,null,2));console.log('WAVE1_PASS',result.checks.length);return result;

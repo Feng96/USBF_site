@@ -36,12 +36,16 @@
   function featureWord(s=snapshot){return s?.provenance.featureRole==='buildings'?'buildings':'features';}
   function save(name,data,type){const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000);}
   function csv(rows){return rows.map(row=>row.map(v=>{let s=v===null||v===undefined?'':typeof v==='object'?JSON.stringify(v):String(v);if(typeof v==='string'&&/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';}).join(',')).join('\r\n');}
+  const overBudget=s=>/1,500|50,000 feature pairs|20,000 records|too many (?:separate polygons|buildings)|vertices|geometry budget|analysis limits|exceeds.*records|more.*records/i.test(s);
+  const noRecords=s=>/no (?:workset |selected )?records|no features|no data in/i.test(s);
+  const ui=s=>root.PortalI18n?.t(s)||s;
+  let scopeHandoff=null;
   function friendlyError(error){
     const s=error?.message||'The tool could not finish. Try again.';
     if(error?.name==='AbortError')return 'Cancelled.';
-    if(/1,500|50,000 feature pairs|20,000 records|vertices|analysis limits|exceeds.*records|more.*records/i.test(s))return 'There is too much data for this calculation. Zoom in, choose a smaller study area, or select one building.';
+    if(overBudget(s))return 'This input exceeds the browser calculation limit. Choose fewer records in this dataset or use the original file in a local task.';
     if(/finish loading|fresh snapshot/i.test(s))return 'Buildings are still loading. Wait a moment, then try again.';
-    if(/No records|No data in/i.test(s))return 'No features are available in this area. Search for a place or zoom into a neighborhood, then try again.';
+    if(noRecords(s))return 'This dataset has no records in the chosen scope. Choose a different saved area or select records from this dataset.';
     if(/Original vector geometry|display fragments|PMTiles\/MVT/i.test(s))return 'This layer shows display tiles. Add the original outlines to count buildings, measure areas or use spatial tools.';
     if(/invalid geometry|invalid.*coordinates|unsupported.*geometry/i.test(s))return 'Some outlines cannot be used by this tool. Try another area or check the original file.';
     if(/EPSG:4326/i.test(s))return 'The coordinates do not match the map. Check the source coordinate system when adding this file.';
@@ -49,6 +53,56 @@
     return s;
   }
   function message(text,error=false){$('message').textContent=text;$('message').classList.toggle('analysis-error',error);$('message').hidden=!text;$('return-map').hidden=!error;}
+  function updateRepairs(){
+    const box=$('scope-repairs'),l=layer(),D=root.PortalDataWorkspace,scope=$('scope').value;
+    const usable=!!l&&(D.ready(l)||native(l)),area=D.area(),count=l?root.PortalGISSelection.count(l):0;
+    const needsArea=scope==='area'&&!area,needsSelection=scope==='selection'&&!count;
+    box.hidden=busy||!usable||!(overBudget(lastError)||noRecords(lastError)||needsArea||needsSelection);
+    if(box.hidden)return;
+    $('repair-hint').textContent=ui(needsArea?'Choose or save a boundary, then return here to review the input.':needsSelection?'Select records from this dataset, then return here to review them.':'Review the input count before running the calculation again.');
+    const existing=$('repair-area');existing.hidden=!area||scope==='area';
+    if(!existing.hidden)existing.textContent=ui('Use saved area')+' · '+area.cfg.name;
+    const selected=$('repair-selection');selected.hidden=!count||scope==='selection';
+    if(!selected.hidden)selected.textContent=ui('Use selected records')+' ('+count.toLocaleString()+')';
+    $('repair-box').hidden=native(l)&&!root.PortalNativeResults?.supported(l);
+    const engine=root.PortalNativeEngine?.status();
+    const local=$('repair-native');local.hidden=!overBudget(lastError)||native(l)||scope==='selection'||!engine||engine.supported===false;
+    if(!local.hidden)local.textContent=ui(engine.connected?'Choose an original file for a local task':'Connect local engine');
+  }
+  function chooseScope(value){
+    $('scope').value=value;$('scope').dispatchEvent(new Event('change',{bubbles:true}));
+    $('input-review').setAttribute('tabindex','-1');$('input-review').focus();
+  }
+  function clearHandoff(){scopeHandoff?.button.remove();scopeHandoff=null;}
+  function refreshHandoff(){
+    if(!scopeHandoff)return;
+    const h=scopeHandoff,l=root.PortalLayers.layers.get(h.layer.id);
+    if(root.PortalProjects?.current?.id!==h.projectId||l!==h.layer||l.data!==h.data){clearHandoff();return;}
+    const a=root.PortalDataWorkspace.area(),n=root.PortalGISSelection.count(l),byArea=h.mode==='area';
+    const valid=byArea?!!a:root.PortalLayers.active===l&&n>0;
+    h.button.disabled=!valid;
+    h.button.textContent=ui(byArea?'Return to analysis with this area':'Return to analysis with selected records')+(valid?' · '+(byArea?a.cfg.name:n.toLocaleString()):'');
+  }
+  function startHandoff(mode){
+    const l=layer();if(!l)return;
+    clearHandoff();dialog.close();
+    let mount;
+    if(mode==='area'){
+      root.PortalDataWorkspace.open({layer:l,focus:'area'});
+      mount=document.querySelector('[data-dw-area-editor]').closest('section');
+    }else{
+      root.PortalLayers.selectLayer(l.id);root.PortalGISSelection.start('box');
+      mount=document.querySelector('.gis-selection-strip');
+    }
+    const button=document.createElement('button');button.type='button';button.className='analysis-repair-return';button.dataset.analysisScopeReturn=mode;
+    scopeHandoff={mode,button,layer:l,data:l.data,projectId:root.PortalProjects?.current?.id,tab};
+    button.onclick=()=>{
+      refreshHandoff();const h=scopeHandoff;if(!h||h.button.disabled)return;
+      clearHandoff();if(mode==='selection')root.PortalGISSelection.cancel();else root.PortalDataWorkspace.hide();
+      open(h.tab,{layerId:l.id,scope:mode,auto:false});$('input-review').setAttribute('tabindex','-1');$('input-review').focus();
+    };
+    mount.append(button);refreshHandoff();
+  }
   function updateFreshness(){
     if(!dialog)return;
     const changed=!!snapshot&&binding!==inputBinding();$('changed').hidden=!changed;
@@ -57,7 +111,7 @@
   function setBusy(on){
     busy=on;dialog.setAttribute('aria-busy',String(on));
     dialog.querySelectorAll('button:not([data-analysis-close]):not([data-analysis-cancel]),select,input').forEach(el=>el.disabled=on);
-    $('cancel').hidden=!on;
+    $('cancel').hidden=!on;if(on)$('scope-repairs').hidden=true;
     if(!on){updateScope();updateOperation();updateButtons();updateFreshness();}
   }
   function aborted(){const error=Error('Cancelled.');error.name='AbortError';return error;}
@@ -74,7 +128,7 @@
   }
   function progress(done,total){if(Number.isFinite(done)&&Number.isFinite(total)&&total>0)message('Calculating… '+Math.round(done/total*100)+'%');}
   function clearProducts(){summary=null;lastStats=null;lastChart=null;lastResult=null;$('overview').innerHTML='';$('stats-result').innerHTML='';$('geometry-result').innerHTML='';$('chart-result').innerHTML='';$('spatial-result').innerHTML='';}
-  function clearSnapshot(){invalidate();snapshot=null;binding=null;clearProducts();$('snapshot').hidden=true;$('changed').hidden=true;updateButtons();}
+  function clearSnapshot(){invalidate();lastError='';message('');snapshot=null;binding=null;clearProducts();$('snapshot').hidden=true;$('changed').hidden=true;updateButtons();}
   function fieldsForSource(){
     const l=layer();if(!l)return [];if(native(l))return (nativeSchemas.get(l)?.columns||[]).filter(c=>c.scalar).map(c=>c.name);
     return Array.from(new Set([...(l.fields||[]),...l.data?.features.slice(0,200).flatMap(f=>Object.keys(f.properties||{}))||[]]));
@@ -114,18 +168,21 @@
     if((old&&old!==$('layer').value)||($('scope').value==='study-area'&&oldArea&&!layers.has(oldArea))){clearSnapshot();autoPending=tab==='stats'&&dialog.open;}
     updateScope();if(!snapshot)populateFields();updateFreshness();maybeAuto();
   }
-  let scopeReview=0;
+  let scopeReview=0,scopeReviewController;
   function updateScope(){
     if(!dialog||busy)return;
     const l=layer(),D=root.PortalDataWorkspace,previous=$('scope').value;
     $('purpose').innerHTML=root.PortalLayerPurpose?.analysisMarkup(l)||'';$('source-note').textContent=sourceNote(l);$('tile-preview').hidden=true;$('original-data').hidden=false;$('original-data').textContent='Manage data & scope';$('return-map').hidden=!lastError;
     fillSelect('scope',[['layer','All workset records'],['selection','Selected workset records'],['area','Workset records in saved study area']],['layer','selection','area'].includes(previous)?previous:(D.defaultMode(l)==='selection'?'selection':'layer'));
     $('study-wrap').hidden=true;$('study-note').hidden=true;$('capture').disabled=!available();$('scope').disabled=!D.ready(l)&&!native(l);updateButtons();
+    scopeReviewController?.abort();
     const revision=++scopeReview,review=$('input-review');if(native(l)){const state=root.PortalNativeEngine.status(),count=$('scope').value==='selection'?root.PortalNativeResults.count(l):nativeSchemas.get(l)?.records??l.cfg.nativeSource.recordCount;review.textContent=l.cfg.name+' · '+(l.cfg.nativeSource.format||'GeoParquet')+'\n'+root.PortalI18n.t(D.recordLabel($('scope').value))+' · '+($('scope').value==='area'?root.PortalI18n.t('The saved area count is calculated when preparing input.'):Number(count||0).toLocaleString('en-US')+' '+root.PortalI18n.t('input records'))+'\n'+root.PortalI18n.t(state.connected?'Complete local data · original values are retained':'Connect the workspace containing the full native result.');return;}if(!D.ready(l)){review.textContent='Create a fixed analysis workset in Data & scope first.';return;}
-    D.records(l,$('scope').value).then(items=>{if(revision===scopeReview)review.textContent=l.cfg.name+' · '+D.describe(l).format+'\n'+root.PortalI18n.t(D.recordLabel($('scope').value))+' · '+items.length.toLocaleString('en-US')+' '+root.PortalI18n.t('input records')+'\n'+root.PortalI18n.t(D.coverage(l));}).catch(e=>{if(revision===scopeReview)review.textContent=e.message;});
+    scopeReviewController=new AbortController();review.textContent=ui('Counting input records…');
+    D.records(l,$('scope').value,{signal:scopeReviewController.signal}).then(items=>{if(revision===scopeReview)review.textContent=l.cfg.name+' · '+D.describe(l).format+'\n'+root.PortalI18n.t(D.recordLabel($('scope').value))+' · '+items.length.toLocaleString('en-US')+' '+root.PortalI18n.t('input records')+'\n'+root.PortalI18n.t(D.coverage(l));}).catch(e=>{if(revision===scopeReview)review.textContent=e.message;});
   }
   function updateButtons(){
     if(!dialog||busy)return;
+    updateRepairs();
     const can=available(),c=A().capabilities(layer());
     $('run-stats').disabled=!can||native(layer())||!$('numeric-field').value;$('run-groups').disabled=!can||native(layer())||!$('group-field').value;
     $('run-geometry').disabled=!can||native(layer())||!c.geometryAnalysis;$('run-chart').disabled=!can||!$('chart-field').value;
@@ -325,6 +382,7 @@
       '<div class="analysis-tabs" role="tablist" aria-label="Data tools" data-i18n-aria-label><button type="button" role="tab" id="analysis-tab-stats" data-analysis-tab="stats" aria-controls="analysis-panel-stats" data-i18n>Statistics</button><button type="button" role="tab" id="analysis-tab-spatial" data-analysis-tab="spatial" aria-controls="analysis-panel-spatial" data-i18n>Spatial tools</button><button type="button" role="tab" id="analysis-tab-chart" data-analysis-tab="chart" aria-controls="analysis-panel-chart" data-i18n>Charts</button></div>',
       '<div class="analysis-body"><section class="analysis-inputs"><div class="analysis-grid"><label data-i18n>Dataset<select id="analysis-layer"></select></label><label data-i18n>Input records<select id="analysis-scope"></select></label><label id="analysis-study-wrap" hidden data-i18n>Study area<select id="analysis-study-area"></select></label></div><p id="analysis-study-note" class="analysis-note" hidden data-i18n>Whole buildings touching or overlapping this area are included. Outlines are kept intact.</p><div id="analysis-input-review" class="input-scope-review" aria-live="polite"></div><div id="analysis-purpose"></div><p id="analysis-source-note" class="analysis-note" data-i18n-system></p><div class="analysis-input-actions"><button type="button" id="analysis-capture" class="analysis-text-button" data-i18n>Prepare input snapshot</button><button type="button" id="analysis-original-data" hidden data-i18n-system>Open original building data</button></div><details id="analysis-tile-preview" hidden><summary data-i18n>Preview displayed fields</summary><label id="analysis-tile-optin-wrap" class="analysis-optin"><input id="analysis-tile-optin" type="checkbox" data-i18n> Use map display samples. These can contain parts of the same building.</label></details></section>',
       '<p id="analysis-message" class="analysis-message" role="status" aria-live="polite" hidden data-i18n-system></p><button type="button" id="analysis-cancel" data-analysis-cancel hidden data-i18n>Cancel</button><button type="button" id="analysis-return-map" class="analysis-text-button" hidden data-i18n>Return to map</button>',
+      '<section id="analysis-scope-repairs" class="analysis-scope-repairs" hidden><p id="analysis-repair-hint"></p><div class="analysis-actions"><button type="button" id="analysis-repair-area"></button><button type="button" id="analysis-repair-selection"></button><button type="button" id="analysis-repair-edit" data-i18n>Choose or draw a study area</button><button type="button" id="analysis-repair-box" data-i18n>Box-select records on the map</button><button type="button" id="analysis-repair-native"></button></div></section>',
       '<p id="analysis-changed" class="analysis-warning" hidden data-i18n-system></p>',
       '<section id="analysis-snapshot" class="analysis-snapshot" hidden><strong id="analysis-snapshot-name"></strong><p id="analysis-snapshot-scope" data-i18n-system></p><span id="analysis-snapshot-time" class="analysis-note"></span><p id="analysis-snapshot-limit" class="analysis-warning" hidden data-i18n>Some data was unavailable. Results cover the available features only.</p><details><summary data-i18n>Data source and area</summary><dl id="analysis-snapshot-provenance" class="analysis-source-facts"></dl><button type="button" id="analysis-snapshot-download" class="analysis-text-button" data-i18n>Download source details</button></details></section>',
       '<section id="analysis-panel-stats" role="tabpanel" aria-labelledby="analysis-tab-stats"><div id="analysis-overview"></div><p id="analysis-overview-note" class="analysis-note" data-i18n-system></p><details class="analysis-more-statistics"><summary data-i18n>Explore a field</summary><div class="analysis-grid"><div><label data-i18n>Numeric value<select id="analysis-numeric-field"></select></label><button type="button" id="analysis-run-stats" data-i18n>Calculate</button></div><div><label data-i18n>Group by<select id="analysis-group-field"></select></label><button type="button" id="analysis-run-groups" data-i18n>Count groups</button></div></div><div class="analysis-actions"><button type="button" id="analysis-run-geometry" data-i18n>Measure outlines</button></div><div id="analysis-stats-result" class="analysis-result"></div><div id="analysis-geometry-result" class="analysis-result"></div></details><div class="analysis-actions"><button type="button" id="analysis-stats-download" data-i18n>Download statistics</button><button type="button" id="analysis-data-download" hidden data-i18n>Download buildings</button></div></section>',
@@ -340,6 +398,15 @@
     $('study-area').onchange=()=>{clearSnapshot();populateFields();autoPending=false;};
     $('tile-optin').onchange=()=>{clearSnapshot();updateScope();populateFields();};
     $('capture').onclick=()=>job(tab==='stats'?refreshStatistics:prepare);
+    $('repair-area').onclick=()=>chooseScope('area');$('repair-selection').onclick=()=>chooseScope('selection');
+    $('repair-edit').onclick=()=>startHandoff('area');$('repair-box').onclick=()=>startHandoff('selection');
+    $('repair-native').onclick=async()=>{
+      try{
+        if(root.PortalNativeEngine.status().connected)await root.PortalTasks.open({view:'new',useArea:$('scope').value==='area'});
+        else await root.PortalDeviceSettings.open('engine');
+        if(dialog.open)dialog.close();
+      }catch(e){message(friendlyError(e),true);}
+    };
     $('original-data').onclick=()=>{dialog.close();root.PortalDataWorkspace.open({layer:layer()});};
     $('run-stats').onclick=()=>{const field=$('numeric-field').value;remember();job(async signal=>{await prepare(signal);await renderOverview(signal);await statistics(signal,field);});};
     $('run-groups').onclick=()=>{const field=$('group-field').value;remember();job(async signal=>{await prepare(signal);groups(field,signal);});};
@@ -353,6 +420,8 @@
     $('chart-png').onclick=()=>job(async signal=>{const image=await chartImage();currentJob(signal);save('building-chart.png',image.blob);chartOutput('downloaded','png');});
     $('spatial-download').onclick=()=>lastResult&&save('analysis-result.geojson',JSON.stringify(lastResult),'application/geo+json');$('spatial-add').onclick=()=>job(addResult);
     dialog.addEventListener('click',e=>{if(e.target.closest('[data-analysis-add-result]'))job(addResult);if(e.target.closest('[data-analysis-download-result]'))$('spatial-download').click();});
+    for(const event of ['portal-bulk-selection-changed','portal-data-context-changed','portal-project-state-changed','portal-language-changed','portal-layers-changed'])document.addEventListener(event,refreshHandoff);
+    document.addEventListener('click',e=>{if(scopeHandoff&&e.target.closest(scopeHandoff.mode==='area'?'[data-dw-close]':'[data-gis-stop]'))clearHandoff();});
     document.addEventListener('portal-layers-changed',refreshLayers);['portal-style-changed','portal-selection-changed','portal-bulk-selection-changed','portal-data-context-changed','portal-language-changed'].forEach(e=>document.addEventListener(e,()=>{updateScope();updateFreshness();if(!snapshot)populateFields();}));
     document.addEventListener('portal-native-engine-changed',()=>{if(native(layer())){const engine=root.PortalNativeEngine.status(),workspace=engine.information?.workspace?.id||engine.information?.workspaceId;if(!engine.connected||workspace!==layer().cfg.nativeSource.workspaceId){clearSnapshot();message('Connect the workspace containing the full native result.',true);}updateScope();updateFreshness();}});
     root.portal?.map.on('moveend',updateFreshness);
@@ -362,6 +431,7 @@
     switchTab(tab);refreshLayers();updateOperation();updateButtons();
   }
   function open(name='stats',options={}){
+    clearHandoff();
     const requested=options.layerId?root.PortalLayers.layers.get(options.layerId):root.PortalLayers.active;if(options.resume&&dialog&&lastChart&&requested===layer()&&snapshot&&binding===inputBinding()&&(!options.scope||root.PortalDataWorkspace.normalize(options.scope)===root.PortalDataWorkspace.normalize($('scope').value))){switchTab(name);if(!dialog.open)dialog.showModal();updateFreshness();return activeJob;}if(native(requested)&&!['chart','charts'].includes(name))return root.PortalTaskGuides.open('count',{layerId:requested.id,mode:root.PortalDataWorkspace.normalize(options.scope||'all')});if(!native(requested)&&!root.PortalDataWorkspace.ready(requested)){root.PortalDataWorkspace.open({layer:requested,intent:name});return activeJob;}
     ensure();refreshLayers();
     if(options.layerId&&root.PortalLayers.layers.has(options.layerId)){$('layer').value=options.layerId;clearSnapshot();}

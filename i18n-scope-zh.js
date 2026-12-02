@@ -93,5 +93,17 @@ Partial live cache|实时缓存覆盖不完整
 Loading limits: 20,000 records, 64 parts and 96 MiB. Spatial overlays: up to 1,500 input records.|加载上限为 20,000 条记录、64 个分块及 96 MiB；空间叠加最多处理 1,500 条输入记录。
 input records|明确指定的输入记录
 Save the study area and load an analysis workset before selecting original buildings.|选择原始建筑前，请先保存研究区并加载分析数据集。
+This input exceeds the browser calculation limit. Choose fewer records in this dataset or use the original file in a local task.|当前输入超出浏览器计算上限。请在此数据集中缩小处理范围，或在本地任务中使用原始文件。
+This dataset has no records in the chosen scope. Choose a different saved area or select records from this dataset.|此数据集在所选范围内没有记录。请选择另一个已保存的研究区，或从此数据集中选择记录。
+Choose or save a boundary, then return here to review the input.|选择或保存研究区边界，然后返回这里核对输入。
+Select records from this dataset, then return here to review them.|请从此数据集中选择记录，然后返回这里核对输入。
+Review the input count before running the calculation again.|再次运行前，请核对输入记录数。
+Use saved area|使用已保存的研究区
+Use selected records|使用已选记录
+Choose or draw a study area|选择或绘制研究区
+Box-select records on the map|在地图上框选记录
+Return to analysis with this area|使用此研究区返回分析
+Return to analysis with selected records|使用已选记录返回分析
+Choose an original file for a local task|为本地任务选择原始文件
 Drag a box to define the boundary|拖动矩形以定义边界
 `.trim().split('\n').map(row=>{const i=row.indexOf('|');return [row.slice(0,i),row.slice(i+1)];})));

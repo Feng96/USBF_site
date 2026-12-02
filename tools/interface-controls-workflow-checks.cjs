@@ -1,7 +1,40 @@
 /* Use the parent's retained browser; no additional browser processes. */
 const fs=require('fs');
 module.exports=async qa=>{
- const p=qa.page,{ok}=qa;await qa.open('?empty=1');
+ const p=qa.page,{ok}=qa;await qa.open('');
+ const gis=p.locator('#workspace-tools-toggle'),groups=p.locator('#workspace-tool-groups'),help=p.locator('header .workspace-help-button');
+ const shortcuts=p.locator('.toolbar-shortcuts'),active=()=>p.evaluate(()=>document.activeElement.id);
+ ok(await shortcuts.locator('button:visible').count()===3&&await shortcuts.locator('[data-task-guides]').isVisible()&&await shortcuts.locator('[data-add-data]').isVisible()&&await groups.isHidden()&&await gis.getAttribute('aria-expanded')==='false','First entry shows three quick actions with the seven advanced tool groups folded');
+ await help.focus();await p.keyboard.press('Enter');
+ await p.locator('#workspace-dialog[open] [data-about-release] summary').click();
+ await p.locator('[data-release-facts] dd').first().waitFor();
+ ok((await p.locator('[data-release-facts]').textContent()).includes('CONUS48+DC')&&await p.locator('[data-rights-link]').isVisible(),'Header help opens a keyboard-accessible dialog with catalog coverage and source attribution');
+ await p.keyboard.press('Escape');
+ ok(await help.evaluate(el=>document.activeElement===el),'Escape returns focus from header help to its visible opener');
+ await shortcuts.locator('[data-task-guides]').click();await p.locator('#task-guides-dialog[open]').waitFor();
+ ok(await p.locator('#task-guides-dialog [data-workflow]:visible').count()>0,'The main task shortcut opens the actual goal chooser');
+ await p.keyboard.press('Escape');
+ await shortcuts.locator('[data-add-data]').click();await p.locator('#data-dialog[open]').waitFor();
+ ok(await p.locator('#source-tab-catalog').isVisible(),'Add data opens the actual import and catalog dialog');
+ await p.keyboard.press('Escape');
+ await gis.focus();await p.keyboard.press('Space');
+ ok(await groups.isVisible()&&await gis.getAttribute('aria-expanded')==='true'&&await groups.locator('summary:visible').count()===7,'Space expands every GIS tool group and updates aria-expanded');
+ await p.keyboard.press('Tab');ok(await active()==='toolbar-data-trigger','Tab from GIS tools enters the first group');
+ await p.keyboard.press('ArrowDown');ok(await p.evaluate(()=>document.activeElement.matches('#toolbar-data-menu [data-add-data]')),'ArrowDown enters the first enabled data command');
+ await p.keyboard.press('End');ok(await p.evaluate(()=>document.activeElement.matches('#toolbar-data-menu [data-task-guides]')),'End reaches the last visible data command');
+ await p.keyboard.press('ArrowRight');ok(await p.evaluate(()=>document.activeElement.matches('#toolbar-map-menu [data-workspace-tool=map]')),'ArrowRight moves focus and opens the adjacent map menu');
+ await p.keyboard.press('Escape');ok(await active()==='toolbar-map-trigger'&&await groups.locator('details[open]').count()===0,'Escape closes a menu and returns focus to its group');
+ await gis.click();await gis.click();await p.reload();await p.waitForFunction(()=>window.portal?.ready);
+ ok(await groups.isVisible(),'A selected expanded GIS toolbar survives a page reload');
+ await p.setViewportSize({width:390,height:844});await gis.click();await qa.screenshot('first-run-mobile.png');
+ ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.compact-toolbar').getBoundingClientRect().height<76),'Collapsed GIS tools preserve map space at phone width');
+ await gis.click();await p.locator('#toolbar-project-trigger').click();
+ const popup=await p.locator('#toolbar-project-menu').boundingBox();ok(popup.x>=0&&popup.x+popup.width<=390&&popup.y+popup.height<=844,'Touch-sized project menu fits the phone viewport');
+ await p.locator('#toolbar-project-menu [data-modal=help]').click();await p.locator('#workspace-dialog[open]').waitFor();
+ await p.locator('[data-help-start]').click();await p.locator('#task-guides-dialog[open]').waitFor();
+ ok(await p.locator('#workspace-dialog').isHidden()&&await p.locator('#task-guides-dialog [data-workflow]:visible').count()>0,'Help hands off directly to the same guided goal chooser');
+ await p.keyboard.press('Escape');await p.setViewportSize({width:1440,height:960});
+
  await p.waitForFunction(()=>window.PortalInterface&&PortalInterface.panels.every(row=>!document.querySelector(row.selector)||document.querySelector(row.selector).querySelector('[data-interface-close="'+row.id+'"]')));
  ok(await p.evaluate(()=>PortalInterface.panels.length===20),'The registry covers all workspace panels and map toolboxes with close controls');
  const selected=await p.evaluate(()=>{portal.selectFeature(portal.data.features[0].id,false);return portal.selected;});
@@ -18,7 +51,7 @@ module.exports=async qa=>{
  await p.evaluate(()=>PortalInterface.set('navigation','hide'));
  await p.evaluate(()=>{document.querySelector('.map-controls').hidden=false;document.querySelector('.map-controls').classList.add('interface-qa-updated');});
  ok(await p.evaluate(()=>getComputedStyle(document.querySelector('.map-controls')).display==='none'),'A later map UI update cannot resurrect explicitly hidden navigation controls');
- await p.locator('[data-interface-open]').first().click();await p.locator('#interface-panel').waitFor({state:'visible'});
+ await p.locator('#toolbar-interface-trigger').click();await p.locator('#toolbar-interface-menu [data-interface-open]').click();await p.locator('#interface-panel').waitFor({state:'visible'});
  await p.locator('[data-interface-toggle=navigation]').check();
  ok(await p.evaluate(()=>PortalInterface.visible('navigation')),'Interface reopens a closed toolbox in one action');
  await p.locator('[data-interface-sidebar=models]').click();
@@ -38,10 +71,9 @@ module.exports=async qa=>{
  await p.locator('[data-interface-reset]').click();
  await qa.screenshot('interface-controls-desktop.png');
  await p.setViewportSize({width:390,height:844});
- ok(await p.evaluate(()=>document.querySelector('.gis-ribbon').getBoundingClientRect().height<=76),'The phone toolbar stays in one compact row and preserves usable map height');
- await p.evaluate(()=>{const ribbon=document.querySelector('.gis-ribbon');ribbon.scrollLeft=ribbon.scrollWidth;});
- ok(await p.evaluate(()=>{const r=document.querySelector('[data-interface-open]').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;}),'Interface stays reachable while other tool groups scroll horizontally');
- await p.evaluate(()=>{document.querySelector('.gis-ribbon').scrollLeft=0;});
+ await p.locator('[data-interface-dismiss]').click();await gis.click();ok(await groups.isHidden(),'Phone GIS tools collapse after working with panels');
+ await gis.click();await p.locator('#toolbar-interface-trigger').click();await p.locator('#toolbar-interface-menu [data-interface-open]').click();
+ ok(await p.locator('#interface-panel').isVisible(),'Interface is reachable from the expanded phone toolbar');
  await p.locator('#interface-language').selectOption('zh-CN');
  ok(await p.evaluate(()=>{const r=document.querySelector('#interface-panel').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth;}),'The interface manager fits a phone without page overflow');
  await p.waitForFunction(()=>document.querySelector('#interface-title').textContent==='界面');

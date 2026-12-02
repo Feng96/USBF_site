@@ -31,6 +31,7 @@
     const label = $('#workspace-document'); if (label) { label.textContent = active.name; label.title = active.name; }
     for (const el of document.querySelectorAll('[data-project-status]')) el.textContent = ui(busy ? 'Working…' : dirty ? 'Unsaved changes' : active.revision ? saveLocation?.kind==='folder'&&saveLocation.projectId===active.id?'Saved in this browser and Projects folder':'Saved in this browser' : 'New project');
     for(const el of document.querySelectorAll('[data-project-save-location]'))el.textContent=saveLocation?.projectId===active.id?saveLocation.path:'';renderSaveOutcome();
+    renderResume();
     $('#project-state-dot')?.classList.toggle('is-dirty', dirty);
     if ($('#project-current-revision')) $('#project-current-revision').textContent = active.revision ? 'Revision ' + active.revision : 'Not saved yet';
     document.dispatchEvent(new CustomEvent('portal-project-state-changed', { detail: { id: active.id, dirty, revision: active.revision } }));
@@ -44,7 +45,7 @@
   function message(text, error = false) {
     const el = $('#project-message');
     if (el) { el.textContent = text; el.classList.toggle('composer-error', error); }
-    else if (text) portal.toast(text);
+    if (text && !dialog?.open) portal.toast(text);
   }
   function saveFile(name, json) {
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -143,7 +144,7 @@
       await loadPrepared(prepared, { id: record.id, name: record.name, revision: record.revision, createdAt: record.createdAt, ...(prepared.project.projectInfo?.origin ? { origin: prepared.project.projectInfo.origin } : {}) });
       return true;
     } catch (error) { message(error.message, true); return false; }
-    finally { switching = false; if (busy) setBusy(false); }
+    finally { switching = false; if (busy) setBusy(false); else renderResume(); }
   }
   async function openFile(file) {
     if (root.PortalReadOnlyMode || busy || switching || !file || !ready) return false;
@@ -160,7 +161,7 @@
       message(prepared.dependencies?.some(d=>!d.available)?'Project file opened as a separate copy. Some native files are unavailable; saved previews remain display-only.':'Project file opened as a separate copy. Save it to keep it in this browser.');
       return true;
     } catch (error) { message(error instanceof SyntaxError ? 'This file is not a valid USBF map. Choose a .usbf.json file.' : error.message, true); return false; }
-    finally { switching = false; if (busy) setBusy(false); if ($('#project-file')) $('#project-file').value = ''; }
+    finally { switching = false; if (busy) setBusy(false); else renderResume(); if ($('#project-file')) $('#project-file').value = ''; }
   }
   async function newProject() {
     if (busy || !ready || !(await guard())) return false;
@@ -203,22 +204,35 @@
     } catch (error) { message(error.message, true); }
     finally { setBusy(false); }
   }
+  function renderResume() {
+    const recent = library[0];
+    const available = !!recent && (recent.id !== active.id || recent.revision > active.revision);
+    for (const button of document.querySelectorAll('[data-project-resume]')) {
+      button.hidden = !available;
+      button.disabled = !available || busy || switching;
+      if (!available) continue;
+      button.dataset.projectResume = recent.id;
+      const label = ui('Continue recent Project') + ' · ' + recent.name;
+      if (button.textContent !== label) button.textContent = label;
+      button.title = ui('Last saved in this browser') + ' · ' + new Date(recent.updatedAt).toLocaleString();
+    }
+  }
   async function renderLibrary() {
-    if (!dialog) return;
     const generation = ++libraryGeneration, list = $('#project-library-list');
     try {
       const rows = await PortalProjectStore.list(); if (generation !== libraryGeneration) return;
-      library = rows;
+      library = rows; renderResume();
+      if (!list) return;
       list.innerHTML = rows.length ? rows.map(row => '<article class="project-card"><div><strong data-i18n-ignore>' + esc(row.name) + '</strong><p><time>' + esc(new Date(row.updatedAt).toLocaleString()) + '</time><span data-i18n-system>Revision ' + row.revision + '</span><span>' + (row.bytes < 1048576 ? (row.bytes / 1024).toFixed(1) + ' KB' : (row.bytes / 1048576).toFixed(2) + ' MB') + '</span></p></div><div class="project-card-actions"><button type="button" data-project-load="' + row.id + '" data-i18n>Open</button><button type="button" data-project-download="' + row.id + '" data-i18n>Export file</button><button type="button" data-project-delete="' + row.id + '" data-i18n>Delete</button></div></article>').join('') : '<p class="project-empty" data-i18n>No saved projects yet. Save your first project above.</p>';
-    } catch (error) { list.textContent = error.message; list.setAttribute('data-i18n-system', ''); }
+    } catch (error) { if (generation !== libraryGeneration) return; library = []; renderResume(); if (list) { list.textContent = error.message; list.setAttribute('data-i18n-system', ''); } }
   }
   function ensureDialog() {
     if (dialog) return dialog;
     dialog = document.createElement('dialog'); dialog.id = 'map-project-dialog'; dialog.className = 'workspace-dialog project-dialog'; dialog.setAttribute('aria-labelledby', 'map-project-title');
     dialog.innerHTML = `<div class="workspace-dialog-heading"><div><h2 id="map-project-title" data-i18n>Projects</h2><p class="project-subheading" data-project-status data-i18n-system></p></div><button type="button" data-close-project aria-label="Close saved maps" data-i18n-aria-label>×</button></div>
-      <div class="workspace-dialog-body"><div class="project-current-heading"><h3 data-i18n>Current project</h3><span id="project-current-revision" data-i18n-system></span><button type="button" id="project-new" data-i18n>New project</button></div>
+      <div class="workspace-dialog-body"><button class="project-resume-entry" type="button" data-project-resume hidden></button><div class="project-current-heading"><h3 data-i18n>Current project</h3><span id="project-current-revision" data-i18n-system></span><button type="button" id="project-new" data-i18n>New project</button></div>
       <form id="project-save-form" class="workspace-form"><label data-i18n>Project name<input id="project-name" maxlength="120" required></label><div class="project-actions"><button class="primary" id="project-save-button" type="submit" data-i18n>Save project</button><button type="button" id="project-save-copy" data-i18n>Save a copy</button><button type="button" id="project-export-button" data-i18n>Export for sharing</button></div><details class="project-advanced"><summary data-i18n>Advanced source settings</summary><label><span data-i18n>Online data policy</span><select id="project-data-policy"><option value="pinned" data-i18n>Keep this data version</option><option value="latest" data-i18n>Follow latest sources</option></select></label><p class="project-note" data-i18n>A saved version verifies its original checksums. Remote source files may become unavailable; package local results to keep a portable copy.</p></details></form>
-      <section class="project-save-outcome" data-project-save-outcome role="status" hidden></section><p class="project-note" data-i18n>Save keeps a browser backup and also writes to Projects when a workspace folder is connected.</p><p id="project-folder-note" class="project-note" data-i18n-system></p><div class="project-actions"><button type="button" id="project-save-folder" data-i18n>Save project file to folder</button><button type="button" data-device-settings data-device-tab="files" data-i18n>Manage local files</button></div>
+      <section class="project-save-outcome" data-project-save-outcome role="status" hidden></section><p class="project-note" data-i18n>Save before closing. You can reopen this Project in the same browser profile. A connected workspace also gets a .usbf.json file in Projects.</p><p id="project-folder-note" class="project-note" data-i18n-system></p><div class="project-actions"><button type="button" id="project-save-folder" data-i18n>Save project file to folder</button><button type="button" data-device-settings data-device-tab="files" data-i18n>Manage local files</button></div>
       <details class="project-advanced"><summary data-i18n>Moving to another computer</summary><p class="project-note" data-i18n>Team cloud sync is not connected. Opening a shared file creates a separate project copy.</p><div class="project-actions"><button type="button" data-project-dependencies data-i18n>Project dependencies</button></div><p class="project-note" data-i18n>Package full native results or verify and relink a missing file when moving to another computer.</p></details>
       <div class="project-open-label"><strong data-i18n>Open project file</strong><input id="project-file" type="file" hidden accept=".usbf.json,.json,application/json"><button type="button" id="project-file-picker" data-i18n>Choose a file</button></div><p class="project-note" data-i18n>Layers, styles, view, drawings, models and map layout are included. Supported sources use the saved pinned or latest policy. Native previews require their original workspace for full analysis.</p>
       <p id="project-message" role="status" aria-live="polite" data-i18n-system></p><hr><div class="project-library-heading"><h3 data-i18n>Saved projects in this browser</h3><button type="button" id="project-library-refresh" data-i18n>Refresh</button></div><div id="project-library-list" class="project-library-list"></div><hr>
@@ -246,12 +260,21 @@
   function open() { if (!ready) return; ensureDialog();const folder=root.PortalLocalFiles?.status();$('#project-folder-note').textContent=folder?.connected?folder.rootName+'/Projects':'No workspace folder connected. Choose one in Files & device.';$('#project-save-folder').disabled=!folder?.connected; $('#project-name').value = active.name;$('#project-data-policy').value=PortalProject.getDataPolicy(); update(); renderLibrary(); if (!dialog.open) dialog.showModal(); }
   function init() {
     if (root.PortalReadOnlyMode || ready || !root.portal?.ready) return;
-    ready = true; baseline = signature(); update();
+    ready = true; baseline = signature(); update(); renderLibrary();
     portal.map.on('moveend', schedule);
     for (const name of ['portal-layers-changed', 'portal-style-changed', 'portal-models-changed', 'portal-crs-changed', 'portal-presentation-changed','portal-basemap-changed','portal-interface-changed','portal-release-changed','portal-guide-state-changed','portal-workspace-activity-changed']) document.addEventListener(name, schedule);
     document.addEventListener('click', event => { if (event.target.closest('[data-action=legend],.legend-title')) schedule(); if (event.target.closest('[data-clear-cache]')) { document.querySelectorAll('details.tools-menu[open]').forEach(el => { el.open = false; }); clearCache(); } });
+    document.addEventListener('click', async event => {
+      const button = event.target.closest('[data-project-resume]');
+      if (!button || button.hidden || button.disabled) return;
+      const origin = button.closest('dialog');
+      if (await openSaved(button.dataset.projectResume)) {
+        if (origin?.open) origin.close();
+      }
+      renderResume();
+    });
     document.addEventListener('portal-language-changed',()=>{update();renderSaveOutcome();});
-    document.addEventListener('portal-project-library-changed', event => { if (dialog?.open) renderLibrary(); if (event.detail?.id === active.id && event.detail.revision > active.revision && !busy) message('This project changed in another tab. Reopen it or save a copy.', true); });
+    document.addEventListener('portal-project-library-changed', event => { renderLibrary(); if (event.detail?.id === active.id && event.detail.revision > active.revision && !busy) message('This project changed in another tab. Reopen it or save a copy.', true); });
     window.addEventListener('beforeunload', event => { update(); if (dirty) { event.preventDefault(); event.returnValue = ''; } });
     document.addEventListener('keydown', event => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || confirmation || document.querySelector('dialog[open]:not(#map-project-dialog)')) return;
@@ -262,6 +285,6 @@
     Object.defineProperty(PortalProject, 'busy', { get: () => busy || serviceBusy() });
     Object.assign(PortalProject, { save: saveCurrent, openFile, saveLocal: saveCurrent, exportFile: exportCurrent, saveToFolder, newProject, openSaved, importFile: openFile, clearCache });
   }
-  root.PortalProjects = { open, handoff, save: saveCurrent, exportFile: exportCurrent, saveToFolder, newProject, openSaved, openFile, clearCache, refresh: update, get current() { return { ...active }; }, get dirty() { update(); return dirty; }, get busy() { return busy; } };
+  root.PortalProjects = { open, renderResume, handoff, save: saveCurrent, exportFile: exportCurrent, saveToFolder, newProject, openSaved, openFile, clearCache, refresh: update, get current() { return { ...active }; }, get dirty() { update(); return dirty; }, get busy() { return busy; } };
   document.addEventListener('portal-ready', init); init();
 })(globalThis);

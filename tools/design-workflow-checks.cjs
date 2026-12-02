@@ -2,6 +2,7 @@
 const fs=require('fs'),{buildPMTiles}=require('./pmtiles-fixtures.cjs');
 module.exports=async qa=>{
  const p=qa.page,{ok}=qa,tile=buildPMTiles({kind:'raster'}).tile;
+ const openInterface=async()=>{if(!await p.locator('#toolbar-interface-trigger').isVisible())await p.locator('#workspace-tools-toggle').click();await p.locator('#toolbar-interface-trigger').click();await p.locator('#toolbar-interface-menu [data-interface-open]').click();};
  await p.route('https://fixture.test/basemap/**',route=>route.fulfill({status:200,contentType:'image/png',headers:{'access-control-allow-origin':'*'},body:tile}));
  await qa.open('?empty=1&design='+Date.now()+'#base=blank');await p.evaluate(()=>PortalInterface.reset());
  ok(await p.evaluate(()=>portal.getBasemap()==='blank'&&PortalBasemaps.sourceId===null),'A blank initial map has no reference source');
@@ -10,7 +11,7 @@ module.exports=async qa=>{
  await p.evaluate(id=>{const l=PortalLayers.layers.get(id);portal.map.jumpTo({center:[-77.0715,38.912],zoom:16});PortalGISSelection.set(l,[l.data.features[0]],'replace');PortalLayers.inspect(l,l.data.features[0]);},id);
  await p.locator('#properties [data-interface-close="properties"]').click();
  ok(await p.evaluate(id=>PortalGISSelection.count(PortalLayers.layers.get(id))===1&&PortalLayers.selection?.layer===id&&getComputedStyle(document.querySelector('#properties')).display==='none',id),'Closing feature details hides the panel without clearing the selected source row');
- await p.locator('[data-interface-open]').click();await p.locator('[data-interface-toggle="properties"]').check();await p.locator('[data-interface-dismiss]').click();
+ await openInterface();await p.locator('[data-interface-toggle="properties"]').check();await p.locator('[data-interface-dismiss]').click();
  ok(await p.locator('#properties').isVisible(),'Interface reopens the same selected feature details');
  await p.evaluate(()=>{PortalInterface.set('navigation','hide');portal.map.jumpTo({zoom:16.1});});
  ok(await p.evaluate(()=>getComputedStyle(document.querySelector('.map-controls')).display==='none'&&!!document.querySelector('[data-interface-open]')&&getComputedStyle(document.querySelector('.maplibregl-ctrl-attrib')).display!=='none'),'Hidden navigation stays hidden after map updates, with Interface and source attribution available');
@@ -33,10 +34,10 @@ module.exports=async qa=>{
  await p.evaluate(async doc=>{portal.setBasemap('blank');await PortalProject.restore(await PortalProject.prepare(doc));},imageProject);
  ok(await p.evaluate(()=>PortalBasemaps.current().config?.type==='image'&&PortalBasemaps.current().file.name==='Layers field map.png'&&PortalComposer.sources().basemaps.some(b=>b.attribution==='Field <license owner> / height_m')),'Reopening an image Project restores both the original image and its export attribution');
  ok(await p.evaluate(async()=>{const before=PortalBasemaps.sourceId;try{await PortalBasemaps.restore({version:1,type:'image',name:'Broken',attribution:'',coordinates:[[-77,40],[-76,40],[-76,39],[-77,39]]},new File(['not an image'],'broken.png'));return false;}catch(_){return PortalBasemaps.sourceId===before;}}),'An invalid image cannot replace the active basemap');
- await p.locator('[data-interface-open]').click();await p.locator('[data-interface-focus]').click();await p.locator('[data-interface-reset]').click();await p.locator('[data-interface-dismiss]').click();
+ await openInterface();await p.locator('[data-interface-focus]').click();await p.locator('[data-interface-reset]').click();await p.locator('[data-interface-dismiss]').click();
  ok(await p.evaluate(()=>PortalInterface.getState().density==='comfortable'&&getComputedStyle(document.querySelector('#sidebar')).display!=='none'),'Focus mode can recover the complete interface through the persistent toolbar');
  await p.evaluate(()=>PortalComposer.open('map'));await qa.screenshot('design-integrated-desktop.png');
- await p.evaluate(()=>PortalComposer.close());await p.locator('#interface-language').selectOption('zh-CN');await p.setViewportSize({width:390,height:844});await p.locator('[data-interface-open]').click();
+ await p.evaluate(()=>PortalComposer.close());await p.locator('#interface-language').selectOption('zh-CN');await p.setViewportSize({width:390,height:844});await openInterface();
  ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#interface-panel').getBoundingClientRect().right<=innerWidth),'Interface controls fit a phone without losing their close action');await qa.screenshot('interface-integrated-phone.png');
  ok(!qa.errors.length,'Basemap, interface and portable Project workflows have no uncaught errors');
  fs.writeFileSync(qa.out+'/design-workflow.json',JSON.stringify({passed:true,checks:qa.checks,customXYZ:collected.view.customBasemap,imageAsset:{name:imageAsset.name,bytes:imageAsset.bytes}},null,2));

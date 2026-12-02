@@ -15,9 +15,16 @@
   if(line)lines.push(line);return lines;
  }
  function spec(options={}){const format=options.paper||'letter',p=papers[format],orientation=options.orientation||'landscape',margin=options.margin===undefined?12:Number(options.margin);if(!p||!['portrait','landscape'].includes(orientation)||!Number.isFinite(margin)||margin<0||margin>40)throw Error('Choose a paper size, orientation and margin from 0 to 40 mm.');const [w,h]=orientation==='landscape'?[p[1],p[0]]:p;return {paper:format,orientation,widthMm:w,heightMm:h,marginMm:margin,widthPt:w*MM,heightPt:h*MM,marginPt:margin*MM};}
+ const tr=s=>root.PortalI18n?.t(s)||s;
+ function layerWarnings(l){
+  if(Array.isArray(l.coverageNotes))return l.coverageNotes;
+  const p=l.provenance||{},preview=l.display?.mode==='bounded-native-preview',native=!!l.fullData||preview||l.display?.mode==='native-vector-tiles';
+  const partial=p.nativeJobStatus==='partial'||p.coverage?.requestComplete===false||p.coverageContract?.requestComplete===false||(!native&&(l.limited===true||p.limited===true));
+  return [...(partial?['Some requested source records were not loaded.']:[]),...(preview?['The map shows a bounded preview of a local result.']:[])];
+ }
  function sourceEntries(metadata){const s=metadata.sources||{},entries=[];
   for(const b of s.basemaps||[])entries.push({name:'Basemap: '+(b.name||'Reference map'),credit:b.attribution||'',url:b.source||''});
-  for(const l of s.layers||[]){const licenses=Array.from(new Set([...(l.licenses||[]),...(l.provenance?.licenses||[])]));entries.push({name:l.name||'Data layer',credit:[l.attribution,...licenses].filter(Boolean).join(' · '),url:l.source||'',updated:l.release?.updated||null,limited:l.limited===true,color:l.style?.color});}
+  for(const l of s.layers||[]){const licenses=Array.from(new Set([...(l.licenses||[]),...(l.provenance?.licenses||[])]));entries.push({name:l.name||'Data layer',credit:[l.attribution,...licenses].filter(Boolean).join(' · '),url:l.source||'',updated:l.release?.updated||null,coverageNotes:layerWarnings(l),color:l.style?.color});}
   if(s.model)entries.push({name:s.model.kind||'Research model',credit:s.model.attribution||'',url:s.model.source||'',limited:false});
   for(const m of s.localModels||[])entries.push({name:m.name||'3D model',credit:[m.attribution,m.license].filter(Boolean).join(' · '),url:m.sourceStorage?.startsWith('Local')?'':m.source||''});
   if(s.locator)entries.push({name:'Address location',credit:s.locator.source||'',url:s.locator.sourceURL||'',note:s.locator.quality||''});return entries;
@@ -32,6 +39,7 @@
   if(!page.gradients)page.gradients=[];
   for(const item of planned.items){
    if(item.type==='text')page.texts.push({text:item.text,x:x+item.x,y:y+item.y,size:Math.max(8,item.size),weight:item.weight||'regular',color:'#304c3d'});
+   else if(item.type==='circle'){const points=Array.from({length:32},(_,i)=>[x+item.x+item.radius*Math.cos(i*Math.PI/16),y+item.y+item.radius*Math.sin(i*Math.PI/16)]);page.paths.push({points,fill:item.color,opacity:item.opacity});}
    else if(item.type==='swatch')page.rects.push({x:x+item.x,y:y+item.y,width:item.width,height:item.height,color:item.color,opacity:item.opacity});
    else if(item.type==='ramp')page.gradients.push({...item,x:x+item.x,y:y+item.y});
    else if(item.type==='raster'){page.rects.push({x:x+item.x,y:y+item.y,width:item.width,height:item.height,color:'#d3ddd5'});const d=item.width/3;for(let i=0;i<3;i++)page.rects.push({x:x+item.x+d*i,y:y+item.y+d*i,width:d,height:d,color:'#80978a'});}
@@ -46,7 +54,7 @@
   const allCredits=Array.from(new Set(entries.map(e=>e.credit).filter(Boolean))).join(' · '),creditLines=wrap(allCredits,w,8),hasSourceAppendix=creditLines.length>5||hasLegendAppendix;
   const firstLegend=hasLegendAppendix?null:plannedLegend,firstCredits=hasSourceAppendix?[hasLegendAppendix?'Layer colors and source details follow on the next pages.':'Source and license details follow on the next page.']:creditLines;
   const date=new Date(metadata.createdAt||Date.now());if(!Number.isFinite(date.getTime()))throw Error('The map date is invalid.');const dateText=date.toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'})+(metadata.placeName?' · '+metadata.placeName:'');
-  const dateLines=wrap(dateText,w,9),coverageNotes=[...(metadata.capture?.partial?['Some layers were unavailable when this map was saved.']:[]),...((metadata.sources?.layers||[]).some(l=>l.limited)?['Some buildings in this area were not loaded.']:[]),...(metadata.sources?.locator?['Address marker: approximate street location.']:[])],partialLines=coverageNotes.flatMap(t=>wrap(t,w,8)),footerH=(firstLegend?.height?firstLegend.height+7:0)+firstCredits.length*10.5+dateLines.length*12+partialLines.length*10.5+15;
+  const dateLines=wrap(dateText,w,9),coverageNotes=[...(metadata.capture?.partial?['Some layers were unavailable when this map was saved.']:[]),...new Set(entries.flatMap(e=>e.coverageNotes||[])),...(metadata.sources?.locator?['Address marker: approximate street location.']:[])],partialLines=coverageNotes.flatMap(note=>wrap(tr(note),w,8)),footerH=(firstLegend?.height?firstLegend.height+7:0)+firstCredits.length*10.5+dateLines.length*12+partialLines.length*10.5+15;
   const frameTop=y,frameHeight=bottom-footerH-frameTop;if(frameHeight<72)throw Error('There is not enough room for the map. Shorten the title or use smaller margins.');const fit=Math.min(w/imageWidth,frameHeight/imageHeight),mapW=imageWidth*fit,mapH=imageHeight*fit;if(Math.min(mapW,mapH)<36)throw Error('The map view is too narrow for this paper. Widen the view or change orientation.');first.map={x:m+(w-mapW)/2,y:frameTop+(frameHeight-mapH)/2,width:mapW,height:mapH};
   y=bottom-footerH+3;if(firstLegend?.height){addLegend(first,firstLegend,m,y);y+=firstLegend.height+7;}y+=9;
   for(const line of firstCredits){text(first,line,m,y,8,'regular','#52675a');y+=10.5;}y+=5;for(const line of dateLines){text(first,line,m,y,9);y+=12;}for(const line of partialLines){text(first,line,m,y,8,'bold','#95452d');y+=10.5;}
@@ -60,7 +68,7 @@
   if(hasSourceAppendix){let page;
    function newPage(){if(pages.length>=100)throw Error('This map has too many source notes. Save fewer layers at once.');page={texts:[],rects:[],paths:[],map:null};pages.push(page);y=m+18;text(page,'Data sources',m,y,16,'bold');y+=19;}
    function add(value,size=8,weight='regular',color='#344d3e'){for(const line of wrap(value,w,size,weight)){if(y+size+5>bottom-15)newPage();text(page,line,m,y,size,weight,color);y+=size*1.32;}}
-   newPage();for(const e of entries){if(y+35>bottom-15)newPage();add(e.name,9,'bold');if(e.credit)add(e.credit);if(e.url&&!/^Browser-local|^User-|^Local file/i.test(e.url))add(e.url,8,'regular','#52675a');if(e.updated)add('Data updated: '+e.updated);if(e.limited)add('Some records were not loaded for this area; this map may not show every building.');if(e.note)add(e.note);y+=10;}
+   newPage();for(const e of entries){if(y+35>bottom-15)newPage();add(e.name,9,'bold');if(e.credit)add(e.credit);if(e.url&&!/^Browser-local|^User-|^Local file/i.test(e.url))add(e.url,8,'regular','#52675a');if(e.updated)add('Data updated: '+e.updated);for(const note of e.coverageNotes||[])add(tr(note));if(e.note)add(e.note);y+=10;}
   }
   for(let i=0;i<pages.length;i++)if(pages.length>1)text(pages[i],(i+1)+' / '+pages.length,paper.widthPt-m-30,paper.heightPt-Math.max(8,m*.55),8,'regular','#6f7c73');
   const fallback=[];for(let p=0;p<pages.length;p++)for(let i=0;i<pages[p].texts.length;i++){const line=pages[p].texts[i];if(!supported(line.text)){line.fallbackKey=p+'-'+i;fallback.push(line);}}
@@ -75,7 +83,7 @@
   set(fontRegular,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');set(fontBold,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');set(imageId,'<< /Type /XObject /Subtype /Image /Width '+imageWidth+' /Height '+imageHeight+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>',image);
   for(const page of layout.pages){const id=reserve(),contentId=reserve(),resources=['/MapImage '+imageId+' 0 R'],shadings=[],commands=[];pageObjects.push(id);if(page.map){const m=page.map;commands.push('q '+[m.width,0,0,m.height,m.x,height-m.y-m.height].map(num).join(' ')+' cm /MapImage Do Q');}
    for(const r of page.rects)commands.push('q '+color(r.color,r.opacity)+' rg '+[r.x,height-r.y-r.height,r.width,r.height].map(num).join(' ')+' re f Q');
-   for(const path of page.paths){let c='q '+color(path.fill||path.stroke)+' '+(path.fill?'rg':'RG')+' '+num(path.lineWidth||1)+' w ';path.points.forEach(([x,y],i)=>c+=num(x)+' '+num(height-y)+(i?' l ':' m '));c+=path.fill?'h f Q':'S Q';commands.push(c);}
+   for(const path of page.paths){let c='q '+color(path.fill||path.stroke,path.opacity)+' '+(path.fill?'rg':'RG')+' '+num(path.lineWidth||1)+' w ';path.points.forEach(([x,y],i)=>c+=num(x)+' '+num(height-y)+(i?' l ':' m '));c+=path.fill?'h f Q':'S Q';commands.push(c);}
    for(const ramp of page.gradients||[]){
     const stops=ramp.stops,[low,high]=ramp.domain;if(!Array.isArray(stops)||stops.length<2||low>=high||stops[0].value!==low||stops[stops.length-1].value!==high||stops.some((s,i)=>!Number.isFinite(s.value)||i>0&&s.value<=stops[i-1].value))throw Error('The continuous legend has invalid color stops.');
     const functions=[];for(let i=0;i<stops.length-1;i++){const fn=reserve();functions.push(fn);set(fn,'<< /FunctionType 2 /Domain [0 1] /C0 ['+color(stops[i].color,ramp.opacity)+'] /C1 ['+color(stops[i+1].color,ramp.opacity)+'] /N 1 >>');}

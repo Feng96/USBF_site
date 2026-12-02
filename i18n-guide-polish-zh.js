@@ -39,5 +39,30 @@ Review the result before saving or finishing.|请先检查结果，再保存或�
 Review result|检查结果
 Show checked requirements|查看已具备的条件
 Data coverage details|数据覆盖详情
+Import a boundary file|导入边界文件
+Common tasks|常用任务
+More tasks|更多任务
+Return to task|返回任务引导
+What would you like to do?|你想完成什么任务？
+See all steps|查看所有步骤
+Task inputs|本任务使用的输入
+About this step|了解此步骤
+Define a study area|设定研究区域
+Adjust the map view|到地图上调整范围
+Choose online data|选择在线数据源
+Package full Project|创建含本地文件的 Project 数据包
+Count records|计算记录数
+Calculate height summary|计算高度统计
+After running the tool, choose the completed result here.|运行工具后，在这里选择已完成的结果。
+Use the current map view, or return to the map to find a place and adjust the zoom.|使用当前地图画面，也可以先回到地图搜索地点、调整缩放范围。
+This Project has no local result files. Confirm the input layers below, then continue to download the editable Project.|此 Project 没有依赖本地引擎结果文件。确认下方图层后，即可继续下载可编辑的 Project。
+Download the .usbf.json file. Your teammate can open it from Projects.|下载 .usbf.json 文件。团队成员可以从 Project 面板打开此文件。
+Saving keeps this guide and its input choices in the Project.|保存后，Project 会保留本任务引导及其已选输入。
+Next|下一步
+Use the existing dataset to continue, or define a study area to load different buildings.|可以使用已有数据集继续，也可以设定研究区域，加载其他建筑。
+For online data, define a study area and choose Save study area in the editor. To use a file you already have, import it here.|使用在线数据时，先设定研究区域，并在编辑器中点击“保存研究区域”。如果已有建筑文件，可以直接导入。
+Select the dataset you want to use below and continue. You can also load another source or import a file.|在下方选好要使用的数据集，然后继续。也可以加载其他来源或导入文件。
+Choose online data, pick a source, then select Load analysis workset. For a local task, start it and choose Add to analysis layers when it finishes.|点击“选择在线数据源”，选好来源，再点击“加载分析数据集”。使用本地引擎时，启动任务，完成后点击“添加到分析图层”。
+Result ready. Continue to review it.|结果已生成，点击下一步检查结果。
 `.trim().split('\n')){const i=line.indexOf('|');if(i>0)d[line.slice(0,i)]=line.slice(i+1);}
 })();

@@ -66,6 +66,23 @@
  },true);
  function init(){
   if(ready)return;ready=true;
+  const toggle=document.getElementById('workspace-tools-toggle'),groups=document.getElementById('workspace-tool-groups');
+  if(toggle&&groups){
+   const key='usbf-expanded-gis-tools-v1';
+   const display=expanded=>{
+    groups.hidden=!expanded;
+    toggle.setAttribute('aria-expanded',String(expanded));
+    if(!expanded)closeAll();
+    queue();
+   };
+   let expanded=false;
+   try{expanded=!root.PortalReadOnlyMode&&root.localStorage.getItem(key)==='true';}catch(_){}
+   display(expanded);
+   toggle.addEventListener('click',()=>{
+    display(groups.hidden);
+    try{if(!root.PortalReadOnlyMode)root.localStorage.setItem(key,String(!groups.hidden));}catch(_){}
+   });
+  }
   for(const menu of menus()){
    decorate(menu);setExpanded(menu);menu.addEventListener('toggle',()=>{setExpanded(menu);if(menu.open){closeAll(menu);place(menu);}});
    new MutationObserver(()=>{decorate(menu);if(menu.open)queue();}).observe(popup(menu),{childList:true,subtree:true});

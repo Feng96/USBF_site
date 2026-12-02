@@ -1,0 +1,64 @@
+name: Published engine and website acceptance
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: Website to exercise with the published packages
+        type: choice
+        default: checkout
+        options: [checkout, production]
+permissions:
+  contents: read
+jobs:
+  journey:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-22.04, platform: linux-x64, browser: chromium}
+          - {os: windows-2025, platform: windows-x64, browser: msedge}
+          - {os: macos-15, platform: macos-arm64, browser: webkit}
+          - {os: macos-15-intel, platform: macos-x64, browser: chromium}
+    name: ${{ matrix.platform }} / ${{ matrix.browser }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      ENGINE_TARGET: ${{ matrix.platform }}
+      ACCEPTANCE_BROWSER: ${{ matrix.browser }}
+      ACCEPTANCE_SITE: ${{ inputs.site }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Install browser test driver outside the checkout
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-driver" --no-audit --no-fund playwright@1.56.1
+          echo "PLAYWRIGHT_PATH=$RUNNER_TEMP/browser-driver/node_modules/playwright" >> "$GITHUB_ENV"
+      - name: Install test browser
+        if: matrix.browser != 'msedge'
+        shell: bash
+        run: node "$PLAYWRIGHT_PATH/cli.js" install --with-deps "$ACCEPTANCE_BROWSER"
+      - name: Install desktop code reader on Windows
+        if: runner.os == 'Windows'
+        run: |
+          choco install tesseract --yes --no-progress
+          python -m pip install Pillow
+      - name: Install desktop code reader on macOS
+        if: runner.os == 'macOS'
+        run: command -v tesseract || brew install tesseract
+      - name: Install released package and test two browser sessions
+        shell: bash
+        run: |
+          python tools/published-engine-acceptance.py --target "$ENGINE_TARGET" --site "$ACCEPTANCE_SITE" --browser "$ACCEPTANCE_BROWSER" --work "$RUNNER_TEMP/published-engine-journey" --receipt "$RUNNER_TEMP/engine-acceptance-receipt.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acceptance-${{ matrix.platform }}-${{ matrix.browser }}
+          path: ${{ runner.temp }}/engine-acceptance-receipt.json
+          if-no-files-found: warn
+          retention-days: 14

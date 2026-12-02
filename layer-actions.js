@@ -97,7 +97,9 @@
   return {...state,label,note,primary,data,map,management:shared.filter(id=>!data.includes(id))};
  }
  function markupProfile(value,options={}){
-  const state=profile(value),sidebar=options.surface==='sidebar',groups=[['data',state.label,state.data],['map','Map display',state.map],['management','Layer management',state.management.filter(id=>!sidebar||!['up','down','remove'].includes(id))]];
+  const state=profile(value),sidebar=options.surface==='sidebar';
+  const visibleActions=ids=>sidebar?ids.filter(id=>!state.primary.includes(id)&&!['up','down','remove','details'].includes(id)):ids;
+  const groups=[['data',state.label,visibleActions(state.data)],['map','Map display',visibleActions(state.map)],['management','Layer management',visibleActions(state.management)]];
   return '<div class="layer-action-profile" data-layer-action-profile="'+esc(state.role)+'"><p class="layer-action-profile-note" data-i18n>'+esc(state.note)+'</p>'+groups.filter(g=>g[2].length).map(([id,title,chosen])=>'<section class="layer-action-group" data-layer-action-group="'+id+'"><strong data-i18n>'+esc(title)+'</strong><div>'+markup(value,{ids:chosen,legacyAdded:sidebar,explainDisabled:false})+'</div></section>').join('')+'</div>';
  }
  function get(value,id){return describe(value).byId[canonical(id)];}

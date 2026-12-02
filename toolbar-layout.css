@@ -77,3 +77,31 @@
  .compact-toolbar .toolbar-menus{width:100%;display:flex;flex-wrap:wrap}
  .compact-toolbar .toolbar-dropdown>summary.tool{justify-content:flex-start;padding-left:3px;padding-right:3px}
 }
+
+.compact-toolbar .toolbar-shortcuts{flex:0 1 auto;flex-wrap:wrap;border:0;padding:0}
+.compact-toolbar .toolbar-shortcuts .workspace-resume-project{display:block;overflow:hidden;text-overflow:ellipsis;max-width:min(34vw,330px);color:#245c4c}
+.compact-toolbar #workspace-tools-toggle[aria-expanded=true]{background:#e9f1e8;color:#1d654e}
+.compact-workspace-header .header-actions{align-items:center;gap:10px}
+.workspace-help-button{border:1px solid #8caba0;width:29px;height:29px;border-radius:50%;color:#245c4c;font-weight:650}
+.launch-help{display:grid;gap:14px}
+.launch-help p,.launch-help h3{margin:0}
+.launch-help p{line-height:1.55}
+.launch-help details{border-top:1px solid #dae4dc;padding:12px 0 0}
+.launch-help summary{font-weight:650;cursor:pointer}
+.launch-help details p,.launch-help details a,.launch-help details dl{margin-top:9px}
+.launch-help button,.launch-help a{font-size:13px;font-weight:600;color:#215e4b;text-decoration:underline;text-underline-offset:3px}
+.launch-help button{text-align:left;padding:5px 0}
+.launch-help dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0}
+.launch-help dd{margin:0;overflow-wrap:anywhere}
+.launch-help output{display:block;white-space:pre-wrap;user-select:all;overflow-wrap:anywhere}
+@media(max-width:700px){
+ .compact-toolbar .toolbar-shortcuts{display:flex;width:100%;gap:2px}
+ .compact-toolbar .toolbar-shortcuts>button{padding:4px 6px;min-height:32px;font-size:11px}
+ .compact-toolbar .toolbar-shortcuts .workspace-resume-project{max-width:100%}
+ .compact-toolbar .toolbar-menus:not([hidden]){display:flex;flex-wrap:wrap;width:100%;border-top:1px solid #dce5dd;padding-top:2px}
+}
+@media(min-width:331px) and (max-width:700px){
+ .compact-workspace-header .workspace-document-control{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 4px;align-content:center}
+ .compact-workspace-header .workspace-document{grid-column:span 2;width:100%;font-size:12px;line-height:16px;padding:0;text-align:left}
+ .compact-workspace-header .workspace-save-status{max-width:100%;line-height:12px}
+}

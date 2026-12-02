@@ -22,4 +22,23 @@ Generate preview|生成预览
 Resume map design|继续地图设计
 Dismiss map design shortcut|关闭地图设计快捷入口
 Rendered map preview|地图渲染预览
+Map shows grid counts|当前以网格计数显示
+Dense areas show grid counts|密集区域以网格计数显示
+Individual feature view|逐个要素显示
+Filtered feature view|显示筛选后的要素
+No result cells visible here|此处没有可见的结果网格
+Loading map tiles…|正在加载地图瓦片…
+Each circle counts records in one grid cell. Click a circle to zoom in.|每个圆上的数字是该网格的记录数。点击圆可放大。
+Numbered circles show dense grid cells. Detailed tiles may also show individual features.|带数字的圆表示密集网格，其他瓦片可能同时显示单个要素。
+Click a feature to inspect its original record.|点击地图上的要素可查看其原始记录。
+records in this grid cell|条记录属于此网格
+Use the attribute table to inspect records at this scale.|当前比例尺下，可打开属性表查看记录。
+Records per grid cell|每个网格的记录数
+Each grid cell counts records within one map tile. A record crossing tiles may appear in multiple cells.|每个网格统计单个瓦片内的记录。跨越瓦片的记录可能出现在多个网格中。
+Purple cells contain selected records.|紫色网格内含已选记录。
+Saved display preview|保存的显示预览
+Local result view tiles|本地结果的显示瓦片
+Some requested source records were not loaded.|部分请求的源记录未加载。
+The map shows a bounded preview of a local result.|地图上仅显示本地结果的有限预览。
+Some layers were unavailable when this map was saved.|保存地图时部分图层不可用。
 `.trim().split('\n').map(row=>{const i=row.indexOf('|');return[row.slice(0,i),row.slice(i+1)];})));

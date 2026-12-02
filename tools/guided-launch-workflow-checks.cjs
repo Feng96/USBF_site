@@ -1,0 +1,82 @@
+/* Exercise the actual guide entrances and completion gates, including a full Buffer operation. */
+module.exports=async qa=>{
+  const {page:p,ok}=qa,fs=require('fs'),path=require('path');
+  const button=id=>p.locator('[data-guide-action="'+id+'"]:visible').first();
+  const next=p.locator('[data-workflow-next]'),run=p.locator('[data-workflow-run]');
+  const returned=async()=>{const inTool=p.locator('dialog[open] [data-guide-return]');if(await inTool.count())await inTool.last().click();else await p.locator('[data-workflow-resume]').click();await p.locator('#task-guides-dialog[open]').waitFor();};
+  const start=async(id)=>{await p.evaluate(()=>PortalTaskGuides.open());if(await p.locator('[data-workflow-change]').isVisible())await p.locator('[data-workflow-change]').click();const goal=p.locator('[data-workflow="'+id+'"]');if(!await goal.isVisible())await p.locator('.workflow-more summary').click();await goal.click();};
+  await qa.open();
+  await start('count');
+  ok(await next.isDisabled(),'A new user must choose an area or import records');
+  await button('import').click();
+  ok(await p.locator('#source-panel-file').isVisible()&&await p.locator('#data-dialog [data-guide-return]').isVisible(),'Import opens the file tab with a working return entry');
+  await p.locator('#data-file').setInputFiles({name:'guide-buildings.geojson',mimeType:'application/geo+json',buffer:Buffer.from(JSON.stringify(qa.buildings))});
+  await p.locator('#data-local-form [type=submit]').click();
+  await p.waitForFunction(()=>Array.from(PortalLayers.layers.values()).some(l=>l.cfg.name.includes('guide-buildings')));
+  await returned();await button('use-file').click();await next.click();
+  ok(await run.innerText()==='Count records'&&!await p.locator('[data-guide-action="layer:statistics"]').count(),'Count has one calculation entry and no recursive statistics shortcut');
+  await run.click();await p.waitForFunction(()=>document.querySelector('[data-workflow-result] dd')?.textContent==='3');
+  await next.click();ok(await next.isDisabled(),'A real result is required and review is a separate confirmation');
+  await p.locator('[data-workflow-reviewed]').check();await next.click();await p.locator('[data-workflow-finish]').click();ok(await p.locator('[data-workflow-finished]').isVisible(),'Imported records reach workflow completion');
+  await start('buffer');await button('use-file').click();await next.click();await run.click();
+  ok(await p.locator('#gis-processing-dialog [data-gis-operation]').inputValue()==='buffer','Buffer opens the same GIS processing tool with the operation selected');
+  await p.locator('[data-gis-distance]').fill('20');await p.locator('[data-gis-run]').click();
+  await p.waitForFunction(()=>PortalTasks.list().some(r=>r.operation==='buffer'&&r.status==='completed'));
+  await returned();const outputs=p.locator('[data-workflow-output]');ok(await outputs.isVisible()&&await next.isDisabled(),'Completed task chooser is available on Run before Continue');
+  const value=await outputs.locator('option').nth(1).getAttribute('value');await outputs.selectOption(value);await p.waitForFunction(()=>!document.querySelector('[data-workflow-next]').disabled);
+  await next.click();await button('output-table').click();
+  ok(await p.locator('#attribute-table').isVisible(),'Inspect result opens the actual generated records');await returned();
+  await start('filter');await button('use-file').click();await next.click();
+  ok(!await button('selected-new').count()&&!await button('selection-download').count(),'An empty selection has no dead save or download button');
+  await run.click();await p.locator('[data-query-field]').selectOption('group');await p.locator('[data-query-value]').fill('A');await p.locator('#gis-attribute-selection [type=submit]').click();await returned();
+  ok(await button('selected-new').isVisible(),'Saving to a layer is offered only after matching records exist');
+  await button('selected-new').click();await returned();ok(await next.isEnabled(),'A real saved selection satisfies the filter goal');
+  await start('handoff');await button('use-view').click();await next.click();await p.locator('[data-workflow-use-map]').click();await next.click();
+  ok(await run.innerText()==='Download Project file','Browser-only handoff has the exact Project export action');
+  await qa.download(()=>run.click(),'guided-handoff.usbf.json');ok(await next.isEnabled(),'The Project file download records actual completion');
+  const inputs=await p.evaluate(async data=>{
+    const range=PortalGISRange.value(turf.bboxPolygon([-77.08,38.91,-77.06,38.92]),'Guide study area',{kind:'box',crs:'EPSG:4326'});
+    const area=await PortalDataWorkspace.saveArea(range,'Guide study area');
+    const make=async name=>PortalLayers.addGeoJSON(name,{...structuredClone(data),provenance:{featureRole:'buildings',workspaceWorkset:{area:range.meta,coverage:'request-complete'}}},{dataRole:'buildings'});
+    const left=await make('Guide source A'),right=await make('Guide source B');
+    PortalDataWorkspace.chooseWorkset(left.id);return {left:left.id,right:right.id,area:area.id};
+  },qa.buildings);
+  async function prepare(id){
+    await start(id);await next.click();await p.locator('[data-workflow-layer]').selectOption(inputs.left);await next.click();
+  }
+  await prepare('height');await p.locator('[data-workflow-field]').selectOption('height_m');await run.click();
+  await p.waitForFunction(()=>document.querySelector('[data-workflow-result]').textContent.includes('Missing values'));
+  ok(await next.isEnabled(),'Height uses the chosen source field and calculates valid and missing counts');
+  await prepare('chart');await run.click();await p.locator('#analysis-chart-field').selectOption('height_m');await p.locator('#analysis-run-chart').click();
+  await p.waitForFunction(()=>!PortalAnalysis.busy&&PortalAnalysis.chart);await returned();ok(await next.isEnabled(),'Generating the chart satisfies its guide');
+  await prepare('download');await run.click();await qa.download(()=>p.locator('#composer-download-data').click(),'guide-records.geojson');await returned();
+  ok(await next.isEnabled(),'Downloading the scoped source file satisfies the data-download guide');
+  for(const goal of ['quality','zones']){
+    await prepare(goal);await run.click();
+    if(goal==='zones')await p.locator('[data-report-zones]').selectOption(inputs.area);
+    await p.locator('[data-report-run]').click();await p.waitForFunction(k=>!PortalStudyReports.busy&&PortalStudyReports.result?.kind===k,goal);
+    await returned();ok(await next.isEnabled(),'A completed '+goal+' report is accepted with its real source');
+  }
+  await prepare('compare');await run.click();await p.locator('[data-comparison-right]').selectOption(inputs.right);
+  await p.locator('[data-comparison-run]').click();await p.waitForFunction(()=>!PortalSourceComparison.busy&&PortalSourceComparison.result);await returned();
+  ok(await next.isEnabled(),'Comparison uses the explicit pair of original sources and the saved area');
+  await prepare('merge');await run.click();await p.locator('[data-gis-inputs]').selectOption([inputs.left,inputs.right]);await p.locator('[data-gis-run]').click();
+  await p.waitForFunction(()=>PortalTasks.list().some(t=>t.operation==='merge'&&t.status==='completed'));await returned();
+  await outputs.selectOption(await outputs.locator('option').nth(1).getAttribute('value'));ok(await next.isEnabled(),'Merge accepts the actual completed multi-input task from the Run step');
+  await start('map');await button('adjust-map').click();
+  ok(!await p.locator('#task-guides-dialog').isVisible()&&await p.locator('[data-workflow-resume]').isVisible(),'The map can be adjusted from the first step');
+  await returned();await button('use-view').click();await next.click();await p.locator('[data-workflow-use-map]').click();await next.click();await run.click();
+  ok(await p.locator('#map-composer-dialog [data-guide-return]').isVisible(),'Map designer contains its own return entry');await returned();ok(await next.isDisabled(),'Opening the designer alone never completes export');
+  await run.click();const png=p.locator('#composer-download-png');
+  const closed=png.locator('xpath=ancestor::details[not(@open)]');if(await closed.count())await closed.first().locator(':scope > summary').click();
+  const mapFile=await qa.download(()=>png.click(),'guided-map.png');await returned();
+  ok(fs.readFileSync(mapFile).subarray(1,4).toString()==='PNG'&&await next.isEnabled(),'An actual exported PNG satisfies the map goal');
+  await p.evaluate(()=>PortalI18n.setLocale('zh-CN'));await p.setViewportSize({width:390,height:844});
+  await p.locator('[data-workflow-change]').click();ok(await p.locator('[data-workflow]:visible').count()===3,'The mobile picker shows three common goals and keeps the rest available');
+  await qa.screenshot('guide-mobile-goals-zh.png');await p.locator('.workflow-more summary').click();ok(await p.locator('[data-workflow]:visible').count()===12,'All twelve goals remain reachable');
+  await p.locator('[data-workflow=count]').click();ok((await p.locator('[data-workflow-title]').innerText()).includes('记录'),'Chinese labels stay localized');
+  ok(!await p.locator('#task-guides-dialog').evaluate(el=>el.scrollWidth>el.clientWidth+1),'No horizontal overflow at phone width');
+  await qa.screenshot('guide-mobile-step-zh.png');
+  ok(qa.errors.length===0,'No unhandled browser errors during guided tasks');
+  fs.writeFileSync(path.join(qa.out,'guide-checks.json'),JSON.stringify({checks:qa.checks,errors:qa.errors},null,2));
+};
