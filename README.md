@@ -60,7 +60,7 @@ source name alongside their loading range.
 
 ## Layer content sections (1.19)
 
-Layer content has two collapsible sections: **Visualization layers** for tiles,
+Layer content has two collapsible sections, **Map previews** for tiles,
 live previews and reference imagery, and **Analysis data** for fixed original
 records, derived results, study boundaries and complete local result references.
 Classification uses shared capabilities rather than file extensions, visibility

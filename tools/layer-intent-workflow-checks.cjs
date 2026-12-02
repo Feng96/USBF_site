@@ -70,9 +70,10 @@ module.exports = async qa => {
     if (await catalog.isVisible()) await page.locator('#close-data-dialog').click();
     const source = await page.evaluate(() => [...PortalLayers.layers.values()].find(l => l.cfg.id === 'usbf-live').id);
     await page.waitForFunction(id => PortalLayers.layers.get(id)?.renderTiled && portal.map.isSourceLoaded(id), source);
-    ok(await page.locator('#layer-content-display').innerText() === 'Explore the map' &&
-      await page.locator('#layer-content-analysis').innerText() === 'Work with records',
-      'The two section names describe tasks in English');
+    ok(await page.locator('#layer-content-display').innerText() === 'Map previews' &&
+      await page.locator('#layer-content-analysis').innerText() === 'Analysis data' &&
+      equal(await page.locator('[data-layer-jump]').allInnerTexts(), ['Map previews','Analysis data']),
+      'English section headings and jump links use the same layer group names');
     await qa.screenshot('layer-intent-desktop-en.png');
     await action(source, 'load-data').click();
     await handoff.waitFor();
@@ -124,8 +125,9 @@ module.exports = async qa => {
     await page.evaluate(() => PortalI18n.setLocale('zh-CN'));
     await page.setViewportSize({width:390, height:844});
     await page.evaluate(() => PortalSidebar.open('layers'));
-    await page.waitForFunction(() => document.querySelector('#layer-content-display')?.innerText === '浏览地图');
-    ok(await page.locator('#layer-content-analysis').innerText() === '用记录做分析' &&
+    await page.waitForFunction(() => document.querySelector('#layer-content-display')?.innerText === '地图预览');
+    ok(await page.locator('#layer-content-analysis').innerText() === '分析数据' &&
+      equal(await page.locator('[data-layer-jump]').allInnerTexts(), ['地图预览','分析数据']) &&
       (await action(source, 'load-data').innerText()).includes('选范围') &&
       (await row(source).innerText()).includes('PMTiles'), 'Chinese uses action labels and keeps format names intact');
     const phoneFits = locator => locator.evaluate(el => el.scrollWidth <= el.clientWidth + 1);

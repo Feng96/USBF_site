@@ -45,7 +45,6 @@ The source changed or a page arrived incomplete. Retry this view.|数据源已�
 The source changed or duplicate pages arrived. Retry this view.|数据源已变化或返回了重复页，请重试此视野。
 Loading cancelled. Retry this view.|加载已取消，请重试此视野。
 Map preview|地图预览
-Analysis data|可分析数据
 Partial analysis data|仅部分分析数据
 Loading analysis data|正在加载分析数据
 Analysis uses original records|分析使用原始记录

@@ -60,8 +60,8 @@
   function metricControls(l){const fields=window.PortalLegend?.metricFields?.(l)||[];if(!fields.length)return '';return '<label class="added-name"><span data-i18n>Numeric field</span><select style="max-width:100%" data-added-metric="'+l.id+'"><option value="" data-i18n>'+('Uniform')+'</option>'+fields.map(field=>'<option data-i18n-ignore value="'+text(field)+'" '+(l.colorMode==='metric'&&l.colorField===field?'selected':'')+'>'+text(field)+'</option>').join('')+'</select></label>';}
   const contentExpanded={display:true,analysis:true};
   const contentSections=[
-    {id:'display',title:'Explore the map',note:'Where are the buildings? Pan and zoom to explore a place.',empty:'Add a map layer to start exploring.',button:'Browse data catalog',attribute:'data-add-data'},
-    {id:'analysis',title:'Work with records',note:'How many buildings are in this area? Open a table or count the records you loaded. Moving the map keeps that set of records fixed.',empty:'Start with a data source and choose the area you want to count.',button:'Count records step by step',attribute:'data-layer-count-guide'}
+    {id:'display',title:'Map previews',note:'Where are the buildings? Pan and zoom to explore a place.',empty:'Add a map layer to start exploring.',button:'Browse data catalog',attribute:'data-add-data'},
+    {id:'analysis',title:'Analysis data',note:'How many buildings are in this area? Open a table or count the records you loaded. Moving the map keeps that set of records fixed.',empty:'Start with a data source and choose the area you want to count.',button:'Count records step by step',attribute:'data-layer-count-guide'}
   ];
   function filterSections(){
     const query=$('#layer-filter').value.toLowerCase();
