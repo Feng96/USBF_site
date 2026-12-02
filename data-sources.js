@@ -6,6 +6,10 @@
   'usbf':{providerId:'usbf',format:'GeoParquet',browserLoad:true,nativeLoad:true},
   'gba-usa':{providerId:'gba-usa',format:'GeoParquet',browserLoad:true,nativeLoad:true,releaseId:'2025-09'},
   'dc-government':{providerId:'dc-government',format:'GeoJSON · API',browserLoad:true,nativeLoad:true},
+  'fema-usa-structures':{providerId:'fema-usa-structures',format:'GeoJSON · API',browserLoad:true,nativeLoad:false},
+  'philadelphia-government':{providerId:'philadelphia-government',format:'GeoJSON · API',browserLoad:true,nativeLoad:false},
+  'portland-government':{providerId:'portland-government',format:'GeoJSON · API',browserLoad:true,nativeLoad:false},
+  'boston-government':{providerId:'boston-government',format:'GeoJSON · API',browserLoad:true,nativeLoad:false},
   'nyc-government':{providerId:'nyc-government',format:'GeoJSON · API',browserLoad:true,nativeLoad:true},
   'osm-buildings':{providerId:'osm-buildings',format:'GeoParquet',browserLoad:false,nativeLoad:true,originalLink:'https://layercake.openstreetmap.us/layers/buildings/'},
   'overture-buildings':{providerId:'overture-buildings',format:'GeoParquet',browserLoad:false,nativeLoad:true,originalLink:'https://docs.overturemaps.org/getting-data/cloud-sources/'}

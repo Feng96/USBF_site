@@ -13,6 +13,22 @@
   catalog[0].category='VIDA combined & subsets';catalog[1].category='VIDA combined & subsets';
   catalog.push(...['microsoft','osm'].map((source,i)=>({...catalog[0],id:'vida-'+source+'-usa',name:'VIDA US · '+(i?'OpenStreetMap':'Microsoft')+' subset',recommended:false,color:i?'#448a72':'#4e83b5',fixedSource:source,description:'Only '+(i?'OpenStreetMap':'Microsoft')+'-labelled features retained in VIDA’s US merged release. This is a filtered subset, not the complete independent original dataset.'})));
   catalog.push(...PortalPublicSources.catalog);
+  const imperviousLayer='Fractional-Impervious-Surface-Native_conus_year_data';
+  const imperviousService='https://www.mrlc.gov/geoserver/mrlc_'+imperviousLayer+'/wms';
+  catalog.push({
+    id:'nlcd-impervious-2025',name:'Annual NLCD · Fractional Impervious Surface (2025)',
+    type:'raster',service:'wms',category:'Built environment',color:'#a56078',
+    url:imperviousService+'?service=WMS&version=1.1.1&request=GetMap&layers='+imperviousLayer+'&styles=&time=2025-01-01&srs=EPSG:3857&bbox={bbox-epsg-3857}&width=256&height=256&format=image/png&transparent=true',
+    bounds:[[-125,24],[-66,50]],tileBounds:[-125,24,-66,50],maxzoom:13,rasterResampling:'nearest',
+    scope:'Contiguous United States · 2025 · 30 m',provider:'U.S. Geological Survey',
+    searchTerms:'USGS MRLC 不透水地表 硬化地表 不透水面 屋顶 铺装 道路',
+    description:'Annual NLCD Collection 1.2 mapped the share of each 30 m cell covered by rooftops, roads and other constructed surfaces in 2025.',
+    legendCaption:'Impervious surface · % per 30 m cell',sourceNote:'Compare buildings with surrounding paved land. Each pixel describes a 30 m cell.',
+    page:'https://www.usgs.gov/centers/eros/science/annual-nlcd-fractional-impervious-surface',
+    sourceUrl:'https://www.mrlc.gov/data/type/fractional-impervious-surface',
+    links:[['Original raster data','https://doi.org/10.5066/P94UXNTS']],license:'CC0 1.0 Universal',
+    attribution:'U.S. Geological Survey · Annual NLCD Collection 1.2 / MRLC'
+  });
   catalog[0].recommended=false;catalog.unshift(PortalUSBF.entry);
   let catalogQuery='';
   const isTiled=l=>l.renderTiled===true||['pmtiles','vector'].includes(l.cfg.type);
@@ -22,15 +38,28 @@
   const text = v => {const n=document.createElement('span');n.textContent=String(v);return n.innerHTML.replace(/"/g,'&quot;').replace(/'/g,'&#39;');};
   const uid = () => 'user-data-'+(++seq);
   function message(s,error=false){const el=$('#data-message');el.textContent=s;el.hidden=!s;el.classList.toggle('error',error);}
-  function sourceTab(t){tab=t;document.querySelectorAll('[data-source-tab]').forEach(b=>{const active=b.dataset.sourceTab===t;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});['catalog','url','file'].forEach(k=>$('#source-panel-'+k).hidden=k!==t);message('');}
+  function renderBasemapChoices(){
+    $('#add-basemap-choices').innerHTML=window.PortalBasemaps.choicesMarkup();
+  }
+  function sourceTab(t){
+    tab=t;
+    for(const b of document.querySelectorAll('[data-source-tab]')){
+      const active=b.dataset.sourceTab===t;
+      b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;
+      document.getElementById(b.getAttribute('aria-controls')).hidden=!active;
+    }
+    if(t==='basemaps')renderBasemapChoices();
+    message('');
+  }
   function open(t='catalog') {sourceTab(t);if(!$('#data-dialog').open)$('#data-dialog').showModal();renderCatalog();}
   function renderCatalog(){
     const group=c=>c.category||(c.id==='training-heights'?'Research samples':'Reference imagery');
-    const matches=(c,category=c.category||'')=>[c.id,c.name,c.description,c.scope,category,window.PortalI18n?.t(category)].join(' ').toLowerCase().includes(catalogQuery);
-    const categories=['Our USBF data','Independent footprints','VIDA combined & subsets','Government data','Reference imagery','Research samples'],cards=[];
+    const matches=(c,category=c.category||'')=>[c.id,c.name,c.provider,c.description,c.scope,c.searchTerms,category,window.PortalI18n?.t(category)].join(' ').toLowerCase().includes(catalogQuery);
+    const categories=['Our USBF data','Independent footprints','VIDA combined & subsets','Government data','Built environment','Reference imagery','Research samples'],cards=[];
     function intent(config){
       const layer={cfg:config},purpose=window.PortalLayerPurpose?.describe(layer,{catalog:true});
       const format=purpose?.format||config.type;
+      if(config.category==='Built environment'&&isRaster(layer))return {format,kind:'image',label:'Thematic map',action:'Add map overlay',note:config.sourceNote};
       if(isRaster(layer))return {format,kind:'image',label:'Reference imagery',action:'Add imagery',note:'Use this image to see what surrounds the buildings.'};
       if(config.type==='geojson'&&purpose?.kind==='ready')return {format,kind:'ready',label:'Building records included',action:'Add records',note:'After adding this file, open its table to see one row per building.'};
       const source=window.PortalDataSources?.describe(layer);
@@ -47,7 +76,7 @@
       for(const c of entries){
         const purpose=intent(c),id=text(c.id);
         cards.push('<article class="source-card"><div class="source-card-icon" aria-hidden="true" style="--source-color:'+c.color+'">'+(purpose.kind==='image'?'▧':'▱')+'</div><div class="source-card-copy"><div class="source-card-label">'+text(c.scope)+(c.recommended?' <span data-i18n>Recommended</span>':'')+'</div><h3 id="catalog-name-'+id+'" data-i18n-ignore>'+text(c.name)+'</h3>'+
-          '<div class="layer-purpose" data-purpose-kind="'+purpose.kind+'"><div class="layer-purpose-badges"><span class="layer-purpose-badge purpose-'+purpose.kind+'" data-i18n>'+purpose.label+'</span><span class="layer-format" data-i18n-ignore>'+text(purpose.format)+'</span></div><p id="catalog-note-'+id+'" data-i18n>'+purpose.note+'</p></div>'+
+          '<div class="layer-purpose" data-purpose-kind="'+purpose.kind+'"><div class="layer-purpose-badges"><span class="layer-purpose-badge purpose-'+purpose.kind+'" data-i18n>'+purpose.label+'</span><span class="layer-format" data-i18n-ignore>'+text(purpose.format)+'</span></div><p id="catalog-note-'+id+'" data-i18n>'+text(purpose.note)+'</p></div>'+
           '<p>'+text(c.description)+'</p><small class="source-license">'+text(c.license)+'</small><a href="'+c.page+'" target="_blank" rel="noopener" data-i18n>Source &amp; license ↗</a>'+(c.links||[]).map(([name,url])=>' · <a href="'+url+'" target="_blank" rel="noopener">'+text(name)+' ↗</a>').join('')+'</div>'+
           '<button class="source-add" id="catalog-action-'+id+'" data-catalog-add="'+id+'" aria-labelledby="catalog-action-'+id+' catalog-name-'+id+'" aria-describedby="catalog-note-'+id+'"'+disabled(c.id)+' data-i18n>'+actionLabel(c.id,purpose.action)+'</button></article>');
       }
@@ -183,13 +212,13 @@
         source={type:'image',url:cfg.imageURL,coordinates:cfg.coordinates};l.cfg.sourceKind='raster';l.cfg.analysisQuality='display-raster';l.viewNote=cfg.sourceNote||'Georeferenced raster preview';l.stop=()=>cfg.cleanup?.();
       }else if(cfg.type==='raster'){
         https(cfg.url);if(cfg.service==='wms'?!cfg.url.includes('{bbox-epsg-3857}'):!['{z}','{x}','{y}'].every(k=>cfg.url.includes(k)))throw Error('XYZ needs {z}, {x}, {y}; WMS needs {bbox-epsg-3857}.');
-        source={type:'raster',tiles:[cfg.url],tileSize:256,maxzoom:cfg.maxzoom??19,attribution:text(cfg.attribution||'User-added raster tiles')};
+        source={type:'raster',tiles:[cfg.url],tileSize:256,maxzoom:cfg.maxzoom??19,...(cfg.tileBounds?{bounds:cfg.tileBounds}:{}),attribution:text(cfg.attribution||'User-added raster tiles')};
       }else throw Error('Unsupported data type.');
       if(startGeneration!==generation)throw Error('The map changed before this layer finished opening.');
       map.addSource(id,source);layers.set(id,l);active=id;
       const before=isRaster(l)?(map.getStyle().layers.find(x=>!x.id.startsWith('base-')&&x.id!=='background')||{}).id:'measure-line';
       function insert(spec){map.addLayer({...spec,id:id+'-'+spec.type,source:id,...(l.cfg.driver==='usbf'&&l.cfg.type==='viewport'&&!l.renderTiled?{minzoom:14}:{}),layout:{visibility:l.visible?'visible':'none'},...(isTiled(l)?{'source-layer':l.cfg.sourceLayer}:{})},before);l.renderIds.push(id+'-'+spec.type);if(spec.filter)l.filters[id+'-'+spec.type]=spec.filter;}
-      if(isRaster(l))insert({type:'raster',paint:{'raster-opacity':l.opacity}});
+      if(isRaster(l))insert({type:'raster',paint:{'raster-opacity':l.opacity,...(cfg.rasterResampling?{'raster-resampling':cfg.rasterResampling}:{})}});
       else{
         insert({type:'fill',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':l.color,'fill-opacity':l.opacity}});
         insert({type:'line',filter:['in',['geometry-type'],['literal',['Polygon','LineString']]],paint:{'line-color':l.color,'line-width':1.2,'line-opacity':l.opacity}});
@@ -285,7 +314,13 @@
   });
   document.addEventListener('change',e=>{if(e.target.dataset.addedMetric){const l=layers.get(e.target.dataset.addedMetric);if(l){setStyle(l.id,e.target.value?{colorMode:'metric',colorField:e.target.value,colorStops:null,colorUnit:window.PortalLegend.metricUnit(l,e.target.value)}:{colorMode:'uniform'});refresh();}return;}const styled=layers.get(e.target.dataset.addedName||e.target.dataset.addedColor);if(styled){if(e.target.dataset.addedName){styled.cfg.name=e.target.value.trim().slice(0,100)||styled.cfg.name;}else{styled.color=e.target.value;applyStyle(styled);}refresh();api.saveView();return;}const id=e.target.dataset.addedToggle,l=layers.get(id);if(l){l.visible=e.target.checked;applyStyle(l);l.reload?.();refresh();api.saveView();}});
   document.addEventListener('input',e=>{const l=layers.get(e.target.dataset.addedOpacity);if(l){opacity(l,Number(e.target.value)/100);e.target.nextElementSibling.textContent=e.target.value+'%';}});
-  document.addEventListener('keydown',e=>{if(e.target.matches('[data-source-tab]')&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const tabs=['catalog','url','file'],n=(tabs.indexOf(tab)+(e.key==='ArrowRight'?1:2))%3;sourceTab(tabs[n]);$('#source-tab-'+tabs[n]).focus();}});
+  document.addEventListener('keydown',e=>{
+    if(!e.target.matches('[data-source-tab]')||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const tabs=Array.from(e.target.parentElement.querySelectorAll('[data-source-tab]'));
+    const next=e.key==='Home'?tabs[0]:e.key==='End'?tabs.at(-1):tabs[(tabs.indexOf(e.target)+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];
+    sourceTab(next.dataset.sourceTab);next.focus();
+  });
   async function pmtilesRequest(request,controller){
     const response=await protocol.tile(request,controller);
     // MapLibre 5.6 image requests remain pending on null protocol data. A missing
@@ -294,6 +329,16 @@
     return response;
   }
   async function init(portal,hash){api=portal;map=api.map;if(window.pmtiles){protocol=new pmtiles.Protocol();maplibregl.addProtocol('pmtiles',pmtilesRequest);}
+    $('#source-panel-basemaps').addEventListener('click',event=>{
+      const choice=event.target.closest('[data-bm-choice]'),custom=event.target.closest('[data-add-custom-basemap]');
+      if(choice){
+        try{window.PortalBasemaps.set(choice.dataset.bmChoice);$('#data-dialog').close();}
+        catch(error){message(error.message,true);}
+      }else if(custom){
+        $('#data-dialog').close();
+        window.PortalBasemaps.open(custom.dataset.addCustomBasemap);
+      }
+    });
     $('#catalog-search').oninput=e=>{catalogQuery=e.target.value.trim().toLowerCase();renderCatalog();};
     $('#close-data-dialog').onclick=()=>$('#data-dialog').close();
     $('#data-type').onchange=()=>{const t=$('#data-type').value;$('#source-layer-field').hidden=t!=='pmtiles';$('#url-hint').textContent=t==='raster'?'Use an XYZ tile URL with {z}, {x} and {y}. The service must allow browser access.':t==='geojson'?'Public GeoJSON in WGS84 longitude / latitude, up to 20 MB. The server must allow browser access.':'Use a direct file URL. The server must allow browser access and byte-range requests.';};

@@ -313,7 +313,11 @@
     var bounds=collection.features.map(featureBounds);homeBounds=[[Math.min.apply(null,bounds.map(function(b){return b[0][0];})),Math.min.apply(null,bounds.map(function(b){return b[0][1];}))],[Math.max.apply(null,bounds.map(function(b){return b[1][0];})),Math.max.apply(null,bounds.map(function(b){return b[1][1];}))]];
     await styleReady;
     addDataLayers();mapReady=true;
-    window.PortalBasemaps?.init(map,function(key,definition){activeBasemap=key;tileFailures=0;$('#tile-warning').hidden=true;$('#basemap-label').textContent=definition.name;saveView();});
+    window.PortalBasemaps?.init(map,function(key,definition){
+      activeBasemap=key;tileFailures=0;$('#tile-warning').hidden=true;
+      const label=$('#basemap-label');label.toggleAttribute('data-i18n',key!=='custom');label.textContent=definition.name;
+      saveView();
+    });
     if(initialHash)history.replaceState(null,'',initialHash);
     restoreView();setBasemap(activeBasemap);syncLayers();
     hoverPopup=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:12,className:'feature-tooltip'});

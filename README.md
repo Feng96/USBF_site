@@ -657,14 +657,30 @@ Project workflow acceptance: `tools/projects-library-workflow-checks.cjs`.
 Compatibility/rollback: `tools/project-workflow-checks.cjs`. Cache and schema
 contracts: `tools/usbf-navigation-cache-qa.cjs` and `tools/project-qa.cjs`.
 
+### Adding a basemap or building dataset
+
+**Add Data → Basemaps** offers USGS aerial imagery, USGS shaded relief and the
+NASA 2016 night-lights mosaic alongside existing presets, web tiles and local images.
+The selected basemap is saved with the Project.
+
+**Add Data → Data catalog → Government data** includes FEMA / ORNL USA Structures
+and municipal footprints for Philadelphia, the Portland region and Boston. Adding
+a connection keeps the current map view. Choose **View a sample neighborhood**
+to visit its coverage, or **Choose area & load records** to open original
+building attributes for a saved area in the browser.
+
+**Built environment** includes the 2025 Annual NLCD fractional impervious surface.
+This WMS overlay shows the proportion of each 30 m cell covered by constructed
+surfaces across the contiguous United States. The catalog links to the original
+raster for pixel analysis.
+
 ### Independent OpenStreetMap buildings
 
 **Add Data → OSM → OpenStreetMap buildings · OpenFreeMap** adds a direct
 OpenStreetMap building-layer connection using OpenFreeMap's OpenMapTiles vector
 service. It is independent of both USBF and the filtered **VIDA US · OpenStreetMap
 subset**, which remains available with its subset label. The OSM layer covers
-the globe, including the US. Adding it from a national overview opens a DC
-neighborhood; an existing neighborhood view stays in place. Native TileJSON
+the globe, including the US. Adding it keeps the current map view. Native TileJSON
 resolves the upstream versioned tile URLs. Saved projects reconnect the logical
 OSM catalog source.
 

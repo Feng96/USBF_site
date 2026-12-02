@@ -11,7 +11,7 @@
     if(v.colorStops!==undefined&&v.colorStops!==null&&(!Array.isArray(v.colorStops)||v.colorStops.length<2||v.colorStops.length>7||!v.colorStops.every((s,i)=>object(s)&&Number.isFinite(s.value)&&/^#[a-f0-9]{6}$/i.test(s.color)&&(!i||s.value>v.colorStops[i-1].value))||!Number.isFinite(v.colorStops.at(-1).value-v.colorStops[0].value)))fail('A saved layer has invalid display settings.');
     if(v.colorMode==='metric'&&(!v.colorField||!Array.isArray(v.colorStops)))fail('A saved layer has invalid display settings.');
   }
-  const basemapIDs=['light','streets','satellite','dark','topo','terrain','blank','custom'];
+  const basemapIDs=['light','streets','satellite','dark','topo','terrain','usgs-ortho','usgs-relief','nasa-night-2016','blank','custom'];
   const interfacePanels=['sidebar','attributes','properties','legend','search','navigation','viewMode','scope','dataWorkspace','draw','measure','selection','nativeResults','placeShortcuts','neighborhood','modelCaption','location','welcome','statusbar','mapHints'];
   function interfaceState(v){
     if(!object(v)||Object.keys(v).some(k=>!['version','density','sidebarWidth','sidebarTab','panels'].includes(k))||v.version!==1||!['comfortable','compact'].includes(v.density)||!['narrow','normal','wide'].includes(v.sidebarWidth)||(v.sidebarTab!==undefined&&!['layers','models','catalog'].includes(v.sidebarTab))||!object(v.panels)||Object.keys(v.panels).some(k=>!interfacePanels.includes(k)||!['auto','show','hide'].includes(v.panels[k])))fail('The saved interface layout is invalid.');

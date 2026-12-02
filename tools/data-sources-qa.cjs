@@ -16,6 +16,11 @@ ok(!S.describe(missing).originalAvailable&&!S.describe(missing).nativeLoad,'A di
 for(const id of ['gba-usa','dc-government','nyc-government']){
  const d=S.describe(layer(id));ok(d.browserLoad&&d.nativeLoad&&d.originalAvailable,id+' retains its browser reader and shares the common native provider interface');
 }
+for(const id of ['fema-usa-structures','philadelphia-government','portland-government','boston-government']){
+ const l=layer(id),d=S.describe(l);
+ ok(l.cfg.driver==='arcgis'&&l.cfg.dataRole==='buildings'&&d.browserLoad&&d.originalAvailable&&!d.nativeLoad,id+' exposes its bounded browser reader for original footprints');
+ assert.throws(()=>S.providerInput(l),/no native original-data adapter/);
+}
 ok(S.describe({cfg:{driver:'usbf',type:'viewport'}}).browserLoad&&S.describe({cfg:{driver:'usbf',type:'viewport'}}).nativeLoad,'USBF retains its versioned browser and native connection');
 for(const id of ['microsoft-usa','vida-us','unknown']){
  const l=id==='microsoft-usa'?layer(id):{cfg:{id,type:'pmtiles'}};

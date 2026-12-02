@@ -2,7 +2,7 @@
    Rendering a dataset with tiles never grants or removes original-data access. */
 (function(root){
  'use strict';
- const labels={quality:'Data quality report',zones:'Summarize by area',table:'Attribute table',processing:'Geoprocessing',statistics:'Statistics',chart:'Charts',export:'Download data','load-data':'Load analyzable data',compare:'Compare sources',style:'Layer style',rename:'Rename layer',zoom:'Zoom to layer',up:'Move up',down:'Move down',duplicate:'Duplicate layer',extent:'Create layer extent',remove:'Remove layer',details:'Details',retry:'Retry',refresh:'Refresh data','find-original':'Find original data','display-filter':'Display filters','use-area':'Use as study area','edit-area':'Edit study area','connect-engine':'Connect local engine',dependencies:'Verify local dependencies'};
+ const labels={quality:'Data quality report',zones:'Summarize by area',table:'Attribute table',processing:'Geoprocessing',statistics:'Statistics',chart:'Charts',export:'Download data','load-data':'Load analyzable data',compare:'Compare sources',style:'Layer style',rename:'Rename layer',zoom:'Zoom to layer','view-sample':'View a sample neighborhood',up:'Move up',down:'Move down',duplicate:'Duplicate layer',extent:'Create layer extent',remove:'Remove layer',details:'Details',retry:'Retry',refresh:'Refresh data','find-original':'Find original data','display-filter':'Display filters','use-area':'Use as study area','edit-area':'Edit study area','connect-engine':'Connect local engine',dependencies:'Verify local dependencies'};
  const aliases={'zoom-layer':'zoom','rename-layer':'rename','duplicate-layer':'duplicate','extent-layer':'extent','layer-up':'up','layer-down':'down','remove-layer':'remove','native-table':'table','native-process':'processing',stats:'statistics',data:'load-data',load:'load-data',original:'find-original','load-range':'load-data'};
  const ids=Object.freeze(Object.keys(labels)),management=Object.freeze(['zoom','style','rename','duplicate','extent','up','down','details','refresh','retry','remove']);
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -51,6 +51,7 @@
    if(id==='dependencies'){require(native,'This layer does not depend on a local result file.');require(!!root.PortalProjectPackages?.open,'Project dependency tools are still loading.');}
    if(id==='load-data')require(loadable,'No original-data adapter is available for this connection. Import an original file or choose another source.');
    if(id==='compare'){const eligible=root.PortalSourceComparison?.eligible?.(layer)??(ready||native);require(!!root.PortalSourceComparison?.open&&!raster&&!area&&!preview&&(eligible||source?.kind==='provider'&&source.originalAvailable),'Load at least two original building worksets for the same study area to compare.');}
+   if(id==='view-sample')require(cfg.type==='viewport'&&Array.isArray(cfg.start)&&cfg.start.length===3&&cfg.start.every(Number.isFinite),'This layer has no sample location.');
    if(id==='zoom')require(!!layer?.bounds,'This layer has no extent.');
    if(id==='up')require(at>=0&&at<order.length-1,'This layer is already at the top.');
    if(id==='down')require(at>0,'This layer is already at the bottom.');
@@ -61,7 +62,7 @@
    }
    if(id==='retry')require(!!layer?.error,'This layer has no failed request to retry.');
    if(id==='refresh'){require(typeof layer?.checkUpdates==='function','This source has no automatic release refresh.');require(!layer?.checkingRelease,'Refreshing data…');}
-   if(root.PortalReadOnlyMode)require(['zoom','details','table'].includes(id),'This shared map is read-only.');
+   if(root.PortalReadOnlyMode)require(['zoom','view-sample','details','table'].includes(id),'This shared map is read-only.');
    let label=labels[id];
    if(id==='table')label=native||ready?'Attribute table':area?'Boundary attribute table':['pmtiles','vector'].includes(cfg.type)||layer?.renderTiled?'Tile attribute preview':'Preview attributes';
    if(id==='load-data'&&role==='display')label='Choose area & load records';
@@ -81,7 +82,9 @@
   else if(role==='display'){
    label='Visualization tools';note='These tools change the display. Analysis needs a fixed set of original records.';
    const prepare=state.loadable?'load-data':'find-original';
-   primary=state.raster?['style',prepare]:[prepare,'table'];data=state.raster?[prepare]:['table',prepare];
+   primary=state.raster?['style',prepare]:[prepare,'table'];
+   if(available('view-sample')&&['Outside this source’s coverage','Choose a place or zoom in to see buildings'].includes(layer.viewNote))primary.unshift('view-sample');
+   data=state.raster?[prepare]:['table',prepare];
   }else if(role==='boundary'){
    label='Study area tools';note='This boundary defines where data is loaded or processed; it is not a building workset.';
    primary=['use-area','edit-area'];data=['use-area','edit-area','table','export'];
@@ -92,7 +95,7 @@
    label=role==='native'?'Analysis tools · local file':'Analysis tools';note='Operations use original records and the explicit all, selection or study-area scope.';
    primary=['table',role==='native'&&!available('statistics')?'processing':'statistics'];data=['table','statistics','chart','processing','quality','zones','compare','export'];
   }
-  const map=state.layerId?['style',...(!state.raster&&role!=='boundary'?['display-filter']:[]),'zoom']:[];
+  const map=state.layerId?['style',...(!state.raster&&role!=='boundary'?['display-filter']:[]),...(available('view-sample')?['view-sample']:[]),'zoom']:[];
   const shared=state.layerId?['rename','duplicate','extent',...(available('use-area')&&role!=='boundary'?['use-area']:[]),'up','down','details',...(typeof layer.checkUpdates==='function'?['refresh']:[]),...(layer.error?['retry']:[]),...(role==='native'?['dependencies']:[]),'remove']:[];
   if(root.PortalReadOnlyMode){primary=primary.filter(id=>available(id));data=data.filter(id=>available(id));return {...state,label,note,primary,data,map:map.filter(id=>available(id)),management:shared.filter(id=>available(id))};}
   return {...state,label,note,primary,data,map,management:shared.filter(id=>!data.includes(id))};
@@ -130,6 +133,7 @@
   if(action.scope==='boundary-records'&&mode&&mode!=='all')throw Error(id==='export'?'A study boundary is not an analysis workset. Download its original boundary records.':'A study boundary is not an analysis workset. Open its original boundary records.');
   if(mode&&action.scope!=='boundary-records'&&['table','processing','statistics','chart','export','compare','quality','zones'].includes(id))root.PortalOperationContext?.setOperation({layerId:layer.id,mode,action:action.label,projectId:root.PortalProjects?.current?.id}); // Recheck membership before every operation, including legacy aliases.
   if(id==='zoom')return L.zoom(layer);
+  if(id==='view-sample'){const [lon,lat,zoom]=layer.cfg.start;return root.portal.map.jumpTo({center:[lon,lat],zoom});}
   if(id==='up'||id==='down')return L.reorder(layer.id,id);
   if(id==='remove')return L.remove(layer.id);
   if(id==='details')return L.details(layer);

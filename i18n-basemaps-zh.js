@@ -13,11 +13,17 @@ Esri Light Gray Canvas · a quiet reference map|Esri Light Gray Canvas · 简洁
 Street names, places and local context|街道名称、地点与周边背景
 Satellite imagery|卫星影像
 Esri World Imagery · reference imagery only|Esri World Imagery · 仅作为参考影像
+USGS aerial imagery|USGS 航空影像
+U.S. aerial photographs for viewing roofs and streets. Image dates vary by location.|用美国航空影像查看屋顶与街道。各地影像的拍摄日期有所不同。
 Dark canvas|深色画布
 Esri Dark Gray Canvas · muted context for bright layers|Esri Dark Gray Canvas · 适合搭配明亮图层的深色背景
 USGS The National Map · contours, roads and geographic context|USGS The National Map · 等高线、道路与地理背景
 Terrain relief|地形晕渲
 Esri World Terrain Base · shaded terrain, without building attributes|Esri World Terrain Base · 地形背景，不含建筑属性
+USGS shaded relief|USGS 地形晕渲
+See the slopes and valleys around U.S. buildings using USGS 3DEP elevation data.|用 USGS 3DEP 高程数据查看美国建筑周边的坡地和山谷。
+NASA night lights (2016)|NASA 夜间灯光（2016）
+Global nighttime lighting at 500 m resolution. Best viewed at city or regional scale.|全球夜间灯光影像，分辨率为 500 米，适合查看城市或区域范围的灯光分布。
 Blank canvas|空白画布
 No reference tiles · a white background for your own layers|无参考瓦片 · 使用白色背景显示用户图层
 Use custom basemap|使用自定义底图

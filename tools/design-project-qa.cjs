@@ -6,7 +6,8 @@ const fixture=()=>({format:'USBF map',version:1,name:'Layers',place:'Washington,
 const xyz={version:1,type:'xyz',name:'Layers custom tiles',attribution:'Source owner / height_m',url:'https://tiles.example.org/{z}/{x}/{y}.png',tileSize:256,minzoom:0,maxzoom:19,scheme:'xyz'};
 const ui={version:1,density:'compact',sidebarWidth:'wide',sidebarTab:'models',panels:{navigation:'hide',sidebar:'show',properties:'auto',dataWorkspace:'hide'}};
 (async()=>{
- for(const basemap of ['light','streets','satellite','dark','topo','terrain','blank']){const p=fixture();p.view.basemap=basemap;A.validate(p);}
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../basemaps.js'),'utf8'),context);
+ for(const basemap of Object.keys(context.PortalBasemaps.definitions)){const p=fixture();p.view.basemap=basemap;A.validate(p);}
  ok(true,'All built-in basemaps, including blank, remain valid portable Project views');
  const p=fixture();p.view.basemap='custom';p.view.customBasemap=copy(xyz);const before=JSON.stringify(p);A.validate(p);ok(JSON.stringify(p)===before,'Custom tile names, attribution and URL templates survive validation unchanged');
  for(const url of ['javascript:alert(1)','http://tiles.example.org/{z}/{x}/{y}.png','https://name:secret@tiles.example.org/{z}/{x}/{y}.png','https://tiles.example.org/plain.png','https://tiles.example.org/{s}/{z}/{x}/{y}.png','https://tiles.example.org/{z}/{x}/{y}.png#fragment']){const x=copy(p);x.view.customBasemap.url=url;assert.throws(()=>A.validate(x));}

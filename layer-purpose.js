@@ -25,6 +25,7 @@
    if(root.PortalNativeResults?.live(layer))return {kind:'native',label:'Complete local result · view tiles',format:fileFormat,note:'The map draws tiles as you browse. Tables and counts use the records in the local file.'};
   }
   if(c.nativeSource)return {kind:'native',label:'Native result · bounded map preview',format:fileFormat,note:'Complete records stay in the local Results file. The map shows a bounded preview; tables and processing use the full native result.'};
+  if(c.type==='raster'&&c.category==='Built environment')return {kind:'image',label:'Thematic map',format:fileFormat,note:c.sourceNote};
   if(cap.kind==='native-preview')return {kind:'preview',label:'Bounded native preview',format:fileFormat,note:'This shared preview contains display records only. The full native result is a separate local dependency.'};
   if(root.PortalDataWorkspace?.isArea(layer))return {kind:'original',label:'Saved study area',format:fileFormat,note:'Saved boundary · not building records'};
   const source=root.PortalDataSources?.describe?.(layer);

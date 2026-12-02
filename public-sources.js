@@ -8,7 +8,49 @@
     {id:'microsoft-usa',name:'Microsoft US footprints · Esri tiles',type:'vector',sourceLayer:'MSBFLow',fields:[],url:'https://tiles.arcgis.com/tiles/P3ePLMYs2RVChkJx/arcgis/rest/services/Microsoft_Building_Footprints/VectorTileServer/tile/{z}/{y}/{x}.pbf',maxzoom:16,color:'#4e83b5',category:'Independent footprints',description:'Independent Microsoft footprints, hosted by Esri. Legacy 125-million-footprint snapshot with limited tile attributes; newer Microsoft files are linked below.',scope:'United States · legacy vector tiles',attribution:'Microsoft building footprints / Esri · ODbL',page:'https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126',license:'ODbL 1.0',provider:'Microsoft / Esri',bounds:usBounds},
     {id:'gba-usa',name:'GlobalBuildingAtlas · US footprints & heights',type:'viewport',driver:'gba',fields:['id','source','height','var','region','height_m','country_iso'],heightField:'height_m',color:'#996a46',category:'Independent footprints',description:'US buildings and estimated heights from the September 2025 GeoParquet mirror. Loads the current neighborhood at zoom 14+. Original source codes and height uncertainty are retained.',scope:'United States · footprints + LoD1 heights',attribution:'GlobalBuildingAtlas · Zhu et al., TUM (2025); GeoParquet hosted by Taylor Geospatial / Source Cooperative · CC BY-NC 4.0 + ODbL components',page:'https://source.coop/tge-labs/globalbuildingatlas-lod1',license:'GBA.LoD1: CC BY-NC 4.0; ODbL source components',provider:'GlobalBuildingAtlas / Taylor Geospatial',coverageBounds:[[-180,18],[180,75]],bounds:usBounds,minViewZoom:14,sourceNote:'September 2025 merged mirror. Supplied height is an estimate; -999 and nonpositive heights are shown as missing. This mirror predates the current split GBA release.',links:[['Current GBA release & licenses','https://github.com/zhu-xlab/GlobalBuildingAtlas']]},
     {id:'overture-buildings',name:'Overture Maps · Buildings',type:'pmtiles',sourceLayer:'building',url:'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-10-21.0/buildings.pmtiles',color:'#7475ad',category:'Independent footprints',description:'October 21, 2026 release of the merged building inventory, including US coverage. Tile geometry and attributes are simplified for inspection. Data & scope loads original GeoParquet for the same release through the local engine.',scope:'Global / US · 2026-10-21.0 · PMTiles',attribution:'Overture Maps Foundation and contributors · ODbL',page:'https://docs.overturemaps.org/examples/overture-tiles/',license:'ODbL 1.0',provider:'Overture Maps'},
+    {
+      id:'fema-usa-structures', name:'FEMA / ORNL · USA Structures', type:'viewport', driver:'arcgis',
+      url:'https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/USA_Structures_View/FeatureServer/0',
+      fields:['OBJECTID','BUILD_ID','OCC_CLS','PRIM_OCC','SQFEET','SQMETERS','UUID'], dataRole:'buildings', allowHeight:false,
+      color:'#417e87', category:'Government data', searchTerms:'nationwide federal occupancy 全美 全国建筑 美国及属地 建筑用途 建筑占用 建筑轮廓', scope:'United States and territories · live feature service',
+      description:'Footprints of structures larger than 450 square feet. Records include footprint area and available occupancy classifications.',
+      attribution:'Oak Ridge National Laboratory and FEMA Geospatial Response Office · Esri Living Atlas · CC BY 4.0',
+      license:'CC BY 4.0', provider:'FEMA / ORNL via Esri Living Atlas',
+      page:'https://gis-fema.hub.arcgis.com/datasets/fedmaps::usa-structures/about',
+      links:[['State downloads','https://gis-fema.hub.arcgis.com/pages/usa-structures'],['License','https://creativecommons.org/licenses/by/4.0/']],
+      bounds:usBounds, coverageBounds:[[-180,-15],[180,72]], start:[-77.0365,38.8977,17], minViewZoom:14
+    },
     {id:'dc-government',name:'DC government · Building footprints',type:'viewport',driver:'arcgis',url:'https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Facility_and_Structure/MapServer/1',fields:['OBJECTID','DESCRIPTION','FEATURECODE','CAPTUREYEAR','CAPTUREACTION','GLOBALID'],color:'#588664',category:'Government data',description:'Official DC OCTO building outlines. Queries the current neighborhood and keeps capture-year and source identifiers. This layer does not provide building height.',scope:'Washington, DC · live official API',attribution:'District of Columbia · Office of the Chief Technology Officer (OCTO)',page:'https://opendata.dc.gov/datasets/building-footprints',license:'DC GIS open data terms',provider:'DC government / OCTO',bounds:[[-77.12,38.79],[-76.90,39.0]],start:[-77.071,38.912,16],minViewZoom:14},
+    {
+      id:'philadelphia-government', name:'Philadelphia · Building footprints', type:'viewport', driver:'arcgis',
+      url:'https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/LI_BUILDING_FOOTPRINTS/FeatureServer/0',
+      fields:['objectid','bin','building_name','address','approx_hgt','max_hgt'], dataRole:'buildings', allowHeight:false,
+      color:'#957547', category:'Government data', searchTerms:'Philly Pennsylvania 费城 费城市 宾夕法尼亚州 建筑轮廓 建筑高度', scope:'Philadelphia, PA · live official API',
+      description:'City outlines of buildings and related structures, including garages and sheds. Records include the local BIN, address and source height fields in feet where supplied.',
+      attribution:'City of Philadelphia', license:'City of Philadelphia License', provider:'City of Philadelphia',
+      page:'https://opendataphilly.org/datasets/building-footprints/',
+      bounds:[[-75.284,39.865],[-74.955,40.144]], start:[-75.1636,39.9524,17], minViewZoom:14
+    },
+    {
+      id:'portland-government', name:'Portland region · Building footprints', type:'viewport', driver:'arcgis',
+      url:'https://www.portlandmaps.com/od/rest/services/COP_OpenData_Property/MapServer/48',
+      fields:['OBJECTID','BLDG_ID','BLDG_NAME','YEAR_BUILT','NUM_STORY','MAX_HEIGHT'], dataRole:'buildings', allowHeight:false,
+      color:'#648475', category:'Government data', searchTerms:'PDX Oregon Clackamas Multnomah Washington County 波特兰 俄勒冈州 建筑轮廓 建造年份 建筑层数', scope:'Portland region, OR · live official API',
+      description:'Regional outlines in Clackamas, Multnomah and Washington counties. Building parts are combined by BLDG_ID. Source attributes include construction year and story count where known.',
+      attribution:'City of Portland, Bureau of Planning and Sustainability', license:'City of Portland Data Distribution Policy', provider:'City of Portland',
+      page:'https://www.portlandmaps.com/metadata/index.cfm?LayerID=52413&action=DisplayLayer',
+      bounds:[[-123.382,44.899],[-121.708,45.783]], start:[-122.6787,45.5153,17], minViewZoom:14
+    },
+    {
+      id:'boston-government', name:'Boston · Building outlines', type:'viewport', driver:'arcgis',
+      url:'https://gis.boston.gov/arcgis/rest/services/Assessing/DOIT_buildings/MapServer/2',
+      fields:['objectid','building_id','part_id','iel_type','elevation_ground_level','top_ground_level'], dataRole:'buildings', allowHeight:false,
+      color:'#806a92', category:'Government data', searchTerms:'Massachusetts 波士顿 马萨诸塞州 麻省 建筑轮廓 建筑类型', scope:'Boston, MA · live official API',
+      description:'City building and structure polygons with local building IDs and structure types. The inventory also includes outbuildings, foundations and ruins.',
+      attribution:'City of Boston, Department of Innovation and Technology', license:'City of Boston GIS terms (see source)', provider:'City of Boston',
+      page:'https://gis.boston.gov/arcgis/rest/services/Assessing/DOIT_buildings/MapServer/2',
+      bounds:[[-71.187,42.228],[-70.924,42.400]], start:[-71.0583,42.3603,17], minViewZoom:14
+    },
     {id:'nyc-government',name:'NYC government · Footprints & roof heights',type:'viewport',driver:'nyc',url:'https://data.cityofnewyork.us/resource/5zhs-2jue.geojson',fields:['bin','doitt_id','objectid','height_roof','ground_elevation','height_m','geom_source'],heightField:'height_m',color:'#817246',category:'Government data',description:'Official NYC OTI outlines and supplied roof heights above ground. Feet are converted to metres for LoD1 display; original values and geometry-source fields remain available.',scope:'New York City · live official API',attribution:'City of New York · Office of Technology and Innovation (OTI) · NYC Open Data',page:'https://data.cityofnewyork.us/Housing-Development/BUILDING/5zhs-2jue',license:'NYC Open Data terms of use',provider:'NYC government / OTI',bounds:[[-74.26,40.49],[-73.69,40.92]],start:[-73.985,40.748,16],minViewZoom:14,sourceNote:'height_m = positive height_roof × 0.3048. Original height fields are preserved. The generated shape_area field is retained without a ground-area conversion.',links:[['Official field definitions','https://github.com/CityOfNewYork/nyc-geo-metadata/blob/main/Metadata/Metadata_BuildingFootprints.md']]}
   ];
   const resources=[
