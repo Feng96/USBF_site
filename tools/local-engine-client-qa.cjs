@@ -42,6 +42,17 @@ function client(saved=null,userAgent='Desktop'){
   ok(queried===1&&requested===0,'A '+state+' local-network permission produces actionable guidance without requesting or granting permission');
  }
  const firefox=client();firefox.context.navigator.permissions={query:async()=>{throw new TypeError('Unsupported permission name');}};firefox.setRespond(()=>{throw new TypeError('NetworkError when attempting to fetch resource.');});await assert.rejects(()=>firefox.api.health(),/Start the desktop program and check its local address/);ok(true,'Browsers without the local-network permission descriptor receive guarded connection guidance');
+ const safari=client(null,'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15');
+ safari.context.location={protocol:'https:',hostname:'feng96.github.io'};
+ safari.setRespond(()=>{throw new TypeError('Load failed');});
+ await assert.rejects(()=>safari.api.health(),/Safari can block/);
+ ok(safari.api.status().browserRecovery==='webkit-loopback','A failed public HTTPS connection in desktop WebKit offers a browser-only task path');
+ safari.setRespond(()=>safari.json({message:'Wrong pairing code'},403));
+ await assert.rejects(()=>safari.api.health(),/Wrong pairing code/);
+ ok(!safari.api.status().browserRecovery,'HTTP replies and authorization errors stay distinct from an unreachable engine');
+ safari.context.location={protocol:'http:',hostname:'127.0.0.1'};safari.setRespond(()=>{throw new TypeError('Load failed');});
+ await assert.rejects(()=>safari.api.health(),/Start the desktop program/);
+ ok(!safari.api.status().browserRecovery,'An ordinary same-device HTTP site preserves connection and address guidance');
  let privateReads=0;const readonly={URL,PortalReadOnlyMode:true,document:{},get navigator(){privateReads++;throw Error('A shared map must not inspect browser permissions.');},get sessionStorage(){privateReads++;throw Error('A shared map must not read pairing credentials.');}};vm.createContext(readonly);vm.runInContext(source,readonly);assert.throws(()=>readonly.PortalNativeEngine.health(),/read-only/);ok(privateReads===0,'Readonly shared maps neither inspect browser permissions nor read pairing credentials');
  const translations={window:{}};vm.createContext(translations);for(const file of ['i18n-zh.js','i18n-tasks-zh.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),translations);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../i18n-device-zh.js'),'utf8'),translations);

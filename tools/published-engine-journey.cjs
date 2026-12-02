@@ -8,6 +8,58 @@ const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const results = {phase, checks:[]};
 let context;
 
+async function browserOnlyJourney(page){
+  await page.locator('[data-engine-browser-recovery] [data-ds-action=browser-guide]').click();
+  await page.locator('#task-guides-dialog [data-workflow=count]').click();
+  const guideAction=name=>page.locator('[data-guide-action="'+name+'"]:visible').first();
+  await guideAction('import').click();
+  const points=[0,1,2].map(i=>({type:'Feature',properties:{source_id:'browser-'+i},geometry:{type:'Point',coordinates:[-77.04+i*.001,38.91]}}));
+  await page.locator('#data-file').setInputFiles({name:'browser-example.geojson',mimeType:'application/geo+json',buffer:Buffer.from(JSON.stringify({type:'FeatureCollection',features:points}))});
+  await page.locator('#data-local-form [type=submit]').click();
+  await page.waitForFunction(()=>Array.from(PortalLayers.layers.values()).some(l=>l.cfg.name.includes('browser-example')));
+  const back=page.locator('dialog[open] [data-guide-return]');
+  if(await back.count())await back.last().click();else await page.locator('[data-workflow-resume]').click();
+  await guideAction('use-file').click();
+  const next=page.locator('[data-workflow-next]');
+  await next.click();await page.locator('[data-workflow-run]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-workflow-result] dd')?.textContent==='3');
+  await next.click();await page.locator('[data-workflow-reviewed]').check();await next.click();
+  await guideAction('save').click();
+  await page.waitForFunction(()=>PortalProjects.current.revision>0&&!PortalProjects.busy&&!PortalProjects.dirty);
+  await page.locator('[data-workflow-finish]').click();
+  await page.locator('[data-workflow-finished]').waitFor();
+}
+
+async function verifyWebKitRecovery(page,url,signals){
+  // Browser automation never relaxes mixed-content, certificate or CORS policy.
+  // Distinguish a refusal on the HTTPS page from a stopped engine or invalid code.
+  assert.equal(phase,'create');assert.equal(url.protocol,'https:');
+  const endpoint=new URL(input.endpoint);assert.equal(endpoint.protocol,'http:');assert.equal(endpoint.hostname,'127.0.0.1');
+  const health=new URL('/v1/health',endpoint).href;
+  const r=await fetch(health,{headers:{Origin:url.origin},signal:AbortSignal.timeout(8000),redirect:'error'});
+  assert.equal(r.status,200);assert.equal(r.headers.get('Access-Control-Allow-Origin'),url.origin);
+  assert.equal((await r.json()).service,'USBF Local Engine');
+  const visibleGuide=page.locator('[data-engine-browser-recovery]');
+  await visibleGuide.waitFor();assert.match(await visibleGuide.textContent(),/Chrome.*Edge/);
+  assert.equal(await page.evaluate(()=>isSecureContext&&!PortalNativeEngine.status().paired&&!PortalNativeEngine.status().connected),true);
+  // Check the top-level navigation in the same unmodified browser. This request
+  // carries no code, token or private data and cannot complete native pairing.
+  const diagnostic=await context.newPage();
+  try{
+    const navigation=await diagnostic.goto(health,{waitUntil:'domcontentloaded'});
+    assert.equal(navigation.status(),200);assert.equal((await navigation.json()).service,'USBF Local Engine');
+  }finally{await diagnostic.close();}
+  assert.equal(signals.pageHealthResponse,false,'A normal response to the site health request requires investigation.');
+  // WebKit may reject the fetch before sending a request to the network process.
+  // Independent scope diagnostics: HTTP engine and its exact-origin CORS are
+  // healthy, and the browser can navigate to health but its secure-page fetch fails.
+  results.loopbackEvidence={verifiedEngineHealth:true,exactOriginCors:true,topLevelWebKitHealth:true,securePageHealthFailed:true,mixedContentMessage:signals.mixedContent};
+  results.checks.push('The secure public page could not read loopback health; the same healthy installed engine was reachable by top-level WebKit navigation with the correct CORS origin.');
+  await page.bringToFront();await browserOnlyJourney(page);
+  results.checks.push('The displayed browser recovery action opened the guide; importing three records, counting, reviewing and saving the browser Project completed.');
+  results.outcome='browser-only-webkit-loopback-blocked';
+}
+
 async function run() {
   const driver = engine === 'webkit' ? playwright.webkit : playwright.chromium;
   const chromium = driver === playwright.chromium;
@@ -42,7 +94,21 @@ async function run() {
   // Never allow a Playwright action trace containing this one-use code into CI logs.
   try { await page.locator('#device-engine-code').fill(input.code); }
   catch { throw Error('The pairing-code input could not be filled.'); }
+  const signals={mixedContent:false,pageHealthResponse:false};
+  page.on('console',message=>{
+    const text=message.text();
+    if(text.includes(input.endpoint)&&/mixed content|not allowed to (?:display|run|load) insecure content|blocked.*insecure resource/i.test(text))signals.mixedContent=true;
+  });
+  page.on('response',r=>{if(r.url()===input.endpoint+'/v1/health')signals.pageHealthResponse=true;});
   await page.locator('[data-ds-action=native-pair]').click();
+  if(engine==='webkit'&&url.protocol==='https:'&&phase==='create'){
+    await page.waitForFunction(()=>PortalNativeEngine.status().connected||PortalNativeEngine.status().browserRecovery==='webkit-loopback');
+    if(!await page.evaluate(()=>PortalNativeEngine.status().connected)){
+      await verifyWebKitRecovery(page,url,signals);
+      assert.deepEqual(errors,[]);
+      return;
+    }
+  }
   await page.locator('[data-ds-action=native-tasks]').waitFor();
   const version=await page.evaluate(()=>PortalNativeEngine.status().information?.build?.version);
   assert.equal(version,input.releaseVersion);
@@ -86,6 +152,7 @@ async function run() {
   }
   assert.deepEqual(errors,[]);
   results.checks.push('No uncaught browser exception.');
+  results.outcome='completed-native-journey';
 }
 (async()=>{
   try { await run(); }

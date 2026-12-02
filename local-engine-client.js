@@ -8,16 +8,22 @@ function safePath(path){if(typeof path!=='string'||!path.startsWith('/v1/')||/[\
 root.PortalNativeCore={endpoint,safePath,defaultEndpoint:DEFAULT};
 if(!root.document)return;
 if(root.PortalReadOnlyMode){const unavailable=()=>{throw Error('Local engine access is disabled in a read-only shared map.');};root.PortalNativeEngine={defaultEndpoint:DEFAULT,endpoint,status:()=>({paired:false,connected:false,readonly:true,information:null,error:''}),...Object.fromEntries(['health','pair','refresh','plan','create','jobs','job','cancel','resume','preview','table','files','importGeoJSON','download','requestUninstall','resultMap','resultTile','resultFeature','queryResult','selectResult','maintenance','configureResources','cleanNativeCache','diagnostics','projectExport','projectImport','projectRelink','projectPackageDownload','summary','comparisonSummary','createMatching','matchingPage','matchingSelection','downloadMatches','chart','cancelChart'].map(k=>[k,unavailable])),unpair(){},compareWorkspace:async()=>({matched:null}),fileInfo:async()=>({available:false,reason:'Local engine access is disabled in a read-only shared map.'})};return;}
+const webKitConnectionHint='This secure site could not reach USBF Engine. Check the desktop program and its address. Safari can block this local connection.';
+function desktopWebKitOnPublicHTTPS(){
+ const agent=root.navigator?.userAgent||'',location=root.location;
+ return supported&&location?.protocol==='https:'&&location.hostname!=='localhost'&&!/^(?:127\.|\[::1\]$)/.test(location.hostname)&&/AppleWebKit\//.test(agent)&&!/(?:Chrome|Chromium|Edg|OPR)\//.test(agent);
+}
 const supported=!/Android|iPhone|iPad|iPod/i.test(root.navigator?.userAgent||'');
 let base=DEFAULT,token=null,info=null,healthInfo=null,error='',poll=null,refreshing=null,refreshGeneration=-1,generation=0;
 try{const saved=JSON.parse(sessionStorage.getItem(KEY)||'null');if(saved&&typeof saved.token==='string'&&saved.token.length<=512){base=endpoint(saved.endpoint);token=saved.token;}}catch(_){}
-const status=()=>({supported,endpoint:base,paired:!!token,connected:!!token&&!!info,health:healthInfo?clone(healthInfo):null,information:info?clone(info):null,error});
+const status=()=>({supported,endpoint:base,paired:!!token,connected:!!token&&!!info,health:healthInfo?clone(healthInfo):null,information:info?clone(info):null,error,browserRecovery:error===webKitConnectionHint?'webkit-loopback':null});
 function emit(){document.dispatchEvent(new CustomEvent('portal-native-engine-changed',{detail:status()}));}
 function persist(){try{if(token)sessionStorage.setItem(KEY,JSON.stringify({endpoint:base,token}));else sessionStorage.removeItem(KEY);}catch(_){} }
 async function networkFailure(){
  let permission='unknown';try{if(typeof root.navigator?.permissions?.query==='function')permission=(await root.navigator.permissions.query({name:'local-network-access'})).state;}catch(_){}
  if(permission==='denied')return Error('Local network access is blocked. Open this site\'s browser permissions, allow local network access, keep USBF Engine running and retry.');
  if(permission==='prompt')return Error('Allow local network access when the browser asks. If you blocked it, open this site\'s browser permissions to allow it. Keep USBF Engine running and retry.');
+ if(desktopWebKitOnPublicHTTPS())return Error(webKitConnectionHint);
  return Error('Could not connect to USBF Engine. Start the desktop program and check its local address. If your browser asks for local network access, allow it; if you blocked it, enable it in this site\'s browser permissions.');
 }
 async function request(path,{method='GET',body,signal,publicRequest=false,response='json',timeout=15000}={}){

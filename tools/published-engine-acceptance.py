@@ -219,7 +219,9 @@ def main():
         identities = []
         production = 'https://feng96.github.io/USBF_site/'
         if args.site == 'production':
-            expected = (ROOT/'index.html').read_bytes()
+            # Windows checkout may use CRLF. Pages serves the bytes in Git.
+            expected = subprocess.check_output(['git','cat-file','blob','HEAD:index.html'],cwd=ROOT)
+            receipt['websiteIndexSha256'] = hashlib.sha256(expected).hexdigest()
             for attempt in range(8):
                 request = urllib.request.Request(production+'index.html?verify='+hashlib.sha256(expected).hexdigest()[:16]+'-'+str(attempt),headers={'Cache-Control':'no-cache'})
                 with urllib.request.urlopen(request,timeout=30) as response:
@@ -236,13 +238,19 @@ def main():
                 with service(executable,workspace,origin) as pair:
                     command = [os.environ.get('USBF_TEST_NODE','node'),str(ROOT/'tools/published-engine-journey.cjs'),phase,args.browser,site,str(work/'browser-profile'),str(report)]
                     result = subprocess.run(command, input=json.dumps({**pair,'releaseVersion':manifest['version']}),text=True,timeout=360)
-                if report.is_file():
-                    data = json.loads(report.read_text('utf-8'))
-                    identities.append(data.pop('identity',None))
-                    receipt['phases'].append(data)
+                if not report.is_file():
+                    raise RuntimeError('The browser produced no acceptance receipt.')
+                data = json.loads(report.read_text('utf-8'))
+                identity = data.pop('identity',None)
+                receipt['phases'].append(data)
                 result.check_returncode()
-        assert identities[0] and identities[0] == identities[1], 'Restored Project must open the identical native workspace, job, file and checksum.'
-        receipt['passed'] = True
+                if data.get('outcome') == 'browser-only-webkit-loopback-blocked':
+                    assert args.site == 'production' and args.browser == 'webkit' and phase == 'create' and not identity
+                    receipt.update(passed=True, nativeJourneyPassed=False, outcome=data['outcome'])
+                    return
+                identities.append(identity)
+        assert len(identities) == 2 and identities[0] and identities[0] == identities[1], 'Restored Project must open the identical native workspace, job, file and checksum.'
+        receipt.update(passed=True, nativeJourneyPassed=True, outcome='completed-native-journey')
     finally:
         args.receipt.write_text(json.dumps(receipt,indent=2)+'\n', encoding='utf-8')
 
