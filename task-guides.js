@@ -93,7 +93,7 @@
  function prerequisites(includeScope=true){const items=preparation(),l=current();if(includeScope&&!displayGoal()){
   if((session.mode==='selection'||task==='filter')&&eligible(l)&&nativeReady(l)){
    const canSelect=!l.cfg.nativeSource||root.PortalNativeResults?.supported(l)&&root.PortalNativeEngine?.status().information?.capabilities?.resultSelection;
-   if(!canSelect)items.push({ok:false,label:'Update and pair the local engine to select complete result records.',action:'engine',button:'Connect local engine'});
+   if(!canSelect)items.push({ok:false,label:'Update the local engine to select complete result records.',action:'engine',button:'Connect local engine'});
    else if(session.mode==='selection')items.push({ok:root.PortalGISSelection.count(l)>0,label:'Select records, or explicitly choose all workset records.',action:'select-input',button:'Select records'});
   }
   if(session.mode==='area')items.push({ok:!!root.PortalDataWorkspace.area(),label:'Save a study area for the chosen record scope.',action:'area',button:'Choose study area'});

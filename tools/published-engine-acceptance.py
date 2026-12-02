@@ -219,9 +219,15 @@ def main():
         identities = []
         production = 'https://feng96.github.io/USBF_site/'
         if args.site == 'production':
-            with urllib.request.urlopen(production+'index.html',timeout=30) as response:
-                if response.read() != (ROOT/'index.html').read_bytes():
-                    raise RuntimeError('The deployed index differs from this workflow revision.')
+            expected = (ROOT/'index.html').read_bytes()
+            for attempt in range(8):
+                request = urllib.request.Request(production+'index.html?verify='+hashlib.sha256(expected).hexdigest()[:16]+'-'+str(attempt),headers={'Cache-Control':'no-cache'})
+                with urllib.request.urlopen(request,timeout=30) as response:
+                    if response.read() == expected:
+                        break
+                time.sleep(8)
+            else:
+                raise RuntimeError('The deployed index differs from this workflow revision.')
         with (checkout_site() if args.site == 'checkout' else nullcontext(production)) as site:
             parts = urlsplit(site)
             origin = parts.scheme+'://'+parts.netloc
