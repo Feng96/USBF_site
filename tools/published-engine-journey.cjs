@@ -100,9 +100,9 @@ async function run() {
     if(url.protocol==='https:'){
       const cdp=await context.newCDPSession(page);
       try{
-        const {targetInfo}=await cdp.send('Target.getTargetInfo');
-        // Edge 146+ distinguishes permission to this device from LAN access.
-        await cdp.send('Browser.setPermission',{permission:{name:'loopback-network'},setting:'granted',origin:url.origin,...(targetInfo.browserContextId?{browserContextId:targetInfo.browserContextId}:{})});
+        // launchPersistentContext uses Chromium's default profile. CDP requires
+        // omitting browserContextId to address that profile's permissions.
+        await cdp.send('Browser.setPermission',{permission:{name:'loopback-network'},setting:'granted',origin:url.origin});
       }finally{await cdp.detach();}
       results.edgePairing.permission=await page.evaluate(async()=>(await navigator.permissions.query({name:'loopback-network'})).state);
       assert.equal(results.edgePairing.permission,'granted','Exact-origin loopback permission must be granted before pairing.');
