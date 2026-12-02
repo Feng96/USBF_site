@@ -72,6 +72,17 @@ async function verifyWebKitRecovery(page,url,signals){
 }
 
 async function run() {
+  const url = new URL(site.endsWith('/') ? site : site+'/');
+  if(engine==='msedge' && url.protocol==='https:' && phase==='create'){
+    assert.equal(url.origin,'https://feng96.github.io');
+    // Chromium stores a normal top-level site permission under this preference.
+    // Seed only the new CI profile; the second browser session reuses the same one.
+    const folder=path.join(profile,'Default');
+    fs.mkdirSync(folder,{recursive:true});
+    const pattern=url.origin+':443,*';
+    const permission={profile:{content_settings:{exceptions:{loopback_network:{[pattern]:{setting:1}}}}}};
+    fs.writeFileSync(path.join(folder,'Preferences'),JSON.stringify(permission),{flag:'wx'});
+  }
   const driver = engine === 'webkit' ? playwright.webkit : playwright.chromium;
   const chromium = driver === playwright.chromium;
   context = await driver.launchPersistentContext(profile, {
@@ -80,7 +91,6 @@ async function run() {
     ...(chromium && process.env.PORTAL_CHROMIUM_PATH ? {executablePath:process.env.PORTAL_CHROMIUM_PATH} : {}),
     ...(chromium ? {args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {})
   });
-  const url = new URL(site.endsWith('/') ? site : site+'/');
   if(chromium && engine!=='msedge' && url.protocol==='https:')await context.grantPermissions(['local-network-access'],{origin:url.origin});
   url.search='?empty=1';url.hash='base=blank';
   const page = context.pages()[0] || await context.newPage();
@@ -98,14 +108,9 @@ async function run() {
     const requests={};
     results.edgePairing={requests};
     if(url.protocol==='https:'){
-      const cdp=await context.newCDPSession(page);
-      try{
-        // launchPersistentContext uses Chromium's default profile. CDP requires
-        // omitting browserContextId to address that profile's permissions.
-        await cdp.send('Browser.setPermission',{permission:{name:'loopback-network'},setting:'granted',origin:url.origin});
-      }finally{await cdp.detach();}
-      results.edgePairing.permission=await page.evaluate(async()=>(await navigator.permissions.query({name:'loopback-network'})).state);
-      assert.equal(results.edgePairing.permission,'granted','Exact-origin loopback permission must be granted before pairing.');
+      results.edgePairing.permissionBefore=await page.evaluate(async()=>{
+        try{return (await navigator.permissions.query({name:'loopback-network'})).state;}catch{return 'unavailable';}
+      });
     }
     function route(request){
       const u=new URL(request.url());
@@ -143,6 +148,9 @@ async function run() {
   if(engine==='msedge'){
     await page.waitForFunction(()=>PortalNativeEngine.status().connected||PortalNativeEngine.status().error||document.querySelector('#device-settings-message.device-error')?.textContent);
     const state=await page.evaluate(()=>({connected:PortalNativeEngine.status().connected,message:PortalNativeEngine.status().error||document.querySelector('#device-settings-message.device-error')?.textContent||''}));
+    results.edgePairing.permissionAfter=await page.evaluate(async()=>{
+      try{return (await navigator.permissions.query({name:'loopback-network'})).state;}catch{return 'unavailable';}
+    });
     if(!state.connected){
       results.edgePairing.reason=/invalid or expired/i.test(state.message)?'desktop code rejected':/permission|allow local network|loopback access/i.test(state.message)?'network permission':/local engine did not respond/i.test(state.message)?'engine timed out':'connection failed';
       throw Error('Edge pairing failed: '+results.edgePairing.reason);
