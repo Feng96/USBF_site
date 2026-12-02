@@ -14,7 +14,7 @@
   const attached=!!layer?.id&&root.PortalLayers?.layers.get(layer.id)===layer,source=root.PortalDataSources?.describe?.(layer),area=!!root.PortalDataWorkspace?.isArea?.(layer);
   const ready=root.PortalDataWorkspace?.ready?.(layer)??!!(cap.geometryAnalysis&&cfg.type==='geojson'&&!area),engine=root.PortalNativeEngine?.status?.(),workspace=engine?.information?.workspace?.id||engine?.information?.workspaceId;
   const nativeReady=native&&!!engine?.connected&&workspace===cfg.nativeSource.workspaceId;
-  const loadable=!!(source?.browserLoad||source?.nativeLoad||ready||native||cap.kind==='on-demand'||cfg.type==='viewport'&&typeof layer?.reload==='function');
+  const loadable=source?!!(source.browserLoad||source.nativeLoad):!!(ready||native||cap.kind==='on-demand'||cfg.type==='viewport'&&typeof layer?.reload==='function');
   const order=Array.from(root.PortalLayers?.layers.values()||[]),at=order.indexOf(layer),noLayer='Choose a layer first.',fixed='Load a fixed analysis workset before using this operation.',nativeConnection='Connect the workspace containing the full native result.',display='This layer contains display records only. Load original vector records first.';
   const role=area?'boundary':native?'native':ready?'analysis':'display';
   const byId={},actions=ids.map(id=>{
@@ -64,7 +64,8 @@
    if(root.PortalReadOnlyMode)require(['zoom','details','table'].includes(id),'This shared map is read-only.');
    let label=labels[id];
    if(id==='table')label=native||ready?'Attribute table':area?'Boundary attribute table':['pmtiles','vector'].includes(cfg.type)||layer?.renderTiled?'Tile attribute preview':'Preview attributes';
-   if(id==='load-data'&&role==='display')label='Prepare analysis data';
+   if(id==='load-data'&&role==='display')label='Choose area & load records';
+   if(id==='statistics'&&(ready||native))label='Count & summarize';
    if(id==='export'&&area)label='Download boundary';else if(id==='export')label='Download records';
    if(id==='duplicate')label=native?'Copy result reference':area?'Copy boundary':ready?'Copy records to new layer':cfg.type==='geojson'?'Copy preview layer':'Copy display connection';
    if(id==='extent')label=native?'Create full-result extent':ready?'Create data extent':area?'Create boundary extent':'Create display extent';
@@ -89,7 +90,7 @@
    primary=['connect-engine','dependencies'];data=['connect-engine','dependencies'];
   }else{
    label=role==='native'?'Analysis tools · local file':'Analysis tools';note='Operations use original records and the explicit all, selection or study-area scope.';
-   primary=['table','processing'];data=['table','statistics','chart','processing','quality','zones','compare','export'];
+   primary=['table',role==='native'&&!available('statistics')?'processing':'statistics'];data=['table','statistics','chart','processing','quality','zones','compare','export'];
   }
   const map=state.layerId?['style',...(!state.raster&&role!=='boundary'?['display-filter']:[]),'zoom']:[];
   const shared=state.layerId?['rename','duplicate','extent',...(available('use-area')&&role!=='boundary'?['use-area']:[]),'up','down','details',...(typeof layer.checkUpdates==='function'?['refresh']:[]),...(layer.error?['retry']:[]),...(role==='native'?['dependencies']:[]),'remove']:[];
@@ -119,7 +120,12 @@
  function stillCurrent(layer,data,ref){if(root.PortalLayers.layers.get(layer.id)!==layer||layer.data!==data||JSON.stringify(layer.cfg.nativeSource||null)!==ref)throw Error('The input data changed. Choose it again.');}
  async function run(name,value,options={}){
   const id=canonical(name),layer=resolve(value),action=get(layer,id);if(!action)throw Error('Unknown layer operation.');if(!action.enabled)throw Error(action.reason);
-  const L=root.PortalLayers,mode=id==='table'&&action.scope==='display-preview'&&options.mode===undefined&&options.scope==='view'?null:recordMode(options);
+  const L=root.PortalLayers;
+  let mode=id==='table'&&action.scope==='display-preview'&&options.mode===undefined&&options.scope==='view'?null:recordMode(options);
+  if(id==='statistics'&&!mode){
+   const input=root.PortalOperationContext?.current?.();
+   if(input?.layerId===layer.id)mode=recordMode(input);
+  }
   if(id==='table'&&action.scope==='display-preview'&&mode)throw Error('Preview attributes are display records. Prepare original analysis data before choosing an analytical scope.');
   if(action.scope==='boundary-records'&&mode&&mode!=='all')throw Error(id==='export'?'A study boundary is not an analysis workset. Download its original boundary records.':'A study boundary is not an analysis workset. Open its original boundary records.');
   if(mode&&action.scope!=='boundary-records'&&['table','processing','statistics','chart','export','compare','quality','zones'].includes(id))root.PortalOperationContext?.setOperation({layerId:layer.id,mode,action:action.label,projectId:root.PortalProjects?.current?.id}); // Recheck membership before every operation, including legacy aliases.
@@ -136,7 +142,7 @@
   if(id==='edit-area')return root.PortalDataWorkspace.editArea(layer);
   if(id==='connect-engine')return root.PortalDeviceSettings.open('engine');
   if(id==='dependencies')return root.PortalProjectPackages.open();
-  if(id==='load-data')return root.PortalDataWorkspace.open({layer,intent:options.intent});
+  if(id==='load-data')return root.PortalDataWorkspace.open({layer,intent:options.intent,prepareRecords:root.PortalLayerPurpose?.section(layer)==='display'});
   if(id==='compare')return root.PortalSourceComparison.open({layer,...(mode?{mode}:{}),...(options.resume?{resume:true}:{})});
   if(id==='quality'||id==='zones')return root.PortalStudyReports.open(id,{layerId:layer.id,mode:mode||root.PortalDataWorkspace.defaultMode(layer),resume:!!options.resume});
   if(id==='table'){
@@ -145,7 +151,11 @@
    if(mode){
     const data=layer.data,ref=JSON.stringify(layer.cfg.nativeSource||null);
     if(layer.cfg.nativeSource){const selected=await root.PortalDataWorkspace.nativeScope(layer,mode);stillCurrent(layer,data,ref);return root.PortalTasks.openNativeTable(layer,{...options,selectedOnly:false,fixedSelectionId:selected.selectionId||null,fixedScopeLabel:selected.label});}
-    const records=await root.PortalDataWorkspace.records(layer,mode);stillCurrent(layer,data,ref);return root.PortalInventory.openTable(layer.id,{...options,scope:'loaded',records});
+    const areaRange=mode==='area'?root.PortalDataWorkspace.range():null;
+    const records=await root.PortalDataWorkspace.records(layer,mode,{areaRange});
+    stillCurrent(layer,data,ref);
+    const contract=root.PortalDataWorkspace.inputContract(layer,mode,records,areaRange);
+    return root.PortalInventory.openTable(layer.id,{...options,scope:'loaded',records,contract});
    }
    if(layer.cfg.nativeSource)return root.PortalTasks.openNativeTable(layer,options);
    if(root.PortalInventory.openTable(layer.id,{scope:'loaded',...options}))return true;

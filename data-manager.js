@@ -25,25 +25,43 @@
   function sourceTab(t){tab=t;document.querySelectorAll('[data-source-tab]').forEach(b=>{const active=b.dataset.sourceTab===t;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});['catalog','url','file'].forEach(k=>$('#source-panel-'+k).hidden=k!==t);message('');}
   function open(t='catalog') {sourceTab(t);if(!$('#data-dialog').open)$('#data-dialog').showModal();renderCatalog();}
   function renderCatalog(){
-    const matches=c=>((c.id||'')+' '+c.name+' '+c.description+' '+c.scope+' '+(c.category||'')).toLowerCase().includes(catalogQuery);
     const group=c=>c.category||(c.id==='training-heights'?'Research samples':'Reference imagery');
+    const matches=(c,category=c.category||'')=>[c.id,c.name,c.description,c.scope,category,window.PortalI18n?.t(category)].join(' ').toLowerCase().includes(catalogQuery);
     const categories=['Our USBF data','Independent footprints','VIDA combined & subsets','Government data','Reference imagery','Research samples'],cards=[];
-    for(const category of categories){const entries=catalog.filter(c=>group(c)===category&&matches(c));if(!entries.length)continue;
-      cards.push('<h3 class="catalog-category">'+text(category)+'</h3>');
-      for(const c of entries){const added=Array.from(layers.values()).some(l=>l.cfg.id===c.id),loading=pending.has(c.id);
-        cards.push('<article class="source-card"><div class="source-card-icon" style="--source-color:'+c.color+'">'+(c.type==='raster'?'▧':'▱')+'</div><div class="source-card-copy"><div class="source-card-label">'+text(c.scope)+(c.recommended?' <span data-i18n>Recommended</span>':'')+'</div><h3>'+text(c.name)+'</h3>'+(window.PortalLayerPurpose?.markup({cfg:c},{catalog:true})||'')+'<p>'+text(c.description)+'</p><small class="source-license">'+text(c.license)+'</small><a href="'+c.page+'" target="_blank" rel="noopener" data-i18n>Source &amp; license ↗</a>'+(c.links||[]).map(([name,url])=>' · <a href="'+url+'" target="_blank" rel="noopener">'+text(name)+' ↗</a>').join('')+'</div><button class="source-add" data-catalog-add="'+c.id+'" '+(added||loading?'disabled':'')+'>'+(loading?'Adding…':added?'Added':'＋ Add')+'</button></article>');
+    function intent(config){
+      const layer={cfg:config},purpose=window.PortalLayerPurpose?.describe(layer,{catalog:true});
+      const format=purpose?.format||config.type;
+      if(isRaster(layer))return {format,kind:'image',label:'Reference imagery',action:'Add imagery',note:'Use this image to see what surrounds the buildings.'};
+      if(config.type==='geojson'&&purpose?.kind==='ready')return {format,kind:'ready',label:'Building records included',action:'Add records',note:'After adding this file, open its table to see one row per building.'};
+      const source=window.PortalDataSources?.describe(layer);
+      let note='To count or filter these buildings, import an original data file from the provider.';
+      if(source?.originalAvailable&&source.browserLoad)note='To count or filter buildings, choose an area and load its records in this browser.';
+      else if(source?.originalAvailable&&source.nativeLoad)note='To count or filter buildings, choose an area and load its records with the local engine on a desktop computer.';
+      return {format,kind:'preview',label:'Map preview',action:'Add map preview',note};
+    }
+    const addedIds=new Set(Array.from(layers.values(),layer=>layer.cfg.id));
+    const actionLabel=(id,action)=>pending.has(id)?'Adding…':addedIds.has(id)?'Added':action;
+    const disabled=id=>pending.has(id)||addedIds.has(id)?' disabled':'';
+    for(const category of categories){const entries=catalog.filter(c=>group(c)===category&&matches(c,category));if(!entries.length)continue;
+      cards.push('<h3 class="catalog-category" data-i18n>'+text(category)+'</h3>');
+      for(const c of entries){
+        const purpose=intent(c),id=text(c.id);
+        cards.push('<article class="source-card"><div class="source-card-icon" aria-hidden="true" style="--source-color:'+c.color+'">'+(purpose.kind==='image'?'▧':'▱')+'</div><div class="source-card-copy"><div class="source-card-label">'+text(c.scope)+(c.recommended?' <span data-i18n>Recommended</span>':'')+'</div><h3 id="catalog-name-'+id+'" data-i18n-ignore>'+text(c.name)+'</h3>'+
+          '<div class="layer-purpose" data-purpose-kind="'+purpose.kind+'"><div class="layer-purpose-badges"><span class="layer-purpose-badge purpose-'+purpose.kind+'" data-i18n>'+purpose.label+'</span><span class="layer-format" data-i18n-ignore>'+text(purpose.format)+'</span></div><p id="catalog-note-'+id+'" data-i18n>'+purpose.note+'</p></div>'+
+          '<p>'+text(c.description)+'</p><small class="source-license">'+text(c.license)+'</small><a href="'+c.page+'" target="_blank" rel="noopener" data-i18n>Source &amp; license ↗</a>'+(c.links||[]).map(([name,url])=>' · <a href="'+url+'" target="_blank" rel="noopener">'+text(name)+' ↗</a>').join('')+'</div>'+
+          '<button class="source-add" id="catalog-action-'+id+'" data-catalog-add="'+id+'" aria-labelledby="catalog-action-'+id+' catalog-name-'+id+'" aria-describedby="catalog-note-'+id+'"'+disabled(c.id)+' data-i18n>'+actionLabel(c.id,purpose.action)+'</button></article>');
       }
     }
     $('#data-catalog-cards').innerHTML=cards.join('')||'<p class="source-intro" data-i18n>No matching map layers.</p>';
-    $('#catalog-resources').innerHTML=PortalPublicSources.resources.filter(matches).map(c=>'<article class="source-card source-resource"><div class="source-card-copy"><div class="source-card-label">'+text(c.scope)+'</div><h3>'+text(c.name)+'</h3><p>'+text(c.description)+'</p><a href="'+c.page+'" target="_blank" rel="noopener" data-i18n>Source &amp; downloads ↗</a></div><span class="resource-badge" data-i18n>Downloads</span></article>').join('');
-    $('#sidebar-catalog').innerHTML=categories.map(category=>'<h3 class="catalog-category">'+text(category)+'</h3>'+catalog.filter(c=>group(c)===category).map(c=>'<button class="catalog-entry" data-catalog-add="'+c.id+'"><span class="catalog-swatch" style="background:'+c.color+'"></span><span><strong>'+text(c.name)+'</strong><small>'+text(c.scope)+'</small></span><span>＋</span></button>').join('')).join('');
+    $('#catalog-resources').innerHTML=PortalPublicSources.resources.filter(c=>matches(c)).map(c=>'<article class="source-card source-resource"><div class="source-card-copy"><div class="source-card-label">'+text(c.scope)+'</div><h3>'+text(c.name)+'</h3><p>'+text(c.description)+'</p><a href="'+c.page+'" target="_blank" rel="noopener" data-i18n>Source &amp; downloads ↗</a></div><span class="resource-badge" data-i18n>Downloads</span></article>').join('');
+    $('#sidebar-catalog').innerHTML=categories.map(category=>'<h3 class="catalog-category" data-i18n>'+text(category)+'</h3>'+catalog.filter(c=>group(c)===category).map(c=>'<button class="catalog-entry" data-catalog-add="'+text(c.id)+'"'+disabled(c.id)+'><span class="catalog-swatch" style="background:'+c.color+'"></span><span><strong data-i18n-ignore>'+text(c.name)+'</strong><small>'+text(c.scope)+' · <span data-i18n>'+actionLabel(c.id,intent(c).action)+'</span></small></span></button>').join('')).join('');
   }
   function releaseText(l){const release=l.renderTiled?l.displayRelease:l.release;return release?release.name+' · '+new Date(release.updated).toISOString().replace('T',' ').slice(0,16)+' UTC · '+(window.PortalI18n?.t(l.cfg.releaseRef?.policy==='pinned'?'Pinned release':'Checks every 5 min')||''):'';}
   function metricControls(l){const fields=window.PortalLegend?.metricFields?.(l)||[];if(!fields.length)return '';return '<label class="added-name"><span data-i18n>Numeric field</span><select style="max-width:100%" data-added-metric="'+l.id+'"><option value="" data-i18n>'+('Uniform')+'</option>'+fields.map(field=>'<option data-i18n-ignore value="'+text(field)+'" '+(l.colorMode==='metric'&&l.colorField===field?'selected':'')+'>'+text(field)+'</option>').join('')+'</select></label>';}
   const contentExpanded={display:true,analysis:true};
   const contentSections=[
-    {id:'display',title:'Visualization layers',note:'Tiles, live previews and reference imagery. Analysis requires original records.',empty:'No visualization layers',button:'Browse data catalog',attribute:'data-add-data'},
-    {id:'analysis',title:'Analysis data',note:'Original records, analysis results and study boundaries. These can also appear on the map.',empty:'No analysis data',button:'Prepare analysis data',attribute:'data-data-workspace'}
+    {id:'display',title:'Explore the map',note:'Where are the buildings? Pan and zoom to explore a place.',empty:'Add a map layer to start exploring.',button:'Browse data catalog',attribute:'data-add-data'},
+    {id:'analysis',title:'Work with records',note:'How many buildings are in this area? Open a table or count the records you loaded. Moving the map keeps that set of records fixed.',empty:'Start with a data source and choose the area you want to count.',button:'Count records step by step',attribute:'data-layer-count-guide'}
   ];
   function filterSections(){
     const query=$('#layer-filter').value.toLowerCase();
@@ -64,17 +82,32 @@
   }
   function contentMarkup(entries){
     const rank=new Map(entries.map((l,i)=>[l.id,i]));
-    return '<p class="layer-content-order-note" data-i18n>Both sections can appear on the map. Map order 1 draws on top.</p>'+contentSections.map(section=>{
+    return (entries.length?'<p class="layer-content-order-note" data-i18n>Both groups can appear on the same map. Use the checkboxes to show or hide layers.</p>':'')+contentSections.map(section=>{
       const rows=entries.filter(l=>(window.PortalLayerPurpose?.section(l)||'display')===section.id);
       return '<details class="layer-content-section" data-layer-content-section="'+section.id+'" '+(contentExpanded[section.id]?'open':'')+'><summary><span id="layer-content-'+section.id+'" data-i18n>'+section.title+'</span><span class="layer-section-count" data-layer-section-count>'+rows.length+'</span></summary><p class="layer-section-note" data-i18n>'+section.note+'</p><div class="layer-section-rows">'+(rows.length?rows.map(l=>layerRow(l,rank.get(l.id),entries.length)).join(''):'<div class="layer-section-empty"><p data-i18n>'+section.empty+'</p>'+(window.PortalReadOnlyMode?'':'<button type="button" class="text-button" '+section.attribute+' data-i18n>'+section.button+'</button>')+'</div>')+'<p class="layer-section-no-match" data-layer-section-no-match hidden data-i18n>No matching layers in this section.</p></div></details>';
     }).join('');
   }
   document.addEventListener('toggle',e=>{const section=e.target;if(section.matches?.('[data-layer-content-section]')&&!$('#layer-filter')?.value)contentExpanded[section.dataset.layerContentSection]=section.open;},true);
+  document.addEventListener('click',e=>{
+    const jump=e.target.closest('[data-layer-jump]');
+    if(!jump)return;
+    const section=$('[data-layer-content-section="'+jump.dataset.layerJump+'"]');
+    if(!section)return;
+    section.open=true;
+    const heading=section.querySelector('summary');
+    heading.focus({preventScroll:true});
+    const panel=$('#layers-panel'),nav=jump.closest('.layer-group-nav');
+    const padding=parseFloat(getComputedStyle(panel).paddingTop)||0;
+    const top=panel.getBoundingClientRect().top+padding+nav.getBoundingClientRect().height+4;
+    panel.scrollTop+=heading.getBoundingClientRect().top-top;
+  });
+  document.addEventListener('click',e=>{if(e.target.closest('[data-layer-count-guide]')&&!window.PortalReadOnlyMode)window.PortalTaskGuides?.open('count');});
   function layerRow(l,index,total){return '<article class="added-row layer-row" data-added-row="'+l.id+'"><div class="added-main"><input type="checkbox" data-added-toggle="'+l.id+'" aria-label="Show '+text(l.cfg.name)+'" '+(l.visible?'checked':'')+'><span class="catalog-swatch" style="background:'+l.color+'"></span><button class="layer-activate '+(active===l.id?'active':'')+'" data-layer-activate="'+l.id+'" data-i18n-ignore>'+text(l.cfg.name)+'</button><button data-added-remove="'+l.id+'" title="Remove layer" aria-label="Remove '+text(l.cfg.name)+'" data-i18n-title>×</button></div>'+'<p class="layer-stack-position"><span data-i18n>Map order</span> <b data-layer-stack-position="'+l.id+'">'+(index+1)+'</b></p>'+(window.PortalLayerPurpose?.markup(l)||'')+'<details class="layer-details"><summary data-i18n>Layer settings</summary><p data-i18n-system class="added-state '+(l.error?'error':'')+'">'+text(l.viewNote||(l.error?'Tile request failed. Check the source or retry.':l.loaded?'Connected · '+l.cfg.type.toUpperCase():'Loading map tiles…'))+'</p><div class="added-actions"><button data-added-zoom="'+l.id+'" data-i18n>Zoom to layer</button>'+(l.error?'<button data-added-retry="'+l.id+'" data-i18n>Retry</button>':'')+'<button data-added-info="'+l.id+'" data-i18n>Details</button>'+(l.rasterResource?'<button data-raster-style="'+l.id+'" data-i18n>Raster style</button>':'')+''+(l.checkUpdates?'<button data-i18n data-added-update="'+l.id+'" '+(l.checkingRelease?'disabled':'')+'>'+(l.checkingRelease?'Refreshing…':'Refresh data')+'</button>':'')+'</div><div class="layer-order-actions"><button data-layer-up="'+l.id+'" '+(index===0?'disabled':'')+' aria-label="Move '+text(l.cfg.name)+' up" data-i18n>Move up</button><button data-layer-down="'+l.id+'" '+(index===total-1?'disabled':'')+' aria-label="Move '+text(l.cfg.name)+' down" data-i18n>Move down</button></div><label class="added-name" data-i18n>Name<input data-added-name="'+l.id+'" maxlength="100" value="'+text(l.cfg.name)+'"></label><label class="added-color" data-i18n>Color<input type="color" data-added-color="'+l.id+'" value="'+l.color+'"></label>'+metricControls(l)+(releaseText(l)?'<p class="added-release">'+text(releaseText(l))+'</p>':'')+(l.releaseWarning?'<p data-i18n-system class="added-state error">'+text(l.releaseWarning)+'</p>':'')+'<label class="added-opacity" data-i18n>Opacity<input type="range" min="0" max="100" value="'+Math.round(l.opacity*100)+'" data-added-opacity="'+l.id+'" aria-label="'+text(l.cfg.name)+' opacity"><output>'+Math.round(l.opacity*100)+'%</output></label></details></article>';}
   function refresh(){
     if(!map)return;syncOrder();
     if(!layers.has(active))active=(Array.from(layers.values()).find(l=>!isRaster(l))||layers.values().next().value)?.id||null;
     const entries=Array.from(layers.values()).reverse();
+    $('.layer-group-nav').hidden=!entries.length;
     if(!$('#layer-filter').value)for(const section of document.querySelectorAll('[data-layer-content-section]'))contentExpanded[section.dataset.layerContentSection]=section.open;
     $('#added-layers').innerHTML=contentMarkup(entries);
     if(window.PortalLayerActions)for(const l of entries){const row=$('[data-added-row="'+l.id+'"]');row.querySelector('.added-actions').innerHTML=PortalLayerActions.markupProfile(l,{surface:'sidebar'});row.querySelector('.layer-order-actions').innerHTML=PortalLayerActions.markup(l,{ids:['up','down'],legacyAdded:true});const removeButton=row.querySelector('[data-added-remove]');removeButton.dataset.layerAction='remove';removeButton.dataset.layerId=l.id;}

@@ -16,14 +16,21 @@
  function describe(layer,{catalog=false}={}){
   const c=layer?.cfg||{},cap=root.PortalAnalysisData?.capabilities(layer)||{},fileFormat=format(layer);
   const demand=cap.kind==='on-demand'||catalog&&c.driver==='usbf';
-  if(c.nativeSource&&root.PortalNativeResults?.live(layer))return {kind:'native',label:'Complete local result · view tiles',format:fileFormat,note:'Map tiles browse the complete local file. Attributes, selection and processing use original records through the local engine.'};
+  if(c.nativeSource){
+   const engine=root.PortalNativeEngine?.status?.();
+   const paired=engine?.connected&&(engine.information?.workspace?.id||engine.information?.workspaceId)===c.nativeSource.workspaceId;
+   const partial=layer.data?.provenance?.nativeJobStatus==='partial';
+   if(!paired)return {kind:'native',label:partial?'Partial local result':'Records on your computer',format:fileFormat,note:'Connect the local workspace that contains this file to open its records or count them.'};
+   if(partial)return {kind:'native',label:'Partial local result',format:fileFormat,note:'Some parts did not finish loading. A count includes only the records in this file.'};
+   if(root.PortalNativeResults?.live(layer))return {kind:'native',label:'Complete local result · view tiles',format:fileFormat,note:'The map draws tiles as you browse. Tables and counts use the records in the local file.'};
+  }
   if(c.nativeSource)return {kind:'native',label:'Native result · bounded map preview',format:fileFormat,note:'Complete records stay in the local Results file. The map shows a bounded preview; tables and processing use the full native result.'};
   if(cap.kind==='native-preview')return {kind:'preview',label:'Bounded native preview',format:fileFormat,note:'This shared preview contains display records only. The full native result is a separate local dependency.'};
   if(root.PortalDataWorkspace?.isArea(layer))return {kind:'original',label:'Saved study area',format:fileFormat,note:'Saved boundary · not building records'};
   const source=root.PortalDataSources?.describe?.(layer);
   if(source?.kind==='provider'&&source.nativeLoad&&!source.browserLoad)return {kind:'preview',label:'Map preview',format:fileFormat,note:'Load original building records for a saved area with the local engine on a desktop computer.',action:'load',actionLabel:'Load analyzable data'};
   if(c.type==='viewport'&&!demand)return {kind:!catalog&&(layer.viewLoading||layer.error||layer.loaded===false)?'pending':layer.viewLimited?'partial':'preview',label:!catalog&&(layer.viewLoading||layer.error||layer.loaded===false)?'Live cache loading or unavailable':layer.viewLimited?'Partial live cache':'Live source cache',format:fileFormat,note:'Display scope follows the map; create a fixed analysis workset before analysis.',action:'load',actionLabel:'Create analysis workset'};
-  if(demand)return {kind:'preview',label:'Map preview',format:layer?.renderTiled||catalog?'PMTiles':fileFormat,note:'For building counts, areas and spatial tools, load original records for an area.',action:'load',actionLabel:'Load area & analyze'};
+  if(demand)return {kind:'preview',label:'Map preview',format:layer?.renderTiled||catalog?'PMTiles':fileFormat,note:'Zoom to see building outlines. To count buildings, choose an area and load its original records.',action:'load',actionLabel:'Choose area & load records'};
   if(cap.attributePreview||['pmtiles','vector'].includes(c.type)&&!['raster'].includes(c.sourceKind))return {kind:'preview',label:'Map preview',format:fileFormat,note:'Display outlines may be cut or simplified. Add original data before counting buildings or measuring areas.',action:'original',actionLabel:'Find original data'};
   if(catalog&&['viewport','geojson'].includes(c.type))return {kind:'ready',label:'Analysis data',format:fileFormat,note:c.type==='viewport'?'Original records load for the area you view.':'Tools use the records in the loaded file.'};
   if(cap.geometryAnalysis){
@@ -63,7 +70,8 @@
    }
    if(loading)actions+=button('cancel-data','Cancel loading');
   }
-  return '<div class="layer-purpose" data-purpose-kind="'+state.kind+'">'+badges(state)+(root.PortalDataWorkspace?.layerFacts(layer)||'')+'<p data-i18n>'+esc(state.note)+'</p>'+(actions?'<div class="layer-purpose-actions">'+actions+'</div>':'')+(message?'<p class="layer-analysis-message '+(message.error?'error':'')+'" role="status" data-i18n-system>'+esc(message.text)+'</p>':'')+'</div>';
+  const facts=!options.catalog&&section(layer)==='analysis'?root.PortalDataWorkspace?.layerFacts(layer)||'':'';
+  return '<div class="layer-purpose" data-purpose-kind="'+state.kind+'">'+badges(state)+facts+'<p data-i18n>'+esc(state.note)+'</p>'+(actions?'<div class="layer-purpose-actions">'+actions+'</div>':'')+(message?'<p class="layer-analysis-message '+(message.error?'error':'')+'" role="status" data-i18n-system>'+esc(message.text)+'</p>':'')+'</div>';
  }
  function analysisMarkup(layer){
   if(!layer)return '';
