@@ -77,20 +77,18 @@ def install(package: Path, workspace: Path, work: Path) -> Path:
 
 def desktop_pixels():
     if os.name == 'nt':
-        from ctypes import byref, windll, wintypes
+        from ctypes import windll, wintypes
         from PIL import ImageGrab
         user = windll.user32
         user.SetProcessDPIAware()
+        user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+        user.FindWindowW.restype = wintypes.HWND
         window = user.FindWindowW(None, 'USBF local engine')
         if not window:
             return None
-        user.ShowWindow(window, 5)
-        user.SetForegroundWindow(window)
-        rect = wintypes.RECT()
-        if not user.GetWindowRect(window, byref(rect)):
-            return None
         buffer = io.BytesIO()
-        ImageGrab.grab((rect.left, rect.top, rect.right, rect.bottom)).save(buffer, 'PNG')
+        # Capture the exact engine window even if another runner window overlaps it.
+        ImageGrab.grab(window=window).save(buffer, 'PNG')
         return buffer.getvalue()
     with tempfile.TemporaryDirectory() as folder:
         image = Path(folder) / 'desktop.png'

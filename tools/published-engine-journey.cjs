@@ -30,6 +30,17 @@ async function browserOnlyJourney(page){
   await page.locator('[data-workflow-finished]').waitFor();
 }
 
+function isWebKitHealthDiagnostic(error,endpoint){
+  // Playwright's WebKit adapter splits console errors at the first colon and
+  // discards the next character, even when that colon belongs to "http://".
+  const original=error.name==='Fetch API cannot load http'
+    ? 'Fetch API cannot load http://'+String(error.message).replace(/^\/{1,2}/,'')
+    : String(error.message);
+  const prefix='Fetch API cannot load '+endpoint+'/v1/health ';
+  if(!original.startsWith(prefix))return false;
+  return /^due to (?:access control checks|mixed content)\.?$/i.test(original.slice(prefix.length).trim());
+}
+
 async function verifyWebKitRecovery(page,url,signals){
   // Browser automation never relaxes mixed-content, certificate or CORS policy.
   // Distinguish a refusal on the HTTPS page from a stopped engine or invalid code.
@@ -53,7 +64,7 @@ async function verifyWebKitRecovery(page,url,signals){
   // WebKit may reject the fetch before sending a request to the network process.
   // Independent scope diagnostics: HTTP engine and its exact-origin CORS are
   // healthy, and the browser can navigate to health but its secure-page fetch fails.
-  results.loopbackEvidence={verifiedEngineHealth:true,exactOriginCors:true,topLevelWebKitHealth:true,securePageHealthFailed:true,mixedContentMessage:signals.mixedContent};
+  results.loopbackEvidence={verifiedEngineHealth:true,exactOriginCors:true,topLevelWebKitHealth:true,securePageHealthFailed:true,mixedContentMessage:signals.mixedContent,healthFetchDiagnostics:signals.healthDiagnostics};
   results.checks.push('The secure public page could not read loopback health; the same healthy installed engine was reachable by top-level WebKit navigation with the correct CORS origin.');
   await page.bringToFront();await browserOnlyJourney(page);
   results.checks.push('The displayed browser recovery action opened the guide; importing three records, counting, reviewing and saving the browser Project completed.');
@@ -70,15 +81,39 @@ async function run() {
     ...(chromium ? {args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {})
   });
   const url = new URL(site.endsWith('/') ? site : site+'/');
-  if(chromium && url.protocol==='https:')await context.grantPermissions(['local-network-access'],{origin:url.origin});
+  if(chromium && engine!=='msedge' && url.protocol==='https:')await context.grantPermissions(['local-network-access'],{origin:url.origin});
   url.search='?empty=1';url.hash='base=blank';
   const page = context.pages()[0] || await context.newPage();
-  const errors = [];
-  page.on('pageerror', err => errors.push(err.name));
+  const errors = [],signals={mixedContent:false,pageHealthResponse:false,healthDiagnostics:0};
+  let pairingProbe=false;
+  page.on('pageerror',err=>{
+    if(pairingProbe&&isWebKitHealthDiagnostic(err,input.endpoint))signals.healthDiagnostics++;
+    else errors.push(err.name);
+  });
   page.setDefaultTimeout(60000);
   await page.goto(url.href,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.portal?.ready&&window.PortalProjects&&window.PortalTasks);
   results.browserVersion = context.browser()?.version() || await page.evaluate(()=>navigator.userAgent);
+  if(engine==='msedge'){
+    const requests={};
+    results.edgePairing={requests};
+    if(url.protocol==='https:'){
+      const cdp=await context.newCDPSession(page);
+      try{
+        const {targetInfo}=await cdp.send('Target.getTargetInfo');
+        // Edge 146+ distinguishes permission to this device from LAN access.
+        await cdp.send('Browser.setPermission',{permission:{name:'loopback-network'},setting:'granted',origin:url.origin,...(targetInfo.browserContextId?{browserContextId:targetInfo.browserContextId}:{})});
+      }finally{await cdp.detach();}
+      results.edgePairing.permission=await page.evaluate(async()=>(await navigator.permissions.query({name:'loopback-network'})).state);
+      assert.equal(results.edgePairing.permission,'granted','Exact-origin loopback permission must be granted before pairing.');
+    }
+    function route(request){
+      const u=new URL(request.url());
+      return u.origin===input.endpoint&&['/v1/health','/v1/pair','/v1/status'].includes(u.pathname)?u.pathname:null;
+    }
+    page.on('response',response=>{const key=route(response.request());if(key)requests[key]=response.status();});
+    page.on('requestfailed',request=>{const key=route(request);if(key)requests[key]=request.failure()?.errorText?.match(/net::ERR_[A-Z_]+/)?.[0]||'request failed';});
+  }
   if(phase==='resume') {
     await page.locator('.workspace-resume-project').waitFor();
     assert.match(await page.locator('.workspace-resume-project').textContent(), /Installer acceptance Project/);
@@ -94,21 +129,35 @@ async function run() {
   // Never allow a Playwright action trace containing this one-use code into CI logs.
   try { await page.locator('#device-engine-code').fill(input.code); }
   catch { throw Error('The pairing-code input could not be filled.'); }
-  const signals={mixedContent:false,pageHealthResponse:false};
+  pairingProbe=engine==='webkit'&&url.protocol==='https:'&&phase==='create';
   page.on('console',message=>{
     const text=message.text();
     if(text.includes(input.endpoint)&&/mixed content|not allowed to (?:display|run|load) insecure content|blocked.*insecure resource/i.test(text))signals.mixedContent=true;
   });
   page.on('response',r=>{if(r.url()===input.endpoint+'/v1/health')signals.pageHealthResponse=true;});
+  if(engine==='msedge'){
+    assert.ok(await page.locator('#device-engine-address').inputValue()===input.endpoint,'Engine address changed before pairing.');
+    assert.ok(await page.locator('#device-engine-code').inputValue()===input.code,'Pairing input changed before submission.');
+  }
   await page.locator('[data-ds-action=native-pair]').click();
+  if(engine==='msedge'){
+    await page.waitForFunction(()=>PortalNativeEngine.status().connected||PortalNativeEngine.status().error||document.querySelector('#device-settings-message.device-error')?.textContent);
+    const state=await page.evaluate(()=>({connected:PortalNativeEngine.status().connected,message:PortalNativeEngine.status().error||document.querySelector('#device-settings-message.device-error')?.textContent||''}));
+    if(!state.connected){
+      results.edgePairing.reason=/invalid or expired/i.test(state.message)?'desktop code rejected':/permission|allow local network|loopback access/i.test(state.message)?'network permission':/local engine did not respond/i.test(state.message)?'engine timed out':'connection failed';
+      throw Error('Edge pairing failed: '+results.edgePairing.reason);
+    }
+  }
   if(engine==='webkit'&&url.protocol==='https:'&&phase==='create'){
     await page.waitForFunction(()=>PortalNativeEngine.status().connected||PortalNativeEngine.status().browserRecovery==='webkit-loopback');
+    pairingProbe=false;
     if(!await page.evaluate(()=>PortalNativeEngine.status().connected)){
       await verifyWebKitRecovery(page,url,signals);
       assert.deepEqual(errors,[]);
       return;
     }
   }
+  assert.equal(signals.healthDiagnostics,0,'Unexpected failed loopback health check on a paired native journey.');
   await page.locator('[data-ds-action=native-tasks]').waitFor();
   const version=await page.evaluate(()=>PortalNativeEngine.status().information?.build?.version);
   assert.equal(version,input.releaseVersion);

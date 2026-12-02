@@ -20,7 +20,17 @@ const status=()=>({supported,endpoint:base,paired:!!token,connected:!!token&&!!i
 function emit(){document.dispatchEvent(new CustomEvent('portal-native-engine-changed',{detail:status()}));}
 function persist(){try{if(token)sessionStorage.setItem(KEY,JSON.stringify({endpoint:base,token}));else sessionStorage.removeItem(KEY);}catch(_){} }
 async function networkFailure(){
- let permission='unknown';try{if(typeof root.navigator?.permissions?.query==='function')permission=(await root.navigator.permissions.query({name:'local-network-access'})).state;}catch(_){}
+ let permission='unknown';
+ if(root.navigator?.permissions?.query){
+  for(const name of ['loopback-network','local-network-access']){
+   try{
+    permission=(await root.navigator.permissions.query({name})).state;
+    if(name==='loopback-network'&&permission==='denied')return Error('Access to apps on this device is blocked. Open the site permissions, allow Loopback network access, then retry.');
+    if(name==='loopback-network'&&permission==='prompt')return Error('When the browser asks, allow this site to connect to apps on this device. Keep USBF Engine running and retry.');
+    break;
+   }catch(_){/* Older browsers use the combined local network permission. */}
+  }
+ }
  if(permission==='denied')return Error('Local network access is blocked. Open this site\'s browser permissions, allow local network access, keep USBF Engine running and retry.');
  if(permission==='prompt')return Error('Allow local network access when the browser asks. If you blocked it, open this site\'s browser permissions to allow it. Keep USBF Engine running and retry.');
  if(desktopWebKitOnPublicHTTPS())return Error(webKitConnectionHint);

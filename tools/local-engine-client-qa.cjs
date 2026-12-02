@@ -38,8 +38,12 @@ function client(saved=null,userAgent='Desktop'){
  const m=client({endpoint:'http://127.0.0.1:52763',token:'old-token'},'iPhone');await assert.rejects(()=>m.api.pair('123456'),/desktop computer/);
  ok(m.api.status().supported===false&&m.requests.length===0,'Mobile devices get an explicit browser fallback and do not auto-connect a saved desktop engine');
  for(const [state,expected] of [['prompt',/Allow local network access when the browser asks/],['denied',/Local network access is blocked/],['granted',/Start the desktop program and check its local address/]]){
-  const f=client();let queried=0,requested=0;f.context.navigator.permissions={query:async descriptor=>{queried++;assert.strictEqual(descriptor.name,'local-network-access');return {state};},request(){requested++;throw Error('Must not request browser permission.');}};f.setRespond(()=>{throw new TypeError('Failed to fetch');});await assert.rejects(()=>f.api.health(),expected);
-  ok(queried===1&&requested===0,'A '+state+' local-network permission produces actionable guidance without requesting or granting permission');
+  const f=client();let queried=0,requested=0;f.context.navigator.permissions={query:async descriptor=>{queried++;if(descriptor.name==='loopback-network')throw new TypeError('Unsupported permission');assert.strictEqual(descriptor.name,'local-network-access');return {state};},request(){requested++;throw Error('Must not request browser permission.');}};f.setRespond(()=>{throw new TypeError('Failed to fetch');});await assert.rejects(()=>f.api.health(),expected);
+  ok(queried===2&&requested===0,'A '+state+' local-network permission produces actionable guidance without requesting or granting permission');
+ }
+ for(const [state,expected] of [['prompt',/allow this site to connect to apps on this device/],['denied',/allow Loopback network access/]]){
+  const c=client();const names=[];c.context.navigator.permissions={query:async({name})=>{names.push(name);return {state};}};c.setRespond(()=>{throw new TypeError('Failed to fetch');});
+  await assert.rejects(()=>c.api.health(),expected);ok(names.join(',')==='loopback-network','Modern '+state+' guidance checks only access to this computer');
  }
  const firefox=client();firefox.context.navigator.permissions={query:async()=>{throw new TypeError('Unsupported permission name');}};firefox.setRespond(()=>{throw new TypeError('NetworkError when attempting to fetch resource.');});await assert.rejects(()=>firefox.api.health(),/Start the desktop program and check its local address/);ok(true,'Browsers without the local-network permission descriptor receive guarded connection guidance');
  const safari=client(null,'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15');

@@ -2,6 +2,8 @@
  const d=window.PortalTranslations['zh-CN'];
  Object.assign(d,{
   'Choose a study area when you want to analyze buildings.':'需要分析建筑时，可在这里选择研究区。',
+  'Access to apps on this device is blocked. Open the site permissions, allow Loopback network access, then retry.':'浏览器已阻止访问本机程序。请打开此网站的权限设置，允许访问本机程序（Loopback network），然后重试。',
+  'When the browser asks, allow this site to connect to apps on this device. Keep USBF Engine running and retry.':'浏览器询问时，请允许网站连接本机程序。保持 USBF Engine 运行，然后重试。',
   'GIS tools':'GIS 工具',
   'Workspace help and feedback':'工作区帮助与反馈',
   'This secure site could not reach USBF Engine. Check the desktop program and its address. Safari can block this local connection.':'网站未能连接 USBF Engine。请检查桌面程序是否正在运行以及地址是否正确。Safari 可能阻止此本地连接。',
