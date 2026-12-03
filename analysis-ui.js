@@ -138,16 +138,24 @@
     el.innerHTML=options.map(([v,text])=>'<option value="'+esc(v)+'"'+(v===wanted?' selected':'')+'>'+esc(id==='scope'||v==='__area__'||String(v).startsWith('$')?root.PortalI18n.t(text):text)+'</option>').join('')||'<option value="">'+(id==='layer'?'No data added':id==='numeric-field'?'No numeric values':'No suitable field')+'</option>';
     if(options.some(o=>o[0]===wanted))el.value=wanted;
   }
+  function fieldOptions(keys){
+    const source=layer(),building=source&&!native(source)&&(snapshot?snapshot.provenance.featureRole==='buildings':A().isBuildingLayer(source));
+    return keys.map(key=>{
+      // Numeric analysis reads source values, including raw date epochs.
+      const alias=building?root.PortalExplorer?.fieldLabel(key,null,true):null;
+      return [key,alias&&alias!==key?alias+' ('+key+')':key];
+    });
+  }
   function valueFields(){
     const c=A().capabilities(layer()),names=snapshot?snapshot.fields:fieldsForSource();
     const numeric=native(layer())?names.filter(name=>{const c=nativeSchemas.get(layer())?.columns.find(c=>c.name===name);return c?.numeric||['height_m','height','height_roof','height_meters','height_metres'].includes(name);}):snapshot?A().numericFields(snapshot):names.filter(k=>['height_m','height','render_height'].includes(k)||layer()?.data?.features.some(f=>A().number(f.properties?.[k])!==null));
-    const options=numeric.map(k=>[k,fieldLabel(k)]);
+    const options=fieldOptions(numeric);
     if(c.geometryAnalysis||native(layer()))options.push(['$area_m2',fieldLabel('$area_m2')],['$length_m',fieldLabel('$length_m')]);
-    if(!options.length&&c.attributePreview)return names.map(k=>[k,fieldLabel(k)]);
+    if(!options.length&&c.attributePreview)return fieldOptions(names);
     return options;
   }
   function populateFields(){
-    const choices=valueFields(),names=(snapshot?snapshot.fields:fieldsForSource()).map(k=>[k,fieldLabel(k)]),l=layer();
+    const choices=valueFields(),names=fieldOptions(snapshot?snapshot.fields:fieldsForSource()),l=layer();
     const bestHeight=l?.heightField&&choices.some(o=>o[0]===l.heightField)?l.heightField:choices.find(o=>o[0]==='height_m')?.[0];
     const preferredNumeric=$('numeric-field').value||preferences.numeric||bestHeight||(choices.some(o=>o[0]==='$area_m2')?'$area_m2':choices[0]?.[0]);
     fillSelect('numeric-field',choices,preferredNumeric);
@@ -295,7 +303,7 @@
     autoPending=false;job(refreshStatistics);
   }
   function updateChartFields(){
-    if(!dialog)return;const scatter=$('chart-kind').querySelector('[value=scatter]');scatter.disabled=native(layer());scatter.title=native(layer())?root.PortalI18n.t('Point plots need a bounded browser workset. Complete native results support distributions, category counts and grouped means.'):'';if(native(layer())&&$('chart-kind').value==='scatter')$('chart-kind').value='histogram';const kind=$('chart-kind').value,choices=valueFields(),categories=(snapshot?snapshot.fields:fieldsForSource()).map(k=>[k,fieldLabel(k)]),changed=fieldChartKind!==kind,saved=preferences.chartOptions?.[kind]||{};
+    if(!dialog)return;const scatter=$('chart-kind').querySelector('[value=scatter]');scatter.disabled=native(layer());scatter.title=native(layer())?root.PortalI18n.t('Point plots need a bounded browser workset. Complete native results support distributions, category counts and grouped means.'):'';if(native(layer())&&$('chart-kind').value==='scatter')$('chart-kind').value='histogram';const kind=$('chart-kind').value,choices=valueFields(),categories=fieldOptions(snapshot?snapshot.fields:fieldsForSource()),changed=fieldChartKind!==kind,saved=preferences.chartOptions?.[kind]||{};
     const height=choices.find(o=>o[0]===snapshot?.provenance.heightField)?.[0]||choices.find(o=>o[0]==='height_m')?.[0]||choices[0]?.[0],source=categories.find(o=>['source','bf_source','geom_source','state'].includes(o[0]))?.[0]||categories[0]?.[0];
     const preferred=changed?saved.field||(kind==='category'?source:kind==='scatter'&&choices.some(o=>o[0]==='$area_m2')?'$area_m2':height):$('chart-field').value;
     fillSelect('chart-field',kind==='category'?categories:choices,preferred);
@@ -453,7 +461,7 @@
     ['portal-style-changed','portal-selection-changed','portal-bulk-selection-changed','portal-data-context-changed','portal-language-changed'].forEach(event=>document.addEventListener(event,()=>{
       // Opening the workspace reads current layers, scope and fields. A closed panel has no fields to repaint.
       if(!dialog.open&&!busy)return;
-      updateScope();updateFreshness();if(!snapshot)populateFields();
+      updateScope();updateFreshness();if(!snapshot||event==='portal-language-changed')populateFields();
     }));
     document.addEventListener('portal-native-engine-changed',()=>{if(native(layer())){const engine=root.PortalNativeEngine.status(),workspace=engine.information?.workspace?.id||engine.information?.workspaceId;if(!engine.connected||workspace!==layer().cfg.nativeSource.workspaceId){clearSnapshot();message('Connect the workspace containing the full native result.',true);}updateScope();updateFreshness();}});
     root.portal?.map.on('moveend',updateFreshness);

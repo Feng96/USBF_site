@@ -2953,6 +2953,9 @@ Preview attributes are display records. Prepare original analysis data before ch
 /* UI guidance only. Raw dataset names, field names and values remain unchanged. */
 (function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
 First {count} table records only|限表中前 {count} 条记录
+Explicit input records|固定输入记录
+Boundary length · m|边界长度 · m
+Footprint area · m²|建筑轮廓面积 · m²
 Replace layer selection with matches|用匹配记录替换此图层的选择
 Replace this input’s selection with matches|只替换此表范围内的选择
 Add matches to selection|将匹配记录加入已有选择
@@ -3059,6 +3062,8 @@ Native plan ready. Start the task in Task center, then choose Add to analysis la
   'Access to apps on this device is blocked. Open the site permissions, allow Loopback network access, then retry.':'浏览器已阻止访问本机程序。请打开此网站的权限设置，允许访问本机程序（Loopback network），然后重试。',
   'When the browser asks, allow this site to connect to apps on this device. Keep USBF Engine running and retry.':'浏览器询问时，请允许网站连接本机程序。保持 USBF Engine 运行，然后重试。',
   'GIS tools':'GIS 工具',
+  'Buildings in the map preview (PMTiles)':'地图预览中的建筑（PMTiles）',
+  'Original buildings indexed for analysis':'已建立分析索引的原始建筑',
   'Workspace help and feedback':'工作区帮助与反馈',
   'This secure site could not reach USBF Engine. Check the desktop program and its address. Safari can block this local connection.':'网站未能连接 USBF Engine。请检查桌面程序是否正在运行以及地址是否正确。Safari 可能阻止此本地连接。',
   'Continue working with your data':'继续处理你的数据',

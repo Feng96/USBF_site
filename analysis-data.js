@@ -47,7 +47,18 @@
     return ['usbf','gba','nyc'].includes(layer.cfg.driver)||['dc-government','training-heights'].includes(layer.cfg.id)||layer.cfg.dataRole==='buildings'||p?.featureRole==='buildings'||!!(features?.length&&features.every(f=>polygon(f)&&stableID(f.properties?.usbf_id)));
   }
   function sameFeature(a,b){if(a===b)return true;const ap=a?.properties||{},bp=b?.properties||{};for(const key of ['usbf_id','model_id','doitt_id','OBJECTID','objectid','building_id'])if(stableID(ap[key])&&stableID(bp[key]))return String(ap[key])===String(bp[key]);if(stableID(ap.source)&&stableID(ap.id)&&stableID(bp.source)&&stableID(bp.id))return ap.source===bp.source&&String(ap.id)===String(bp.id);if(stableID(a?.id)&&stableID(b?.id))return String(a.id)===String(b.id)&&JSON.stringify(a.geometry)===JSON.stringify(b.geometry);return JSON.stringify([a?.geometry,ap])===JSON.stringify([b?.geometry,bp]);}
-  function collectLicenses(features,layer){const licenses=new Set();if(layer.cfg?.license)licenses.add(layer.cfg.license);for(const f of features)for(const [key,value] of Object.entries(f.properties||{}))if(/licen[cs]e|copyright|attribution/i.test(key)&&value!==null&&value!=='')licenses.add(typeof value==='string'?value:JSON.stringify(value));return Array.from(licenses);}
+  function collectLicenses(features,layer){
+    const credits=new Set();
+    function add(value){
+      if(Array.isArray(value)){value.forEach(add);return;}
+      if(value!==null&&value!==undefined&&value!=='')credits.add(typeof value==='string'?value:JSON.stringify(value));
+    }
+    add(layer.cfg?.license);add(layer.cfg?.attribution);add(layer.cfg?.provenance?.licenses);add(layer.data?.provenance?.licenses);
+    for(const feature of features)for(const [key,value] of Object.entries(feature.properties||{})){
+      if(/licen[cs]e|copyright|attribution/i.test(key))add(value);
+    }
+    return Array.from(credits);
+  }
   function captureBoundary(layer,capturedAt){
     const c=capabilities(layer);
     if(!c.wholeLayer||!c.geometryAnalysis||!layer.data?.features?.length||!layer.data.features.every(polygon))throw Error('Choose a complete polygon layer as your study area.');
@@ -119,7 +130,7 @@
     const knownBuildings=isBuildingLayer(layer);
     const autoHeight=layer.cfg.allowHeight!==false&&baseProvenance?.autoHeight!==false&&!baseProvenance?.operation&&!layer.data?.analysis?.operation;
     const provenance={version:1,layerId:layer.id,name:layer.cfg.name,sourceType:layer.cfg.type,sourceDriver:layer.cfg.driver||null,sourceUrl:layer.cfg.page||layer.cfg.url||null,capturedAt,scope:sourceScope,requestedScope:requested,scopeLabel,featureRole:knownBuildings?'buildings':'features',autoHeight,heightField:autoHeight?(layer.heightField||['height_m','height','render_height'].find(k=>features.some(f=>Object.prototype.hasOwnProperty.call(f.properties||{},k)))||null):null,heightBasis:layer.cfg.driver==='usbf'?'Inherited GlobalBuildingAtlas height; lidar input coverage is separate':layer.cfg.driver==='gba'?'Estimated GlobalBuildingAtlas height':layer.cfg.driver==='nyc'?'Source roof height converted from feet to metres':baseProvenance?.heightBasis||null,geometryQuality:isFragments?'clipped-or-simplified-tile-fragments':'full-loaded-source-geometry',spatialEligible:cap.geometryAnalysis&&!isFragments,limited,extent:extentOf(features),requestedView:requested==='view'||lazy&&requested==='layer'?viewBounds:null,loadedView:local?clone(layer.viewBounds||viewBounds):null,loadedAt:local?layer.viewLoadedAt||null:null,release:layer.release?clone(layer.release):baseProvenance?.release?clone(baseProvenance.release):null,filters:{source:layer.sourceFilter||'',fixedSource:layer.cfg.fixedSource||'',minArea:layer.minArea||0,respected:options.respectFilters!==false},licenses:collectLicenses(features,layer),lineage:baseProvenance?[clone(baseProvenance)]:[],vertexCount};
-    if(baseProvenance){provenance.derived=true;provenance.scopeLabel=scopeLabel+' · inherited scope: '+(baseProvenance.scopeLabel||baseProvenance.scope||'see lineage');provenance.licenses=Array.from(new Set([...provenance.licenses,...(baseProvenance.licenses||[])]));}
+    if(baseProvenance){provenance.derived=true;provenance.scopeLabel=scopeLabel+' · inherited scope: '+(baseProvenance.scopeLabel||baseProvenance.scope||'see lineage');}
     if(isFragments)provenance.fragmentCount=features.length;else provenance.featureCount=features.length;
     if(local && layer.viewSelection)provenance.selectionRule=layer.viewSelection;
     else if(local && layer.cfg.driver==='usbf')provenance.selectionRule='Published cx/cy ownership coordinates inside the loaded view plus a 0.002-degree buffer; not an exhaustive intersection query for large buildings centered outside that buffer.';
@@ -256,5 +267,5 @@
     if(rows.length>maximum){const other=rows.splice(maximum-1);rows.push({label:'Other categories ('+other.length+')',values:other.flatMap(g=>g.values)});}
     return {kind:'grouped',groupField,valueField,rows:rows.map(g=>({label:g.label,...summarize(g.values)})),provenance:snapshot.provenance};
   }
-  root.PortalAnalysisData={limits,capabilities,isBuildingLayer,capture,captureStudyArea,sourceGeoJSON,numericFields,values,valuesAsync,countRecords,summarize,frequencies,histogram,measure,run,number,vertices,overview,scatter,groupedStatistics};
+  root.PortalAnalysisData={limits,capabilities,collectLicenses,isBuildingLayer,capture,captureStudyArea,sourceGeoJSON,numericFields,values,valuesAsync,countRecords,summarize,frequencies,histogram,measure,run,number,vertices,overview,scatter,groupedStatistics};
 })(globalThis);

@@ -73,7 +73,14 @@
  }
  async function capture(layer,{range=null,selected=null,signal,onProgress,allowEmpty=false}={}){
   const A=root.PortalAnalysisData,c=A.capabilities(layer);if(!c.geometryAnalysis)throw Error('Load original vector data before GIS operations.');
-  if(selected){if(c.kind==='on-demand')throw Error('Load a separate analysis layer before selecting records.');const current=new Set(layer.data?.features||[]);if(!selected.every(f=>current.has(f)))throw Error('The selected records changed. Select them again.');return {features:clone(selected),fields:layer.fields.slice(),provenance:{...(clone(layer.data?.provenance||layer.cfg.provenance||{})),name:layer.cfg.name,layerId:layer.id,autoHeight:layer.cfg.allowHeight!==false&&layer.data?.provenance?.autoHeight!==false,heightField:layer.heightField||null,featureRole:A.isBuildingLayer(layer)?'buildings':'features',geometryQuality:'full-loaded-source-geometry',spatialEligible:true,scope:'selected-original-records',scopeLabel:'Selected original records',limited:!!layer.viewLimited||!!layer.data?.provenance?.limited,licenses:[...(layer.data?.provenance?.licenses||[]),layer.cfg.license].filter(Boolean)},capabilities:{supported:true,geometryAnalysis:true,wholeLayer:true}};}
+  if(selected){
+   if(c.kind==='on-demand')throw Error('Load a separate analysis layer before selecting records.');
+   const current=new Set(layer.data?.features||[]);
+   if(!selected.every(f=>current.has(f)))throw Error('The selected records changed. Select them again.');
+   const inherited=layer.data?.provenance||layer.cfg.provenance||{};
+   const licenses=A.collectLicenses(selected,layer);
+   return {features:clone(selected),fields:layer.fields.slice(),provenance:{...clone(inherited),name:layer.cfg.name,layerId:layer.id,autoHeight:layer.cfg.allowHeight!==false&&layer.data?.provenance?.autoHeight!==false,heightField:layer.heightField||null,featureRole:A.isBuildingLayer(layer)?'buildings':'features',geometryQuality:'full-loaded-source-geometry',spatialEligible:true,scope:'selected-original-records',scopeLabel:'Selected original records',limited:!!layer.viewLimited||!!layer.data?.provenance?.limited,licenses},capabilities:{supported:true,geometryAnalysis:true,wholeLayer:true}};
+  }
   if(c.kind==='on-demand'&&!range)throw Error('Save and choose a study area before loading original records.');
   const remote=c.kind==='on-demand'||!!range&&layer.cfg.type==='viewport'&&['gba','arcgis','nyc'].includes(layer.cfg.driver);
   if(!remote){

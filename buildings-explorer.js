@@ -35,7 +35,7 @@
   function fieldLabel(key,layer,localize=false){
     const name=String(key||'');
     const alias=name==='CAPTUREYEAR'?sourceDateField(layer,key)?.label:Object.hasOwn(aliases,name)?aliases[name]:null;
-    if(!alias)return name==='CAPTUREYEAR'?name:name.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+    if(!alias)return name;
     return localize?(root.PortalI18n?.t(alias)||alias):alias;
   }
   const seeds=[['dc','Washington','DC',-77.071,38.912,['Washington DC','D.C.','Georgetown']],['nyc','New York','NY',-73.985,40.748,['New York City','NYC','Manhattan']],['la','Los Angeles','CA',-118.244,34.052,['LA','L.A.']],['chicago','Chicago','IL',-87.63,41.88,[]],['knoxville','Knoxville','TN',-83.9207,35.9606,[]],['denver','Denver','CO',-104.99,39.74,[]],['boston','Boston','MA',-71.06,42.36,[]],['seattle','Seattle','WA',-122.335,47.608,[]],['sf','San Francisco','CA',-122.419,37.775,['SF']],['austin','Austin','TX',-97.743,30.267,[]],['miami','Miami','FL',-80.192,25.762,[]]];

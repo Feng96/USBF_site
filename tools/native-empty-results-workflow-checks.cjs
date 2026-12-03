@@ -9,6 +9,11 @@ module.exports=async qa=>{
  await p.evaluate(({spec,name})=>PortalTasks.openPlan(spec,{name}),{spec,name});await p.locator('[data-task-action=start-native]').click();
  const done=await p.waitForFunction(name=>PortalTasks.list().find(j=>j.name===name&&['completed','partial','failed'].includes(j.status)),name,{timeout:120000}),job=await done.jsonValue();
  ok(job.status==='completed'&&job.result?.rows===0&&!!job.result.sha256,'A real native extraction outside the source completes with exactly zero rows and a checksummed file');
+ await p.evaluate(id=>PortalTasks.open(id),job.id);
+ const taskTable=p.locator('#task-center-dialog [data-task-action=table]');
+ ok(await taskTable.count()===1&&(await taskTable.innerText())==='View result table','A completed result has one table action before it is added to the map');
+ await taskTable.click();await p.waitForFunction(()=>document.querySelector('[data-native-table-summary]')?.textContent.startsWith('0 '));
+ await p.locator('[data-native-table-close]').click();
  await p.evaluate(async id=>{await PortalTasks.preview(id);document.querySelector('#task-center-dialog')?.close();},job.id);await p.waitForFunction(()=>PortalNativeResults.live(PortalLayers.active),null,{timeout:120000});
  const layer=await p.evaluate(()=>({id:PortalLayers.active.id,features:PortalLayers.active.data.features.length,full:PortalLayers.active.cfg.nativeSource.recordCount,metadata:PortalLayers.active.nativeMap,source:portal.map.getSource(PortalLayers.active.id).type}));
  ok(layer.features===0&&layer.full===0&&layer.metadata.recordCount===0&&layer.metadata.bounds===null&&layer.source==='vector','The zero-row task opens an empty complete native map without inventing a geometry or extent');
@@ -17,7 +22,9 @@ module.exports=async qa=>{
  await p.waitForFunction(license=>document.querySelector('.maplibregl-ctrl-attrib-inner')?.textContent.includes(license),license);
  const attribution=await p.evaluate(()=>({raw:PortalLayers.active.cfg.license,text:document.querySelector('.maplibregl-ctrl-attrib-inner').textContent,images:document.querySelectorAll('.maplibregl-ctrl-attrib img').length,executed:window.__nativeLicenseInjected}));
  ok(attribution.raw===license&&attribution.text.includes(license)&&attribution.images===0&&attribution.executed===0,'Untrusted native license text stays unchanged as data and displays literally in map attribution without creating an image or executing JavaScript');
- await p.evaluate(()=>PortalTasks.openNativeTable(PortalLayers.active));await p.waitForFunction(()=>document.querySelector('[data-native-table-summary]')?.textContent.startsWith('0 '));
+ await p.evaluate(id=>PortalTasks.open(id),job.id);
+ ok(await taskTable.count()===1&&(await taskTable.innerText())==='Open attribute table','Once the result is on the map its task keeps one working attribute table action');
+ await taskTable.click();await p.waitForFunction(()=>document.querySelector('[data-native-table-summary]')?.textContent.startsWith('0 '));
  ok(await p.locator('#native-result-table tbody tr').count()===0&&(await p.locator('#native-result-table thead').textContent()).includes('original_id'),'The complete native attribute table displays zero rows while retaining the original attribute schema');
  const originalViewport=p.viewportSize();
  await p.setViewportSize({width:1280,height:800});

@@ -9,6 +9,15 @@ module.exports=async qa=>{
  await p.locator('#workspace-dialog[open] [data-about-release] summary').click();
  await p.locator('[data-release-facts] dd').first().waitFor();
  ok((await p.locator('[data-release-facts]').textContent()).includes('CONUS48+DC')&&await p.locator('[data-rights-link]').isVisible(),'Header help opens a keyboard-accessible dialog with catalog coverage and source attribution');
+ const releaseFacts=await p.evaluate(async()=>{
+  const facts=Object.fromEntries([...document.querySelectorAll('[data-release-facts] dt')].map(dt=>[dt.textContent,dt.nextElementSibling.textContent]));
+  const registry=await (await fetch('data/releases.json')).json();
+  const preview=registry.releases.filter(row=>row.sourceId==='usbf-live').map(row=>row.release).sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated))[0];
+  const originals=[...(registry.analysisIndexes||[]),...registry.releases.filter(row=>row.sourceId==='usbf-live'&&row.original?.geometryIndex).map(row=>row.release)].sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated))[0];
+  const brief=row=>row.buildings.toLocaleString('en-US')+' · '+row.updated.slice(0,10);
+  return facts['Buildings in the map preview (PMTiles)']===brief(preview)&&facts['Original buildings indexed for analysis']===brief(originals);
+ });
+ ok(releaseFacts,'Help identifies the dates and building counts for map previews and indexed original data independently');
  await p.keyboard.press('Escape');
  ok(await help.evaluate(el=>document.activeElement===el),'Escape returns focus from header help to its visible opener');
  await shortcuts.locator('[data-task-guides]').click();await p.locator('#task-guides-dialog[open]').waitFor();

@@ -203,6 +203,13 @@ async function run() {
   await page.locator('[data-ds-action=native-tasks]').waitFor();
   const version=await page.evaluate(()=>PortalNativeEngine.status().information?.build?.version);
   assert.equal(version,input.releaseVersion);
+  await page.evaluate(()=>PortalWorkspaceHelp.open());
+  const diagnostic=JSON.parse(await page.locator('[data-help-diagnostic]').textContent());
+  assert.equal(diagnostic.localEngineConnected,true);
+  assert.equal(diagnostic.localEngineVersion,input.releaseVersion);
+  await page.keyboard.press('Escape');
+  results.checks.push('Help reports the exact installed build for reproducible feedback.');
+
   results.checks.push('The browser paired with the installed executable and verified the released version.');
   if(phase==='create'&&engine==='chromium'&&process.platform==='linux')await checkEmptyDCSource(page);
   if(phase==='create') {

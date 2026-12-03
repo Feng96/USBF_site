@@ -46,13 +46,27 @@ module.exports=async qa=>{
   ok(JSON.stringify(behavior)===JSON.stringify(['2014',null,null,null,false,false]),'Only valid date numbers use the source time zone, including a UTC New Year boundary');
   const unrelated=await p.evaluate(async id=>{
     const original=PortalLayers.layers.get(id).data.features[0];
-    const data={type:'FeatureCollection',features:[{...original,properties:{CAPTUREYEAR:1429848000000,ProviderName:'Records'}}]};
+    const data={type:'FeatureCollection',features:[{...original,properties:{CAPTUREYEAR:1429848000000,ProviderName:'Records',my_custom_FIELD:8,Selection:7}}]};
     const l=await PortalLayers.addGeoJSON('Independent user data',data,{dataRole:'buildings',sourceUrl:'https://example.test/independent'},{restore:true});
     await PortalInventory.openTable(l.id,{scope:'loaded'});return l.id;
   },l.id);
   await p.locator('#table-columns summary').click();
   await p.locator('[data-table-column="field:CAPTUREYEAR"]').check();await p.locator('#table-columns summary').click();
   ok(unrelated!==l.id&&await dateCells.first().innerText()==='1429848000000'&&await dateCells.first().locator('details').count()===0&&await p.locator('[data-table-sort-field="field:CAPTUREYEAR"]').innerText()==='CAPTUREYEAR','An unrelated building dataset with the same field name and value is shown exactly as supplied');
+  await p.locator('#interface-language').selectOption('zh-CN');
+  await p.evaluate(id=>{const l=PortalLayers.layers.get(id),records=l.data.features.slice(0,4);PortalInventory.openTable(id,{scope:'loaded',records,contract:PortalDataWorkspace.inputContract(l,'selection',records)});},l.id);
+  await p.waitForFunction(()=>document.querySelector('#table-scope option:checked')?.textContent==='固定输入记录');
+  ok(await p.locator('#table-scope').inputValue()==='loaded','The fixed table scope has a Chinese label while keeping its original operation');
+  await p.evaluate(id=>PortalAnalysis.open('stats',{layerId:id,scope:'all',auto:false}),l.id);
+  const opt=(field,value)=>p.locator('#analysis-'+field+' option[value="'+value+'"]');
+  ok(await opt('numeric-field','OBJECTID').textContent()==='来源对象 ID (OBJECTID)'&&await opt('group-field','FEATURECODE').textContent()==='FEATURECODE'&&await opt('numeric-field','CAPTUREYEAR').textContent()==='CAPTUREYEAR','Translated analytical aliases show their original source keys and leave original fields and unconverted date epochs intact');
+  await p.locator('#analysis-capture').click();await p.waitForFunction(()=>PortalAnalysis.snapshot&&!PortalAnalysis.busy);
+  ok(await opt('numeric-field','$area_m2').textContent()==='建筑轮廓面积 · m²'&&await opt('numeric-field','$length_m').textContent()==='边界长度 · m','Computed footprint area and boundary length display localized labels and their physical units');
+  if(!await p.locator('#analysis-numeric-field').isVisible())await p.locator('.analysis-more-statistics summary').click();
+  await p.locator('#analysis-numeric-field').selectOption('OBJECTID');await p.evaluate(()=>PortalI18n.setLocale('en'));
+  ok(await opt('numeric-field','OBJECTID').textContent()==='Source object ID (OBJECTID)'&&await p.locator('#analysis-numeric-field').inputValue()==='OBJECTID'&&await p.evaluate(()=>PortalAnalysis.snapshot?.fields.includes('OBJECTID')),'Switching languages with a captured input preserves the selected source key and captured schema');
+  await p.locator('[data-analysis-close]').click();await p.evaluate(id=>{PortalI18n.setLocale('zh-CN');return PortalAnalysis.open('chart',{layerId:id,scope:'all',auto:false});},unrelated);
+  ok(await opt('chart-field','my_custom_FIELD').textContent()==='my_custom_FIELD'&&await opt('chart-field','Selection').textContent()==='Selection','Case, underscores and a user field matching an English interface term remain verbatim in chart options');
   ok(qa.errors.length===0,'The mobile sample and unrelated dataset produce no browser errors');
   fs.writeFileSync(path.join(qa.out,'source-date-checks.json'),JSON.stringify({checks:qa.checks,facts},null,2));
 };

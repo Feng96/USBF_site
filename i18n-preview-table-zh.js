@@ -1,6 +1,9 @@
 /* UI guidance only. Raw dataset names, field names and values remain unchanged. */
 (function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
 First {count} table records only|限表中前 {count} 条记录
+Explicit input records|固定输入记录
+Boundary length · m|边界长度 · m
+Footprint area · m²|建筑轮廓面积 · m²
 Replace layer selection with matches|用匹配记录替换此图层的选择
 Replace this input’s selection with matches|只替换此表范围内的选择
 Add matches to selection|将匹配记录加入已有选择

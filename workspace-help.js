@@ -4,7 +4,7 @@
  const $=s=>document.querySelector(s);
  const version=()=>$('meta[name="application-version"]').content;
  function diagnostic(){
-  const engine=root.PortalNativeEngine?.status(),v=engine?.information?.version;
+  const engine=root.PortalNativeEngine?.status(),v=engine?.information?.build?.version||engine?.information?.version;
   return {
    siteVersion:version(),
    language:document.documentElement.lang==='zh-CN'?'zh-CN':'en',
@@ -21,13 +21,14 @@
  async function showRelease(panel){
   const facts=panel.querySelector('[data-release-facts]'),status=panel.querySelector('[data-release-status]');
   try{
-   const entries=await root.PortalReleases.catalog();
+   const [entries,original]=await Promise.all([root.PortalReleases.catalog(),root.PortalReleases.latestIndexedOriginal()]);
    if(!panel.isConnected)return;
    const entry=entries.filter(r=>r.sourceId==='usbf-live'&&r.release).sort((a,b)=>String(b.release.updated).localeCompare(String(a.release.updated)))[0];
    if(!entry)throw Error();
    releaseRow(facts,'Catalog release',entry.release.name);
-   releaseRow(facts,'Source publication',entry.release.updated.slice(0,10));
-   releaseRow(facts,'Published records',Number(entry.release.buildings).toLocaleString('en-US'));
+   const countAndDate=row=>Number(row.buildings).toLocaleString('en-US')+' · '+row.updated.slice(0,10);
+   releaseRow(facts,'Buildings in the map preview (PMTiles)',countAndDate(entry.release));
+   if(original)releaseRow(facts,'Original buildings indexed for analysis',countAndDate(original));
    releaseRow(facts,'Coverage',entry.coverage.scope);
    panel.querySelector('[data-contiguous]').hidden=entry.coverage.scope!=='CONUS48+DC';
    releaseRow(facts,'Component terms',entry.rights.components.join(' · '));

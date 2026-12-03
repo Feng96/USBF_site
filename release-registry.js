@@ -21,6 +21,14 @@
  async function read(url,{signal,hash,text=false}={}){const timeout=AbortSignal.timeout(30000),response=await root.fetch(publicURL(url),{credentials:'omit',cache:'no-cache',signal:signal?AbortSignal.any([signal,timeout]):timeout});if(!response.ok)fail('A required data release dependency is unavailable (HTTP '+response.status+').');const bytes=await response.arrayBuffer();if(bytes.byteLength>20*1024*1024)fail('The release manifest is too large.');const sha256=await digest(bytes);if(hash&&sha256!==hash)fail('A pinned data release dependency changed. The current map was kept.');const content=new TextDecoder().decode(bytes);return {value:text?content:JSON.parse(content),sha256};}
  async function registry(){if(!catalogPromise)catalogPromise=read(catalogURL).then(({value})=>{if(value.schema!==1||!Array.isArray(value.releases)||value.releases.length>1000)fail('The data release catalog is invalid.');return value;}).catch(error=>{catalogPromise=null;throw error;});return catalogPromise;}
  async function catalog(){return (await registry()).releases;}
+ async function latestIndexedOriginal(){
+  const data=await registry();
+  const indexes=(Array.isArray(data.analysisIndexes)?data.analysisIndexes:[]).filter(index=>index&&(!index.sourceId||index.sourceId===sourceId)&&hex(index.sourceManifestSha256));
+  const releases=data.releases.filter(entry=>entry.sourceId===sourceId&&entry.original?.geometryIndex&&hex(entry.original.sha256)).map(entry=>entry.release);
+  const latest=[...indexes,...releases].filter(row=>row&&Number.isFinite(Date.parse(row.updated))&&Number.isSafeInteger(row.buildings)&&row.buildings>=0)
+   .sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated))[0];
+  return latest?{updated:latest.updated,buildings:latest.buildings}:null;
+ }
  async function spatialAsset(ref,signal){
   if(!ref||!hex(ref.sha256)||!/^data\/releases\/spatial\/(?:bounds|groups)-[a-f0-9]{16}\.json$/.test(ref.url)||!ref.url.endsWith(ref.sha256.slice(0,16)+'.json'))fail('Invalid original-data spatial index reference.');
   if(spatialAssets.has(ref.sha256))return spatialAssets.get(ref.sha256);
@@ -145,6 +153,6 @@
   const estimate={files:files.length,sourceRows:files.reduce((n,f)=>n+f.rows,0),sourceBytes:files.reduce((n,f)=>n+f.bytes,0),exact:false,meaning:'Source rows and bytes in intersecting shards; exact matching record count is determined by processing.'};
   return {ref:result.ref,source,estimate};
  }
- const api={validateRef,coherent,applyGeometryIndex,enrichManifest,enrichTiles,bounds,digest,resolve,pin,sourcesForBounds,verify:resolve,ref:layer=>clone(layer?.cfg?.releaseRef||{version:1,sourceId,policy:'latest'}),catalog,clear(){cache.clear();spatialAssets.clear();catalogPromise=null;}};
+ const api={validateRef,coherent,applyGeometryIndex,enrichManifest,enrichTiles,bounds,digest,resolve,pin,sourcesForBounds,verify:resolve,ref:layer=>clone(layer?.cfg?.releaseRef||{version:1,sourceId,policy:'latest'}),catalog,latestIndexedOriginal,clear(){cache.clear();spatialAssets.clear();catalogPromise=null;}};
  root.PortalReleases=api;
 })(globalThis);
