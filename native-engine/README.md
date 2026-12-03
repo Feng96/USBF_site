@@ -42,7 +42,7 @@ from usbf_engine import Engine
 from usbf_engine.server import serve
 
 engine = Engine(workspace_parent, extension_path=bundled_signed_extension)
-engine.set_build_info({"packageVersion": "0.4.0-preview.1", "revision": revision,
+engine.set_build_info({"packageVersion": "0.4.0-preview.2", "revision": revision,
                        "platform": platform_name, "signed": False})
 engine.set_uninstall_handler(request_local_desktop_confirmation)
 pairing_code = engine.pairing_code()  # Display locally, never expose through HTTP.

@@ -104,3 +104,7 @@ Additional final frontend checks passed: 226 unit checks, 16 GIS browser workflo
 checks and 13 Chinese-interface/original-value checks. Provider benchmarking,
 chart and matching browser evidence described above remains separate from
 cross-platform installation acceptance and real-world completeness claims.
+
+## December 3, 2026 native provider update
+
+USBF Engine 0.4.0-preview.2 verifies empty District of Columbia queries when the official ArcGIS service returns a null ID list. It requests the count for the same boundary before returning an empty result. An incomplete response or an inconsistent count remains an error. Actual DC and NYC tests covered an offshore boundary and populated neighborhoods. The four packages passed the installer, runtime and uninstall checks. [Native build and acceptance](https://github.com/Feng96/USBF_site/actions/runs/47061063403) · [Release and package checksums](https://github.com/Feng96/USBF_site/releases/tag/engine-v0.4.0-preview.2-r1)
