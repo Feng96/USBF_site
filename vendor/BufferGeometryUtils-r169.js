@@ -1,4 +1,5 @@
-import {
+import {loadThree} from '../model-dependencies.js?v=1.27.0';
+const {
 	BufferAttribute,
 	BufferGeometry,
 	Float32BufferAttribute,
@@ -9,7 +10,7 @@ import {
 	TriangleStripDrawMode,
 	TrianglesDrawMode,
 	Vector3,
-} from './three.module.js';
+}=await loadThree();
 
 function computeMikkTSpaceTangents( geometry, MikkTSpace, negateSign = true ) {
 

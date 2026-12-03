@@ -110,7 +110,7 @@
       const item=isTiles?{type:'Feature',geometry:f.geometry?clone(f.geometry):null,properties:f.properties===null?null:clone(f.properties||{}),...(f.id===undefined?{}:{id:f.id})}:clone(f);
       vertexCount+=vertices(item.geometry);if(vertexCount>limits.vertices)throw Error('This snapshot exceeds '+limits.vertices.toLocaleString()+' vertices. Use a smaller area.');features.push(item);if(features.length>limits.features)throw Error('This snapshot exceeds '+limits.features.toLocaleString()+' records. Choose a smaller area.');
     }
-    if(!features.length&&!studyArea)throw Error('No records in the chosen scope. Load a neighborhood or adjust the layer filters.');
+    if(!features.length&&!studyArea&&!options.allowEmpty)throw Error('No records in the chosen scope. Load a neighborhood or adjust the layer filters.');
     stillCurrent();
     const local=layer.cfg.type==='viewport'||lazy,baseProvenance=layer.data?.provenance||layer.cfg?.provenance||null;
     const sourceScope=isFragments?'tile-preview':local?'loaded-view':studyArea?'study-area-intersection':requested==='view'?'view-intersection':requested==='selection'?'selection':'whole-layer';

@@ -9,8 +9,10 @@ async function runAnalysisWorkflowChecks(page,out){
   await page.evaluate(async()=>{await PortalAnalysis.cancel({clear:true});document.querySelector('#analysis-workspace')?.close();});
   const original=await page.evaluate(async data=>{const l=await PortalLayers.addGeoJSON('Analysis workflow buildings',data,{dataRole:'buildings'});return l.id;},{type:'FeatureCollection',features:[feature(0,12),feature(1,0),feature(2,-999),feature(3,null)]});created.push(original);
   await page.evaluate(id=>PortalAnalysis.open('stats',{layerId:id,scope:'layer'}),original);
+  ok(await page.locator('#analysis-capture').isVisible()&&await page.evaluate(()=>!PortalAnalysis.snapshot),'Opening Statistics lets the user review the input before a calculation');
+  await page.locator('#analysis-capture').click();
   await page.waitForFunction(()=>!PortalAnalysis.busy&&PortalAnalysis.overview?.records===4);
-  ok(await page.evaluate(()=>PortalAnalysis.overview.height.valid===1&&PortalAnalysis.overview.height.mean===12&&PortalAnalysis.statistics.summary.valid===1),'Statistics open without a snapshot step and use only available building heights');
+  ok(await page.evaluate(()=>PortalAnalysis.overview.height.valid===1&&PortalAnalysis.overview.height.mean===12&&PortalAnalysis.statistics.summary.valid===1),'The explicit statistics operation uses only available building heights');
   ok(await page.locator('.analysis-more-statistics').evaluate(e=>!e.open),'Detailed field controls stay collapsed until requested');
   await page.locator('#analysis-tab-chart').click();await page.locator('#analysis-chart-kind').selectOption('scatter');
   ok(await page.locator('#analysis-chart-field').inputValue()!==await page.locator('#analysis-chart-y').inputValue(),'The comparison chart starts with different, useful axes');
@@ -27,14 +29,17 @@ async function runAnalysisWorkflowChecks(page,out){
   await page.locator('#analysis-tab-stats').click();await page.locator('.analysis-more-statistics').evaluate(e=>e.open=true);await page.locator('#analysis-numeric-field').selectOption('height_m');
   await page.evaluate(()=>{window.__analysisQAOriginal=PortalAnalysisData.valuesAsync;window.__analysisQAIntercepted=false;PortalAnalysisData.valuesAsync=async function(data,field,options){if(!window.__analysisQAIntercepted){window.__analysisQAIntercepted=true;await new Promise(resolve=>window.__analysisQARelease=resolve);return window.__analysisQAOriginal(data,field,{...options,signal:undefined});}return window.__analysisQAOriginal(data,field,options);};});
   waiting=true;await page.locator('#analysis-run-stats').click();await page.waitForFunction(()=>typeof window.__analysisQARelease==='function');
-  await page.evaluate(id=>{document.querySelector('#analysis-workspace').close();document.querySelector('[data-added-remove="'+id+'"]').click();},original);
+  await page.evaluate(id=>{document.querySelector('#analysis-workspace').close();PortalLayers.remove(id);},original);
   const replacement=await page.evaluate(async data=>{const l=await PortalLayers.addGeoJSON('Replacement analysis buildings',data,{dataRole:'buildings'});PortalAnalysis.open('stats',{layerId:l.id,scope:'layer'});return l.id;},{type:'FeatureCollection',features:[feature(5,42),feature(6,42)]});created.push(replacement);
   await page.evaluate(()=>{PortalAnalysisData.valuesAsync=window.__analysisQAOriginal;window.__analysisQARelease();});
+  await page.waitForFunction(()=>!PortalAnalysis.busy);
+  ok(await page.evaluate(()=>PortalAnalysis.snapshot?.provenance.name!=='Analysis workflow buildings'),'A removed source cannot republish its stale statistics after the pending calculation returns');
+  await page.locator('#analysis-capture').click();
   await page.waitForFunction(()=>!PortalAnalysis.busy&&PortalAnalysis.snapshot?.provenance.name==='Replacement analysis buildings'&&PortalAnalysis.statistics?.summary.mean===42);waiting=false;
   ok(await page.evaluate(()=>PortalAnalysis.overview.records===2&&PortalAnalysis.statistics.provenance.name==='Replacement analysis buildings'&&!PortalAnalysis.error),'Removing a dataset during an uncooperative calculation cannot overwrite the replacement project with old statistics');
   return {passed:true,checks};
  }finally{
-  await page.evaluate(async({ids,before})=>{if(window.__analysisQAOriginal)PortalAnalysisData.valuesAsync=window.__analysisQAOriginal;window.__analysisQARelease?.();await PortalAnalysis.cancel({clear:true});document.querySelector('#analysis-workspace')?.close();for(const id of ids)document.querySelector('[data-added-remove="'+id+'"]')?.click();if(before.layer&&PortalLayers.layers.has(before.layer))PortalLayers.selectLayer(before.layer);portal.map.jumpTo(before.camera);delete window.__analysisQAOriginal;delete window.__analysisQARelease;delete window.__analysisQAIntercepted;},{ids:created,before}).catch(e=>{if(!waiting)throw e;});
+  await page.evaluate(async({ids,before})=>{if(window.__analysisQAOriginal)PortalAnalysisData.valuesAsync=window.__analysisQAOriginal;window.__analysisQARelease?.();await PortalAnalysis.cancel({clear:true});document.querySelector('#analysis-workspace')?.close();for(const id of ids)if(PortalLayers.layers.has(id))PortalLayers.remove(id);if(before.layer&&PortalLayers.layers.has(before.layer))PortalLayers.selectLayer(before.layer);portal.map.jumpTo(before.camera);delete window.__analysisQAOriginal;delete window.__analysisQARelease;delete window.__analysisQAIntercepted;},{ids:created,before}).catch(e=>{if(!waiting)throw e;});
  }
 }
 module.exports={runAnalysisWorkflowChecks};

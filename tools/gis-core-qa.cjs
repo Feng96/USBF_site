@@ -35,6 +35,13 @@ const G=ctx.PortalGISCore,T=ctx.turf,feature=(id,x=0)=>({type:'Feature',id,prope
  const remote={id:'remote',cfg:{type:'viewport',driver:'usbf',id:'usbf-live',analysisMode:'on-demand',license:'Data terms'},heightField:'height_m',fields:['usbf_id','height_m'],data:{features:[]},ensureData:async({bounds})=>({data:{type:'FeatureCollection',features:[owned]},fields:['usbf_id','height_m'],loaded:true,viewLimited:false,viewBounds:bounds,viewLoadedAt:'2026-11-03',viewBytes:16,release:{name:'USBF_v1',updated:'fixed',files:[{path:'original.parquet',sha256:'a'.repeat(64)}]}})};
  const partial=await G.capture(remote,{range:broad});ok(partial.features.length===1&&partial.provenance.limited&&partial.provenance.loadingCoverage.completePlan===false,'A large original-data request cannot claim complete coverage after its cell budget stops');
  ok(partial.provenance.release.files[0].path==='original.parquet'&&partial.provenance.licenses.includes('Boundary terms'),'Partitioned loading retains exact source-file and boundary-license provenance');
+ const emptyRemote={...remote,ensureData:async({bounds})=>({data:{features:[]},viewBounds:bounds,viewBytes:8,release:{updated:'verified',releaseRef:{manifestSha256:'b'.repeat(64)}}})};
+ const smallBox=[.1,.1,.101,.101],localArea={label:'No buildings',bounds:smallBox,mask:T.bboxPolygon(smallBox),meta:{crs:'EPSG:4326'}};
+ const completedZero=await G.capture(emptyRemote,{range:localArea,allowEmpty:true}),partialZero=await G.capture(emptyRemote,{range:broad,allowEmpty:true});
+ ok(!completedZero.features.length&&!completedZero.provenance.limited&&completedZero.provenance.loadingCoverage.completedCells===1&&completedZero.provenance.release.releaseRef.manifestSha256==='b'.repeat(64),'A successful empty original-data query retains checked cells and the source release');
+ ok(!partialZero.features.length&&partialZero.provenance.limited&&partialZero.provenance.loadingCoverage.browserLimitReached,'An empty partial query cannot claim the entire boundary was checked');
+ await assert.rejects(G.capture({...emptyRemote,ensureData:async()=>{throw Error('Provider unavailable');}},{range:localArea,allowEmpty:true}),/Provider unavailable/);
+ ok(true,'An unavailable provider cannot be recorded as a completed zero-row request');
  G.limits.cells=oldCells;const controller=new AbortController();controller.abort();await assert.rejects(G.capture(remote,{range:broad,signal:controller.signal}),{name:'AbortError'});ok(true,'Cancelled area loading cannot return an analytical dataset');
  console.log(JSON.stringify({passed:true,checks:checks.length}));
 })().catch(e=>{console.error(e.stack);process.exitCode=1;});

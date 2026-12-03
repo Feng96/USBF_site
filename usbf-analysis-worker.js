@@ -1,5 +1,5 @@
 /* Original USBF records are read only for an explicit analytical request. */
-import './usbf-source.js?v=20261203-spatial';
+import './usbf-source.js?v=20261203-footprint-bounds';
 import * as turfModule from './vendor/turf-7.2.0.min.js';
 import {parquetMetadataAsync,parquetReadObjects} from './vendor/hyparquet-1.31.5/index.js';
 import {wkbToGeojson} from './vendor/hyparquet-1.31.5/wkb.js';
@@ -54,7 +54,8 @@ async function readLargeTile({file,metadata,tile,ranges,request,mask,columns,fea
     if(byId){if(String(value.usbf_id)===request.featureId)matches.push({row});}
     else{
      const geometry=decodeFootprint(value.geometry);
-     if(turf.booleanIntersects({type:'Feature',properties:{},geometry},mask))matches.push({row,geometry});
+     // Most footprints in a physical group can be rejected by their actual XY envelope.
+     if(api.intersects(turf.bbox(geometry),request.bounds)&&turf.booleanIntersects(geometry,mask))matches.push({row,geometry});
     }
    }
   }

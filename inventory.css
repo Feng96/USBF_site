@@ -6,7 +6,7 @@
 .attribute-table .inventory-columns{position:relative;flex-shrink:0;font-size:11px}
 .attribute-table .inventory-columns>summary{cursor:pointer;list-style:none;padding:7px 9px;border:1px solid #dce4da;border-radius:4px;white-space:nowrap;color:#4e705b}
 .attribute-table .inventory-columns>summary::-webkit-details-marker{display:none}
-.attribute-table #table-columns-count{font-size:10px;color:#8a998c;margin-left:4px}
+.attribute-table #table-columns-count{font-size:10px;color:var(--muted);margin-left:4px}
 .attribute-table .inventory-column-panel{position:absolute;left:0;bottom:calc(100% + 7px);width:275px;max-width:calc(100vw - 28px);padding:11px;background:#fff;border:1px solid #d3dfd4;border-radius:7px;box-shadow:0 8px 30px #203e2d2b;z-index:1300}
 .attribute-table #table-column-search{width:100%;min-width:0;border:1px solid #d4ded4;border-radius:4px;font-size:12px;padding:8px 9px;margin-bottom:8px}
 .attribute-table #table-column-options{max-height:min(280px,40dvh);overflow:auto;overscroll-behavior:contain}
@@ -76,3 +76,12 @@
 .table-selection-menu button{padding:8px 10px;text-align:left;white-space:nowrap}
 .table-selection-menu button:hover,.table-selection-menu button:focus-visible{background:#f0f5ef}
 @media(max-width:700px){.table-selection-menu{left:auto;right:0}}
+
+.table-selection-menu button[aria-pressed=true]{background:#e6f2ea;color:#235b40;font-weight:600}
+.table-selection-menu button[aria-pressed=true]::before{content:'✓ ';}
+.table-selection-menu button:disabled{color:#6b746c;opacity:.65;cursor:default}
+.attribute-table .table-scroll .inventory-check-column{box-sizing:border-box;width:52px;min-width:52px;padding:0;text-align:center}
+.attribute-table .inventory-check-target{display:grid;place-items:center;min-height:36px;cursor:pointer}
+.attribute-table .inventory-check-target input{width:17px;height:17px;margin:0;accent-color:#38674c;cursor:pointer}
+.attribute-table .inventory-check-target:focus-within{outline:2px solid #34896e;outline-offset:-3px}
+@media(pointer:coarse){.attribute-table .inventory-check-target{min-height:44px}}

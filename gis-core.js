@@ -71,13 +71,13 @@
    return {data:result.data,fields:Array.from(new Set(result.data.features.flatMap(f=>Object.keys(f.properties||{})))),loaded:true,viewLimited:result.limited,viewBounds:bounds,viewBytes:result.bytes,viewLoadedAt:new Date().toISOString(),release:null};
   }return {read,close};
  }
- async function capture(layer,{range=null,selected=null,signal,onProgress}={}){
+ async function capture(layer,{range=null,selected=null,signal,onProgress,allowEmpty=false}={}){
   const A=root.PortalAnalysisData,c=A.capabilities(layer);if(!c.geometryAnalysis)throw Error('Load original vector data before GIS operations.');
   if(selected){if(c.kind==='on-demand')throw Error('Load a separate analysis layer before selecting records.');const current=new Set(layer.data?.features||[]);if(!selected.every(f=>current.has(f)))throw Error('The selected records changed. Select them again.');return {features:clone(selected),fields:layer.fields.slice(),provenance:{...(clone(layer.data?.provenance||layer.cfg.provenance||{})),name:layer.cfg.name,layerId:layer.id,autoHeight:layer.cfg.allowHeight!==false&&layer.data?.provenance?.autoHeight!==false,heightField:layer.heightField||null,featureRole:A.isBuildingLayer(layer)?'buildings':'features',geometryQuality:'full-loaded-source-geometry',spatialEligible:true,scope:'selected-original-records',scopeLabel:'Selected original records',limited:!!layer.viewLimited||!!layer.data?.provenance?.limited,licenses:[...(layer.data?.provenance?.licenses||[]),layer.cfg.license].filter(Boolean)},capabilities:{supported:true,geometryAnalysis:true,wholeLayer:true}};}
   if(c.kind==='on-demand'&&!range)throw Error('Save and choose a study area before loading original records.');
   const remote=c.kind==='on-demand'||!!range&&layer.cfg.type==='viewport'&&['gba','arcgis','nyc'].includes(layer.cfg.driver);
   if(!remote){
-   const snapshot=await A.capture(layer,{scope:range?'view':'layer',...(range?{bounds:range.bounds}:{}),signal,respectFilters:false});
+   const snapshot=await A.capture(layer,{scope:range?'view':'layer',...(range?{bounds:range.bounds}:{}),signal,respectFilters:false,allowEmpty});
    if(range){const features=await filterAsync(snapshot.features,range.mask,'intersects',signal);return {...snapshot,features,provenance:{...clone(snapshot.provenance),range:clone(range.meta),requestedView:range.bounds,featureCount:features.length,limited:snapshot.provenance.limited||layer.cfg.type==='viewport'&&!(layer.viewBounds&&root.PortalUSBF.contains(layer.viewBounds,range.bounds))}};}return snapshot;
   }
   const b=range?.bounds||(()=>{const v=root.portal.map.getBounds();return[v.getWest(),v.getSouth(),v.getEast(),v.getNorth()];})();
@@ -88,20 +88,31 @@
   if(total<=limits.cells){for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)candidate(x,y);}
   else{let attempts=0;for(let radius=0;cells.length<limits.cells&&attempts<512;radius++)for(let y=iy-radius;y<=iy+radius&&cells.length<limits.cells;y++)for(let x=ix-radius;x<=ix+radius&&cells.length<limits.cells;x++){if(radius&&Math.abs(x-ix)!==radius&&Math.abs(y-iy)!==radius)continue;attempts++;if(attempts>512)break;candidate(x,y);}}
   const partialPlan=total>limits.cells;
-  const features=[],seen=new Set(),parts=[];let bytes=0,done=0,limited=false;
+  const features=[],seen=new Set(),parts=[];let bytes=0,done=0,limited=false,observedRelease=null,sourceLimitReached=false;
   const reader=c.kind==='on-demand'?null:rangeReader(layer);
   try{for(const cell of cells){
    abort(signal);if(done>=limits.cells||bytes>=limits.bytes||features.length>=limits.records){limited=true;break;}
    const loaded=reader?await reader.read(cell,signal):await layer.ensureData({scope:'view',bounds:cell,signal});abort(signal);bytes+=loaded.viewBytes||0;
-   if(!loaded.data.features.length){done++;onProgress?.(done,cells.length);continue;}
-   if(loaded.data.features.length>limits.records-features.length){loaded.data={...loaded.data,features:loaded.data.features.slice(0,limits.records-features.length)};loaded.viewLimited=true;}
+   if(loaded.release){
+    const release=loaded.release;
+    if(observedRelease&&(release.updated!==observedRelease.updated||release.releaseRef?.manifestSha256!==observedRelease.releaseRef?.manifestSha256))throw Error('The source publication changed during loading. Retry the range.');
+    observedRelease=release;
+   }
+   if(loaded.viewLimited)sourceLimitReached=true;
+   if(!loaded.data.features.length){limited=limited||!!loaded.viewLimited;done++;onProgress?.(done,cells.length);continue;}
+   if(loaded.data.features.length>limits.records-features.length){loaded.data={...loaded.data,features:loaded.data.features.slice(0,limits.records-features.length)};loaded.viewLimited=true;sourceLimitReached=true;}
    const proxy={...layer,sourceFilter:'',minArea:0,cfg:{...layer.cfg,analysisMode:undefined},renderTiled:false,data:loaded.data,loaded:true,error:false,viewLoading:false,viewLimited:loaded.viewLimited,viewBounds:loaded.viewBounds,viewSelection:loaded.viewSelection,viewLoadedAt:loaded.viewLoadedAt,release:loaded.release,fields:loaded.fields};
    const snap=await A.capture(proxy,{scope:'view',bounds:cell,signal,respectFilters:true});if(parts.length&&parts[0].provenance.release?.updated!==snap.provenance.release?.updated)throw Error('The source publication changed during loading. Retry the range.');parts.push(snap);limited=limited||!!snap.provenance.limited;
    for(const f of range?await filterAsync(snap.features,range.mask,'intersects',signal):snap.features){const p=f.properties||{},key=p.usbf_id!==undefined?'usbf:'+p.usbf_id:p.OBJECTID!==undefined?'arcgis:'+p.OBJECTID:p.objectid!==undefined?'nyc:'+p.objectid:p.id!==undefined?'source:'+p.source+'|'+p.id:f.id!==undefined?'feature:'+f.id:JSON.stringify([f.properties,f.geometry]);if(seen.has(key))continue;seen.add(key);if(features.length===limits.records){limited=true;break;}features.push(f);}
    done++;onProgress?.(done,cells.length);
   }}finally{reader?.close();}
-  if(!parts.length)throw Error('No original data could be loaded for this range.');
-  const data=result(features,parts,'load-area',{range,extra:{limited:limited||partialPlan||done<cells.length,loadingCoverage:{completedCells:done,plannedCells:cells.length,totalGridCells:total,completePlan:!partialPlan,readBytes:bytes}}});
+  const loadingCoverage={completedCells:done,plannedCells:cells.length,totalGridCells:total,completePlan:!partialPlan,readBytes:bytes,browserLimitReached:sourceLimitReached||partialPlan||done<cells.length};
+  const incomplete=limited||partialPlan||done<cells.length;
+  if(!parts.length){
+   if(!allowEmpty||!done)throw Error('No original data could be loaded for this range.');
+   return {features:[],fields:layer.fields?.slice()||[],provenance:{limited:incomplete,loadingCoverage,release:observedRelease?clone(observedRelease):null}};
+  }
+  const data=result(features,parts,'load-area',{range,extra:{limited:incomplete,loadingCoverage}});
   return {features:data.features,fields:Array.from(new Set(data.features.flatMap(f=>Object.keys(f.properties||{})))),provenance:{...data.provenance,name:layer.cfg.name,heightField:layer.heightField,heightBasis:parts[0].provenance.heightBasis,autoHeight:layer.cfg.allowHeight!==false,featureRole:'buildings',sourceDriver:layer.cfg.driver,release:parts[0].provenance.release?{...parts[0].provenance.release,files:Array.from(new Map(parts.flatMap(p=>p.provenance.release?.files||[]).map(f=>[f.path,f])).values())}:null},capabilities:{supported:true,geometryAnalysis:true,wholeLayer:true}};
  }
  function compare(value,op,wanted){

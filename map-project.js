@@ -65,7 +65,11 @@
   async function prepare(value){
     const p=core().validate(value,{validateVector:PortalLayers.validateGeoJSON,validatePlacement:p=>root.PortalLocalModelCore.placement(placementInput(p))});PortalCRS.definition(p.view.crs);
     for(const l of p.layers)if(l.kind==='catalog'&&!PortalLayers.catalog.some(c=>c.id===l.catalogId))throw Error('The catalog source '+l.catalogId+' is no longer available.');
-    if(p.research&&!PortalModels.manifest?.models.some(m=>m.id===p.research.id))throw Error('The research model in this map is no longer available.');
+    if(p.research){
+      const models=root.PortalModels;
+      if((!models?.manifest||models.ready===false)&&!(await models?.ensureReady?.()))throw Error('The model catalog could not load. Check your connection and try again.');
+      if(!models.manifest?.models.some(m=>m.id===p.research.id))throw Error('The research model in this map is no longer available.');
+    }
     let labels=0;for(const l of p.layers){if(l.kind!=='vector'||l.data.provenance?.role!=='user-drawing'&&l.meta?.provenance?.role!=='user-drawing')continue;const count=l.data.features.filter(f=>f.geometry?.type==='Point'&&typeof f.properties?.label==='string'&&f.properties.label.trim()).length;if(count>(root.PortalDraw?.labelLimit||64))throw Error('This map has too many text labels in one layer. Keep up to 64 labels in each drawing layer.');labels+=count;}if(labels>128)throw Error('This map has too many text labels. Keep up to 128 labels across the saved map.');
     for(const entry of p.layers)if(entry.releaseRef?.policy==='pinned'){if(entry.kind!=='catalog'||entry.catalogId!=='usbf-live')throw Error('The pinned source does not match the saved catalog layer.');if(!root.PortalReleases)throw Error('The release registry is unavailable.');await PortalReleases.resolve(entry.releaseRef);}
     const dependencies=[];for(const entry of p.layers)if(entry.meta?.nativeSource){const ref=entry.meta.nativeSource;let info;try{info=root.PortalNativeEngine?.fileInfo?await PortalNativeEngine.fileInfo(ref):{available:false,reason:'Connect the original native workspace to analyze this saved preview.'};}catch(error){info={available:false,reason:error.message};}dependencies.push({layer:entry.name,kind:'native-source',available:!!info.available,reason:info.reason||'',previewOnly:true});}

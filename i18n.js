@@ -107,14 +107,18 @@
     scan(document.body); update();
     document.querySelector('#interface-language')?.addEventListener('change', e => setLocale(e.target.value));
     observer = new MutationObserver(records => {
+      let removedElements = false;
       for (const record of records) {
+        if (!removedElements && record.type === 'childList') for (const node of record.removedNodes) {
+          if (node.nodeType === 1 && !node.isConnected) { removedElements = true; break; }
+        }
         const target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
         if (!target || ignored(target)) continue;
         if (target.matches(selector)) translate(target);
         if (record.type === 'childList') for (const node of record.addedNodes) scan(node);
       }
       // Detached dialogs/rows must not remain retained by the language controller.
-      for (const el of tracked) if (!el.isConnected) tracked.delete(el);
+      if (removedElements) for (const el of tracked) if (!el.isConnected) tracked.delete(el);
     });
     observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder'] });
   }

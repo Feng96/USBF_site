@@ -27,7 +27,7 @@
   function icon(name) { return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+(paths[name] || paths.info)+'</svg>'; }
   function hydrateIcons(root) { (root || document).querySelectorAll('[data-icon]').forEach(function (el) { el.innerHTML=icon(el.dataset.icon); }); }
   hydrateIcons();
-  var map,collection,selected=null,tool='explore',measurePoints=[],toastTimer,tileFailures=0,activeBasemap='light',mapReady=false,view3d=false,hoverPopup;
+  var map,collection,selected=null,tool='explore',measurePoints=[],toastTimer,tileFailures=0,activeBasemap='light',mapReady=false,view3d=false,demoVisible=false,hoverPopup;
   var featuresById=new Map(),homeBounds;
   var reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var basemaps=window.PortalBasemaps?PortalBasemaps.definitions:{
@@ -98,6 +98,8 @@
   function syncLayers() {
     if(!mapReady)return;
     var visible=$('#layer-footprints').checked || $('#layer-height').checked;
+    demoVisible=visible;
+    if(!visible && hoverPopup?.isOpen())hoverPopup.remove();
     visibility('demo-fill',visible&&!view3d);visibility('demo-outline',visible&&!view3d);visibility('demo-extrusion',visible&&view3d);
     visibility('demo-original',$('#layer-original').checked);
     visibility('demo-coverage-fill',$('#layer-lod2').checked);visibility('demo-coverage-line',$('#layer-lod2').checked);
@@ -125,21 +127,22 @@
     saveView();
   }
   function setTool(next) {
-    if(next==='measure'){
+    if(next==='measure'||next==='coordinates'){
       if(window.PortalGISSelection?.active)PortalGISSelection.cancel();
       if(window.PortalDraw?.active)PortalDraw.cancel();
-      window.PortalInterface?.revealPanel('measure');
-    }else if(tool==='measure')clearMeasure();
+      if(next==='measure')window.PortalInterface?.revealPanel('measure');
+    }
+    if(tool==='measure'&&next!=='measure')clearMeasure();
     tool=next;
     $$('[data-tool]').forEach(function(b){b.classList.toggle('active',b.dataset.tool===next);b.setAttribute('aria-pressed',String(b.dataset.tool===next));});
-    if(map){map.getCanvas().style.cursor=next==='measure'?'crosshair':next==='identify'?'crosshair':'';if(next==='measure')map.doubleClickZoom.disable();else map.doubleClickZoom.enable();}
+    if(map){map.getCanvas().style.cursor=['measure','identify','coordinates'].includes(next)?'crosshair':'';if(next==='measure')map.doubleClickZoom.disable();else map.doubleClickZoom.enable();}
     $('#measure-card').hidden=next!=='measure';
     if(next==='measure'){
       for(const id of ['measure-area','measure-line','measure-points'])if(map?.getLayer(id))map.moveLayer(id);
       renderMeasure();
     }
-    $('#tool-hint').textContent=next==='measure'?'Click to add measurement points · Escape to finish':next==='identify'?'Click a feature to inspect its attributes':'Drag to explore · Scroll to zoom · Click a building to inspect';
-    status(next==='measure'?'Map measurement · click the map':next==='identify'?'Identify · click a feature':'Map ready');
+    $('#tool-hint').textContent=next==='coordinates'?'Choose a point on the map · Escape to cancel':next==='measure'?'Click to add measurement points · Escape to finish':next==='identify'?'Click a feature to inspect its attributes':'Drag to explore · Scroll to zoom · Click a building to inspect';
+    status(next==='coordinates'?'Choose a point on the map · Escape to cancel':next==='measure'?'Map measurement · click the map':next==='identify'?'Identify · click a feature':'Map ready');
   }
   function selectFeature(id,pan) {
     var feature=featuresById.get(id);if(!feature)return;
@@ -398,14 +401,14 @@
     hoverPopup=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:12,className:'feature-tooltip'});
     map.on('moveend',function(){saveView();$('#zoom-label').textContent='Zoom '+map.getZoom().toFixed(1);});
     map.on('rotate',function(){$('.north-arrow i').style.transform='rotate('+(-map.getBearing())+'deg)';});
-    map.on('mousemove',function(e){var lat=e.lngLat.lat,lng=e.lngLat.lng;$('#coordinates').textContent=Math.abs(lat).toFixed(5)+'° '+(lat>=0?'N':'S')+', '+Math.abs(lng).toFixed(5)+'° '+(lng>=0?'E':'W');
-      if(tool==='measure')return;
-      var hits=map.queryRenderedFeatures(e.point,{layers:[view3d?'demo-extrusion':'demo-fill']});
+    map.on('mousemove',function(e){
+      if(tool==='measure'||tool==='coordinates'||window.PortalGISSelection?.active||window.PortalDraw?.active)return;
+      var hits=demoVisible ? map.queryRenderedFeatures(e.point,{layers:[view3d?'demo-extrusion':'demo-fill']}) : [];
       if(hits.length){map.getCanvas().style.cursor='pointer';hoverPopup.setLngLat(e.lngLat).setText(hits[0].properties.building_id+' · Synthetic demo').addTo(map);}
-      else{map.getCanvas().style.cursor=tool==='identify'?'crosshair':'';hoverPopup.remove();}
+      else{map.getCanvas().style.cursor=tool==='identify'?'crosshair':'';if(hoverPopup.isOpen())hoverPopup.remove();}
     });
     map.on('mouseout',function(){hoverPopup.remove();});
-    map.on('click',function(e){if(window.PortalGISSelection?.click(e))return;if(window.PortalDraw?.active){PortalDraw.click(e);return;}if(tool==='measure'){hoverPopup.remove();addMeasure(e.lngLat);return;}var hits=map.queryRenderedFeatures(e.point,{layers:[view3d?'demo-extrusion':'demo-fill']});if(window.PortalModels?.identify(e))return;if(window.PortalLayers&&PortalLayers.identify(e))return;if(hits.length)selectFeature(hits[0].properties.building_id,false);});
+    map.on('click',function(e){if(tool==='coordinates'){hoverPopup.remove();setTool('explore');window.PortalMapCoordinates.open(e.lngLat);return;}if(window.PortalGISSelection?.click(e))return;if(window.PortalDraw?.active){PortalDraw.click(e);return;}if(tool==='measure'){hoverPopup.remove();addMeasure(e.lngLat);return;}var hits=demoVisible?map.queryRenderedFeatures(e.point,{layers:[view3d?'demo-extrusion':'demo-fill']}):[];if(window.PortalModels?.identify(e))return;if(window.PortalLayers&&PortalLayers.identify(e))return;if(hits.length)selectFeature(hits[0].properties.building_id,false);});
     $('#feature-count').textContent=collection.features.length;renderTable();saveView();
     $('#zoom-label').textContent='Zoom '+map.getZoom().toFixed(1);
     window.portal={engine:'MapLibre GL JS',get map(){return map;},get data(){return collection;},get selected(){return selected;},get view3d(){return view3d;},selectFeature:selectFeature};

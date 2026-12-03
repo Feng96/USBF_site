@@ -5,15 +5,20 @@
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const linked=l=>!!(l&&root.PortalLayers?.layers.get(l.id)===l);
  const direct=l=>!!root.PortalAnalysisData?.capabilities(l).geometryAnalysis;
- function note(l,text,error=false){messages.set(l,{text,error});root.PortalLayers?.refresh();}
+ function note(l,text,error=false,empty=null){messages.set(l,{text,error,empty});root.PortalLayers?.refresh();}
  async function load(l,{range=null,signal=null,parentTaskId=null,openTable=true}={}){
   if(!linked(l)||!direct(l)||jobs.has(l))return;if(!range)throw Error('Save and choose a study area before loading original records.');
   const controller=new AbortController(),stop=()=>controller.abort();signal?.addEventListener('abort',stop,{once:true});if(signal?.aborted)controller.abort();jobs.set(l,controller);note(l,'Loading original records for this area…');let taskId=null;
   try{
    if(root.PortalTasks)taskId=await PortalTasks.startBrowser({name:l.cfg.name+' · '+range.label,source:l,range,parentId:parentTaskId,cancel:()=>controller.abort()});
-   const snapshot=root.PortalGISCore?await root.PortalGISCore.capture(l,{range:range||await root.PortalGISRange.view(),signal:controller.signal,onProgress:(n,t)=>{note(l,'Loading area parts… '+n+' / '+t);if(taskId)void root.PortalTasks.progress(taskId,n,t);}}):await root.PortalAnalysisData.capture(l,{scope:'view',map:root.portal.map,signal:controller.signal});
+   const snapshot=root.PortalGISCore?await root.PortalGISCore.capture(l,{range:range||await root.PortalGISRange.view(),signal:controller.signal,allowEmpty:true,onProgress:(n,t)=>{note(l,'Loading area parts… '+n+' / '+t);if(taskId)void root.PortalTasks.progress(taskId,n,t);}}):await root.PortalAnalysisData.capture(l,{scope:'view',map:root.portal.map,signal:controller.signal,allowEmpty:true});
    if(!linked(l)||controller.signal.aborted)throw new DOMException('Loading cancelled.','AbortError');
-   if(!snapshot.features.length)throw Error('No records were returned for this boundary. Check the source coverage or choose another area.');
+   if(!snapshot.features.length){
+    const provenance=snapshot.provenance||{},partial=!!provenance.limited||provenance.loadingCoverage?.completePlan===false;
+    const text=partial?'The checked part of this boundary returned no records. Coverage is partial.':'No records were returned for this boundary. Check the source coverage or choose another area.';
+    if(taskId)await root.PortalTasks.finishBrowser(taskId,null,{emptyProvenance:provenance});
+    note(l,text,false,{partial,coverage:provenance.loadingCoverage||null,release:provenance.release||null});return null;
+   }
    const data=root.PortalAnalysisData.sourceGeoJSON(snapshot);root.PortalDataWorkspace?.tag(data,l,range);const p=data.provenance;
    const loaded=await root.PortalLayers.addGeoJSON(l.cfg.name+' · '+(range?.label||'analysis area'),data,{sourceFormat:'geojson',dataRole:p.featureRole,...(p.release?.releaseRef?{releaseRef:JSON.parse(JSON.stringify(p.release.releaseRef))}:{}),heightField:p.heightField||undefined,allowHeight:p.autoHeight,license:l.cfg.license,attribution:l.cfg.attribution,page:l.cfg.page,sourceUrl:l.cfg.page,provider:l.cfg.provider,provenance:p,sourceNote:'Original records for the captured area. This layer stays fixed when the map moves.'},{restore:true});
    note(l,'Analysis layer added for the captured area.');if(root.PortalLocalCache?.enabled)void root.PortalLocalCache.store(loaded).catch(()=>{});if(openTable)root.PortalInventory?.openTable(loaded.id,{scope:'loaded'});if(taskId)await root.PortalTasks.finishBrowser(taskId,loaded);return loaded;

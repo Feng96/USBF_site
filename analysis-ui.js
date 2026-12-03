@@ -449,7 +449,12 @@
     dialog.addEventListener('click',e=>{if(e.target.closest('[data-analysis-add-result]'))job(addResult);if(e.target.closest('[data-analysis-download-result]'))$('spatial-download').click();});
     for(const event of ['portal-bulk-selection-changed','portal-data-context-changed','portal-project-state-changed','portal-language-changed','portal-layers-changed'])document.addEventListener(event,refreshHandoff);
     document.addEventListener('click',e=>{if(scopeHandoff&&e.target.closest(scopeHandoff.mode==='area'?'[data-dw-close]':'[data-gis-stop]'))clearHandoff();});
-    document.addEventListener('portal-layers-changed',refreshLayers);['portal-style-changed','portal-selection-changed','portal-bulk-selection-changed','portal-data-context-changed','portal-language-changed'].forEach(e=>document.addEventListener(e,()=>{updateScope();updateFreshness();if(!snapshot)populateFields();}));
+    document.addEventListener('portal-layers-changed',()=>{if(dialog.open||busy)refreshLayers();});
+    ['portal-style-changed','portal-selection-changed','portal-bulk-selection-changed','portal-data-context-changed','portal-language-changed'].forEach(event=>document.addEventListener(event,()=>{
+      // Opening the workspace reads current layers, scope and fields. A closed panel has no fields to repaint.
+      if(!dialog.open&&!busy)return;
+      updateScope();updateFreshness();if(!snapshot)populateFields();
+    }));
     document.addEventListener('portal-native-engine-changed',()=>{if(native(layer())){const engine=root.PortalNativeEngine.status(),workspace=engine.information?.workspace?.id||engine.information?.workspaceId;if(!engine.connected||workspace!==layer().cfg.nativeSource.workspaceId){clearSnapshot();message('Connect the workspace containing the full native result.',true);}updateScope();updateFreshness();}});
     root.portal?.map.on('moveend',updateFreshness);
     if(['histogram','category','scatter','grouped'].includes(preferences.chartKind))$('chart-kind').value=preferences.chartKind;

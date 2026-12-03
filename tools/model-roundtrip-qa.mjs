@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {File} from 'node:buffer';
 import {createHash,webcrypto} from 'node:crypto';
-const checks=[],elements=new Map(),events=new Map(),counts={camera:0,panel:0,toast:0};
+const checks=[],elements=new Map(),events=new Map(),layers=new Map(),counts={camera:0,panel:0,toast:0};
 function element(id){if(!elements.has(id))elements.set(id,{id,value:'',checked:false,textContent:'',innerHTML:'',open:false,classList:{toggle(){},add(){},remove(){}},click(){counts.panel++;},setAttribute(){},append(){},prepend(){},addEventListener(){}});return elements.get(id);}
-globalThis.window=globalThis;globalThis.document={querySelector:element,addEventListener(name,fn){events.set(name,fn);},createElement(){return element('created-'+elements.size);}};globalThis.innerWidth=1440;globalThis.File=File;if(!globalThis.crypto)globalThis.crypto=webcrypto;
-globalThis.portal={ready:true,map:{addLayer(){},triggerRepaint(){},fitBounds(){counts.camera++;}},setViewMode(){counts.camera++;},toast(){counts.toast++;}};
+globalThis.window=globalThis;globalThis.document={querySelector:element,dispatchEvent(){},addEventListener(name,fn){events.set(name,fn);},createElement(){return element('created-'+elements.size);}};globalThis.innerWidth=1440;globalThis.File=File;if(!globalThis.crypto)globalThis.crypto=webcrypto;
+globalThis.portal={ready:true,map:{getLayer:id=>layers.get(id),addLayer(layer){layers.set(layer.id,layer);},removeLayer(id){layers.get(id)?.onRemove?.();layers.delete(id);},triggerRepaint(){},fitBounds(){counts.camera++;}},setViewMode(){counts.camera++;},toast(){counts.toast++;}};
 await import('../local-models.js');
 const api=globalThis.PortalLocalModels,ok=(value,name)=>{assert(value,name);checks.push(name);console.log('PASS',name);},near=(a,b)=>Math.abs(a-b)<1e-8;
 const text='o Y_up_house\nv 10 20 30\nv 11 20 30\nv 10 21 30\nf 1 2 3\n',file=new File([text],'house.obj',{type:'text/plain'}),hash=createHash('sha256').update(text).digest('hex');

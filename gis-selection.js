@@ -12,7 +12,7 @@
  function update(){
   if(!map)return;const l=active(),items=l?features(l):[];map.getSource('gis-bulk-selection')?.setData({type:'FeatureCollection',features:items});
   const label=document.querySelector('[data-gis-selection-count]');if(label)label.textContent=count(l).toLocaleString('en-US');
-  root.PortalInventory?.refresh();document.dispatchEvent(new CustomEvent('portal-bulk-selection-changed'));
+  document.dispatchEvent(new CustomEvent('portal-bulk-selection-changed'));
  }
  function set(l,items,op=operation){
   if(!l||root.PortalLayers.layers.get(l.id)!==l)return;

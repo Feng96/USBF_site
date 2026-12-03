@@ -14,7 +14,9 @@ module.exports=async qa=>{
   return {id:l.id,area:JSON.stringify(PortalDataWorkspace.range()),features:features.slice(0,240)};
  });
  const select=p.locator('#table-selection-actions');
- ok(!await select.isVisible(),'The attribute table introduces selection actions only after records are selected');
+ await select.locator('summary').click();
+ ok(await select.locator('[data-table-check-mode]').isVisible()&&await select.locator('[data-table-selection-action="selected-new"]').isDisabled(),'Multi-selection is available before the first record is selected and data actions wait for a selection');
+ await select.locator('summary').click();
  await p.locator('#workspace-tools-toggle').click();await p.locator('#toolbar-select-trigger').click();await p.locator('[data-gis-action="attribute-select"]').click();
  await p.locator('[data-query-field]').selectOption('group');await p.locator('[data-query-value]').fill('handoff');await p.locator('#gis-attribute-selection button[type=submit]').click();await p.locator('[data-query-close]').click();
  await p.waitForFunction(()=>document.querySelector('[data-table-selection-count]').textContent==='240');

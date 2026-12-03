@@ -1,0 +1,57 @@
+name: WebGIS user workflows
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['*.html', '*.js', '*.css', 'vendor/**', 'data/**', 'tools/**', '.github/workflows/webgis-workflows.yml']
+  push:
+    branches: [main]
+    paths: ['*.html', '*.js', '*.css', 'vendor/**', 'data/**', 'tools/**', '.github/workflows/webgis-workflows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: webgis-workflows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify spatial operations and viewport loading
+        run: |
+          node tools/gis-core-qa.cjs
+          node tools/viewport-source-qa.cjs
+      - name: Install the test browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-driver" --no-audit --no-fund playwright@1.56.1
+          driver="$RUNNER_TEMP/browser-driver/node_modules/playwright"
+          node "$driver/cli.js" install --with-deps chromium
+          echo "PLAYWRIGHT_PATH=$driver" >> "$GITHUB_ENV"
+      - name: Exercise the workspace in Chromium
+        run: |
+          for suite in example-project tool-finder layer-intent map-views deferred-import map-measurement map-coordinates map-pointer; do
+            echo "::group::$suite"
+            PORTAL_QA_RUN="tools/$suite-workflow-checks.cjs" \
+              PORTAL_QA_OUTPUT="$RUNNER_TEMP/webgis-checks/$suite" \
+              node tools/overnight-browser.cjs
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: webgis-browser-diagnostics
+          path: |
+            ${{ runner.temp }}/webgis-checks/*/failure.json
+            ${{ runner.temp }}/webgis-checks/*/failure.png
+          if-no-files-found: ignore
+          retention-days: 7

@@ -6,6 +6,7 @@
   const menus='#workspace-tool-groups .toolbar-dropdown';
   const common=['[data-add-data]','[data-action="table"]','[data-modal="basemap"]','[data-tool="measure"]','[data-layer-action="statistics"]','[data-project-open]'];
   const keywords=[
+    ['[data-map-coordinates]',['copy coordinates','latitude','longitude','UTM','经纬度','复制坐标']],
     ['[data-action="table"]',['attribute table','records','spreadsheet','查看建筑属性','属性表']],
     ['[data-gis-action="buffer"]',['distance around','radius','proximity','缓冲区','半径','周围']],
     ['[data-gis-action="merge"]',['combine files','merge files','合并图层','合并文件']],

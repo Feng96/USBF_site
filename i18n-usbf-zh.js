@@ -17,6 +17,11 @@ Loading original building data…|正在加载原始建筑数据…
 Analysis records published|分析记录发布日期
 Map preview published|地图预览发布日期
 No published USBF files overlap this study area.|此研究区域未与任何已发布的 USBF 数据分块相交。
+The checked part of this boundary returned no records. Coverage is partial.|已检查的区域内有 0 条记录。此次检查只覆盖了边界的一部分。
+Display preview · the outline may be clipped or simplified. Use original records to inspect a complete footprint.|地图预览中的轮廓可能经过裁剪或简化。请使用原始记录查看完整轮廓。
+Load records for an area|加载指定区域的记录
+This building ID was not found in the original records for this release. Choose an area to inspect nearby records.|此版本的原始数据中找不到这栋建筑的 ID。可选择区域查看附近的记录。
+Choose another area|选择其他区域
 This saved area exceeds the browser limit.|这个已保存区域的数据量超出了浏览器限制。
 The browser loaded part of the saved area. The table contains those records.|浏览器只加载了此研究区域的一部分。属性表中是已加载的记录。
 Use the local engine for this area|使用本地引擎处理此区域

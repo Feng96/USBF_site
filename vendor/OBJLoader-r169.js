@@ -1,4 +1,5 @@
-import {
+import {loadThree} from '../model-dependencies.js?v=1.27.0';
+const {
 	BufferGeometry,
 	FileLoader,
 	Float32BufferAttribute,
@@ -14,7 +15,7 @@ import {
 	Vector3,
 	Color,
 	SRGBColorSpace
-} from './three.module.js';
+}=await loadThree();
 
 // o object_name | g group_name
 const _object_pattern = /^[og]\s*(.+)?/;

@@ -1,5 +1,18 @@
 /* Workspace labels only. Source records and field names are never translated. */
 Object.assign(window.PortalTranslations['zh-CN'],Object.fromEntries([
+ 'Approximate address location · U.S. Census Bureau|近似地址位置 · U.S. Census Bureau',
+ 'Get map coordinates|获取地图坐标',
+ 'Choose a point on the map|在地图上选点',
+ 'Choose a point on the map · Escape to cancel|请在地图上选点，按 Esc 取消',
+ 'Copy coordinates|复制坐标',
+ 'Coordinates copied.|已复制坐标。',
+ 'Coordinates selected. Use Copy on your device.|已选中坐标，请使用设备上的复制功能。',
+ 'Coordinates of the point you chose.|这是所选位置的坐标。',
+ 'Coordinates of the current map center.|这是当前地图中心的坐标。',
+ 'Longitude, latitude|经度，纬度',
+ 'X, Y in the selected coordinate system|所选坐标系中的 X，Y',
+ 'Coordinate system|坐标系',
+ 'This point is outside the selected coordinate system. Choose WGS84 to copy it.|这个点超出了所选坐标系的适用范围。请选择 WGS84 后再复制。',
  'Find a tool|查找工具',
  'Search tools by name or action|输入工具名称或要执行的操作',
  'Common tools|常用工具',

@@ -104,7 +104,7 @@
     }
     function startWorker(){
       if(worker)return worker;
-      worker=new Worker(new URL('./usbf-analysis-worker.js?v=20261203-spatial',document.baseURI),{type:'module'});
+      worker=new Worker(new URL('./usbf-analysis-worker.js?v=20261203-footprint-bounds',document.baseURI),{type:'module'});
       worker.onmessage=event=>{
         const data=event.data,job=jobs.get(data.id);if(!job)return;
         if(data.progress){job.progress?.(data.progress.done,data.progress.total);return;}
@@ -200,5 +200,5 @@
     l.stop=()=>{if(stopped)return;stopped=true;l.cancelAnalysis();clearInterval(interval);worker?.terminate();worker=null;cache.clear();cacheSize=0;document.removeEventListener('visibilitychange',visible);if(map.getLayer(coverageLayer))map.removeLayer(coverageLayer);if(map.getSource(coverageSource))map.removeSource(coverageSource);};
     coverage(manifest);status();
   }
-  globalThis.PortalUSBF={entry,columns,parseManifest,selectTiles,buffered,tileURL,normalize,attach,prepare,parseDisplay,validBox,contains,pollMs,manifestURL,displayManifestURL};
+  globalThis.PortalUSBF={entry,columns,parseManifest,selectTiles,buffered,tileURL,normalize,attach,prepare,parseDisplay,validBox,contains,intersects,pollMs,manifestURL,displayManifestURL};
 })();

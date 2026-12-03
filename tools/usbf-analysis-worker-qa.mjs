@@ -21,12 +21,13 @@ const bootstrap=String.raw`
 import {parentPort,workerData} from 'node:worker_threads';
 import fs from 'node:fs';
 const bytes=fs.readFileSync(workerData.file),held=new Map();
-let etag='"qa-release-a"',nextEtag=null,holdNext=false,fetchSequence=0,corrupt=false;
+let etag='"qa-release-a"',nextEtag=null,holdNext=false,fetchSequence=0,corrupt=false,headSize=null;
 globalThis.self=globalThis;
 globalThis.postMessage=message=>parentPort.postMessage(message);
 globalThis.fetch=async(raw,options={})=>{
   const url=String(raw),range=new Headers(options.headers).get('range');
   if(url!==workerData.expectedURL||options.credentials!=='omit')throw Error('Unexpected fixture network request.');
+  if(options.method==='HEAD')return new Response(null,{status:200,headers:{'content-length':String(headSize??bytes.byteLength),etag}});
   const match=/^bytes=(\d+)-(\d+)$/.exec(range||'');
   if(range&&!match)throw Error('The real worker requested an invalid HTTP byte range.');
   const start=match?Number(match[1]):0,end=match?Number(match[2])+1:bytes.byteLength;
@@ -50,6 +51,7 @@ parentPort.on('message',async message=>{
       else if(message.action==='release'){for(const resolve of held.values())resolve();held.clear();}
       else if(message.action==='etag')etag=message.value;else if(message.action==='next-etag')nextEtag=message.value;
       else if(message.action==='corrupt')corrupt=message.value;
+      else if(message.action==='head-size')headSize=message.value;
       else if(message.action==='clear-cache')await self.onmessage({data:{type:'clear-cache'}});
       else throw Error('Unknown QA control.');
       parentPort.postMessage({qa:'ack',controlId:message.controlId});
@@ -98,7 +100,11 @@ try{
   const pinned=await main.request('pinned-original',index.near.bounds,{verifyHashes:true});assert(!pinned.error,pinned.error);same(pinned.data.features,index.near.features,'A pinned read verifies the full real Parquet shard before decoding its original records');
   ok(pinned.networkBytes===tile.bytes&&main.messages.some(m=>m.qa==='fetch'&&m.full),'A checksum-verified pinned browser read reports its actual full-shard transfer');
   await main.control('corrupt',true);const hashChanged=await main.request('pinned-replaced-bytes',index.near.bounds,{verifyHashes:true});ok(hashChanged.code==='RELEASE_CHANGED'&&!hashChanged.data,'Changed pinned bytes fail SHA256 verification before they can replace a workset');await main.control('corrupt',false);
+  const changedLargePin=await main.request('pinned-big-object-replaced',index.near.bounds,{verifyHashes:true,tiles:[{...tile,bytes:33*1024*1024}]});
+  ok(changedLargePin.code==='RELEASE_CHANGED'&&!changedLargePin.data,'A changed upstream object length is reported before offering local checksum verification');
+  await main.control('head-size',33*1024*1024);
   const tooLargePin=await main.request('pinned-needs-native',index.near.bounds,{verifyHashes:true,tiles:[{...tile,bytes:33*1024*1024}]});ok(tooLargePin.error?.includes('local engine')&&!tooLargePin.data,'A pinned shard beyond the browser budget explicitly requires the local engine');
+  await main.control('head-size',null);
   const selected=await main.request('selected-original',index.near.bounds,{featureId:'qa-courtyard'});same(selected.data.features,[courtyard],'Selecting a USBF ID returns only that complete original building and its courtyard rather than a display fragment');
   const missing=await main.request('missing-selection',index.near.bounds,{featureId:'not-a-real-qa-id'});ok(!missing.error&&missing.data.features.length===0,'An unknown selected identifier cannot fall back to unrelated original buildings');
 
@@ -127,6 +133,10 @@ try{
   const gridTile={...indexedTile,groupCoverage:indexedTile.rowGroups.map(g=>[g.rowEnd,g.geometry_bbox,allCells])};
   const gridNear=await indexed.request('large-tile-two-phase',index.near.bounds,{tiles:[gridTile]});
   assert(!gridNear.error,gridNear.error);same(gridNear.data.features,index.near.features,'Geometry-first group reads return every matching record, full attributes, polygon holes and MultiPolygons in source order');
+  const touches=await indexed.request('large-tile-touch',[-77.0752,38.9101,-77.075,38.9105],{tiles:[gridTile]});
+  same(touches.data.features,[courtyard],'The footprint envelope check includes exact edge touching');
+  const hole=await indexed.request('large-tile-hole',[-77.0729,38.9111,-77.0721,38.9119],{tiles:[gridTile]});
+  same(hole.data.features,[],'A point inside a courtyard envelope still needs the exact polygon intersection');
   const gridById=await indexed.request('large-tile-by-id',index.far.bounds,{featureId:courtyard.properties.usbf_id,tiles:[gridTile]});
   assert(!gridById.error,gridById.error);same(gridById.data.features,[courtyard],'An explicit record ID uses the ID column and can find a feature even outside the query grid');
   const mismatch={...gridTile,groupCoverage:[[3,gridTile.groupCoverage[0][1],allCells],gridTile.groupCoverage[1]]};

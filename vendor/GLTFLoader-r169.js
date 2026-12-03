@@ -1,4 +1,5 @@
-import {
+import {loadThree,loadGeometryUtils} from '../model-dependencies.js?v=1.27.0';
+const {
 	AnimationClip,
 	Bone,
 	Box3,
@@ -64,8 +65,8 @@ import {
 	VectorKeyframeTrack,
 	SRGBColorSpace,
 	InstancedBufferAttribute
-} from './three.module.js';
-import { toTrianglesDrawMode } from './BufferGeometryUtils-r169.js';
+}=await loadThree();
+const {toTrianglesDrawMode}=await loadGeometryUtils();
 
 class GLTFLoader extends Loader {
 

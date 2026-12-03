@@ -125,11 +125,33 @@
     if(Date.now()-lastAddressRequest<1500)throw Error('Please wait a moment before searching again.');lastAddressRequest=Date.now();
     const promise=(async()=>{const results=parseAddress(await jsonpAddress(text),text);addressCache.set(key,results);while(addressCache.size>30)addressCache.delete(addressCache.keys().next().value);return results.map(r=>({...r}));})();pendingAddress={key,promise};try{return await promise;}finally{pendingAddress=null;}
   }
+  let addressHoverActive=false, addressPopup;
+  function showAddressPopup() {
+    if (!selection) return;
+    addressPopup?.remove();
+    addressPopup = new root.maplibregl.Popup({closeButton:false,closeOnClick:false,offset:12})
+      .setLngLat(selection.coordinates).setText(root.PortalI18n?.t('Approximate address location · U.S. Census Bureau') || 'Approximate address location · U.S. Census Bureau').addTo(map);
+  }
+  function hideAddressPopup() { addressPopup?.remove(); addressPopup=null; }
+  function syncAddressHover() {
+    hideAddressPopup();
+    const enable = !!(selection && map && root.maplibregl?.Popup);
+    if (enable === addressHoverActive) return;
+    if (enable) {
+      map.on('mouseenter','explorer-address-point',showAddressPopup);
+      map.on('mouseleave','explorer-address-point',hideAddressPopup);
+    } else {
+      map.off('mouseenter','explorer-address-point',showAddressPopup);
+      map.off('mouseleave','explorer-address-point',hideAddressPopup);
+    }
+    addressHoverActive = enable;
+  }
   function notify(message){root.portal?.toast?.(message);}
   function go(place){
     if(!map){notify('The map is still loading. Please choose this place again shortly.');return true;}root.PortalModels?.hide();root.portal.setViewMode(false,false);const coords=place.viewCenter||place.coords;
     if(place.bounds)map.fitBounds([[place.bounds[0],place.bounds[1]],[place.bounds[2],place.bounds[3]]],{padding:55,maxZoom:place.kind==='state'?10:5,duration:0,pitch:0,bearing:0});else map.jumpTo({center:coords,zoom:16.5,pitch:0,bearing:0});
     const label=$('#map-place-name');if(label)label.textContent=place.label;selection=place.source?{role:'address-location',approximate:true,label:place.label,coordinates:place.coords.slice(),source:place.source,sourceURL:place.sourceURL,quality:place.quality}:null;
+    syncAddressHover();
     map.getSource('explorer-address-location')?.setData({type:'FeatureCollection',features:selection?[{type:'Feature',properties:{role:'address-location',label:selection.label,approximate:true},geometry:{type:'Point',coordinates:selection.coordinates}}]:[]});
     $('#search-results').hidden=true;picker?.close();if(innerWidth<=700){$('#sidebar')?.classList.remove('is-open');const b=$('[data-action=layers]');if(b)b.setAttribute('aria-expanded','false');}schedule();return true;
   }
@@ -181,23 +203,33 @@
   function changeLabel(value){return value===true?'Changed from source':value===false?'Unchanged from source':'Not recorded';}
   function stableID(value){return typeof value==='string'&&value.trim()!==''||typeof value==='number'&&Number.isFinite(value);}
   const onDemand=layer=>layer?.cfg?.analysisMode==='on-demand'&&typeof layer.ensureData==='function';
+  function singleUSBF(layer,feature){
+    const p=feature?.properties;
+    return onDemand(layer)&&layer.cfg.driver==='usbf'&&typeof p?.usbf_id==='string'&&p.usbf_id.trim()!==''&&
+      (Number.isFinite(p.cx)&&Number.isFinite(p.cy)||layer.featureById?.has(p.usbf_id));
+  }
   const tileDisplay=layer=>!!layer?.renderTiled||['pmtiles','vector'].includes(layer?.cfg?.type);
   function originalFeature(layer,feature){
     if(!layer||!feature||!['geojson','viewport'].includes(layer.cfg?.type)||!Array.isArray(layer.data?.features))return null;
     if(root.PortalAnalysisData&&root.PortalAnalysisData.capabilities(layer).geometryAnalysis!==true)return null;
     const provenance=layer.data.provenance||layer.cfg.provenance;if(provenance&&(provenance.spatialEligible===false||/tile|fragment/.test(provenance.geometryQuality||'')||/tile/.test(provenance.scope||''))||/tile[ -]fragments|clipped-or-simplified-tile/i.test(layer.data.scope||''))return null;
     if(tileDisplay(layer)&&!onDemand(layer))return null;
-    const p=feature.properties||{},direct=stableID(p.usbf_id)?layer.featureById?.get(String(p.usbf_id)):null;if(direct&&layer.data.features.includes(direct))return direct;
     if(layer.data.features.includes(feature))return feature;
+    const p=feature.properties||{};
+    if(tileDisplay(layer)){
+      if(!stableID(p.usbf_id))return null;
+      const direct=layer.featureById?.get(String(p.usbf_id));if(direct&&layer.data.features.includes(direct))return direct;
+      const matches=layer.data.features.filter(f=>f.properties?.usbf_id===p.usbf_id);return matches.length===1?matches[0]:null;
+    }
     const same=source=>{const q=source.properties||{};for(const key of ['usbf_id','model_id','doitt_id','OBJECTID','objectid','building_id'])if(stableID(p[key])&&stableID(q[key]))return String(p[key])===String(q[key]);if(stableID(p.source)&&stableID(p.id)&&stableID(q.source)&&stableID(q.id))return p.source===q.source&&String(p.id)===String(q.id);return stableID(feature.id)&&stableID(source.id)&&String(feature.id)===String(source.id);};
     const matches=layer.data.features.filter(same);return matches.length===1?matches[0]:null;
   }
   function footprintArea(layer,feature){const original=originalFeature(layer,feature);if(!original||!['Polygon','MultiPolygon'].includes(original.geometry?.type)||!root.turf)return null;try{const value=root.turf.area(original);return Number.isFinite(value)&&value>0?value:null;}catch(error){return null;}}
   function prettyDate(value){const text=String(value||'');if(!/^\d{4}-\d{2}-\d{2}/.test(text))return text.slice(0,80)||'Not recorded';const date=new Date(text.slice(0,10)+'T12:00:00Z');return Number.isFinite(date.getTime())?date.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}):'Not recorded';}
   function renderFeature(layer,feature){
-    if(!isBuilding(layer,feature))return null;const original=originalFeature(layer,feature);feature=original||feature;const preview=tileDisplay(layer)&&!original,props=feature?.properties||{},height=heightOf(layer,feature),area=footprintArea(layer,feature),id=props.usbf_id??props.doitt_id??props.OBJECTID??props.id??feature.id??'',provider=sourceName(props.source??props.bf_source??props.geom_source??layer.cfg.provider),sourceFields=Object.entries(props),safePage=typeof layer.cfg.page==='string'&&/^https:\/\//.test(layer.cfg.page)?layer.cfg.page:null,canDownload=!!original||onDemand(layer);
+    if(!isBuilding(layer,feature))return null;const original=originalFeature(layer,feature);feature=original||feature;const preview=tileDisplay(layer)&&!original,props=feature?.properties||{},height=heightOf(layer,feature),area=footprintArea(layer,feature),id=props.usbf_id??props.doitt_id??props.OBJECTID??props.id??feature.id??'',provider=sourceName(props.source??props.bf_source??props.geom_source??layer.cfg.provider),sourceFields=Object.entries(props),safePage=typeof layer.cfg.page==='string'&&/^https:\/\//.test(layer.cfg.page)?layer.cfg.page:null,direct=singleUSBF(layer,feature),canDownload=direct||!!original&&layer.cfg.type==='geojson'&&!layer.cfg.nativeSource,areaAction=!canDownload&&(onDemand(layer)||root.PortalDataSources?.describe(layer).originalAvailable);
     const heightText=height===null?'Not available':formats.format(height)+' <small>m</small>',feet=height===null?'':integer.format(height/.3048)+' ft',basis=layer.cfg.driver==='nyc'?'Reported roof height, converted to metres.':layer.cfg.driver==='usbf'||layer.cfg.driver==='gba'?'Height estimate from GlobalBuildingAtlas.':'Height supplied by this dataset.';
-    return '<section class="explorer-building"><span class="explorer-feature-type">'+(preview?'Building · tile preview':'Building')+'</span><h2>'+esc(props.name||'Building details')+'</h2>'+(preview?'<p class="explorer-building-note" data-i18n>Display preview · the outline may be clipped or simplified. Load the original building for its complete geometry and attributes.</p>':'')+'<div class="explorer-building-facts"><div><span>Height</span><strong>'+heightText+'</strong>'+(feet?'<small>'+esc(feet)+'</small>':'')+'</div><div><span data-i18n>Footprint source</span><strong>'+esc(provider)+'</strong></div></div><dl class="explorer-building-summary">'+(area===null?'':'<div><dt>Footprint area</dt><dd>'+formats.format(area)+' m² <small>('+integer.format(area/.09290304)+' ft²)</small></dd></div>')+(props.state?'<div><dt>State</dt><dd>'+esc(props.state)+'</dd></div>':'')+('<div><dt data-i18n>Footprint change</dt><dd>'+esc(changeLabel(props.modified))+'</dd></div>')+(props.update_date?'<div><dt data-i18n>Record date</dt><dd>'+esc(prettyDate(props.update_date))+'</dd></div>':'')+'</dl><p class="explorer-building-note">'+esc(height===null?'This record has no available building height.':basis)+'</p><div class="explorer-building-actions"><button type="button" data-feature-zoom data-i18n>Zoom to building</button>'+(height!==null?'<button type="button" data-explorer-3d data-i18n>View in 3D</button>':'')+(preview&&onDemand(layer)?'<button type="button" data-explorer-load-building data-i18n>Load original building</button>':'')+(canDownload?'<button type="button" data-explorer-download-building data-i18n>Download building</button>':'')+(props.model_id?'<button type="button" data-model-id="'+esc(props.model_id)+'" data-i18n>Open roof model</button>':'')+'</div><details class="explorer-source-attributes"><summary>'+(preview?'Tile preview attributes':'All building attributes')+'</summary><p class="explorer-building-note">Height and elevation-data coverage are separate. Footprint change compares the published outline with its original source; it is not a quality rating.</p><dl>'+sourceFields.map(([key,value])=>'<div><dt>'+esc(fieldLabel(key,layer,true))+'<small>'+esc(key)+'</small></dt><dd>'+(sourceDateField(layer,key)?.markup(value)||esc(value===null||value===undefined?'Not recorded':typeof value==='boolean'?value?'Yes':'No':typeof value==='object'?JSON.stringify(value):value))+'</dd></div>').join('')+'</dl>'+(id!==''?'<p class="explorer-record-id">Building ID: '+esc(id)+'</p>':'')+'</details>'+(safePage?'<a class="source-detail-link" href="'+esc(safePage)+'" target="_blank" rel="noopener" data-i18n>Data source and license ↗</a>':'')+'</section>';
+    return '<section class="explorer-building"><span class="explorer-feature-type">'+(preview?'Building · tile preview':'Building')+'</span><h2>'+esc(props.name||'Building details')+'</h2>'+(preview?'<p class="explorer-building-note" data-i18n>'+(direct?'Display preview · the outline may be clipped or simplified. Load the original building for its complete geometry and attributes.':'Display preview · the outline may be clipped or simplified. Use original records to inspect a complete footprint.')+'</p>':'')+'<div class="explorer-building-facts"><div><span>Height</span><strong>'+heightText+'</strong>'+(feet?'<small>'+esc(feet)+'</small>':'')+'</div><div><span data-i18n>Footprint source</span><strong>'+esc(provider)+'</strong></div></div><dl class="explorer-building-summary">'+(area===null?'':'<div><dt>Footprint area</dt><dd>'+formats.format(area)+' m² <small>('+integer.format(area/.09290304)+' ft²)</small></dd></div>')+(props.state?'<div><dt>State</dt><dd>'+esc(props.state)+'</dd></div>':'')+('<div><dt data-i18n>Footprint change</dt><dd>'+esc(changeLabel(props.modified))+'</dd></div>')+(props.update_date?'<div><dt data-i18n>Record date</dt><dd>'+esc(prettyDate(props.update_date))+'</dd></div>':'')+'</dl><p class="explorer-building-note">'+esc(height===null?'This record has no available building height.':basis)+'</p><div class="explorer-building-actions"><button type="button" data-feature-zoom data-i18n>Zoom to building</button>'+(height!==null?'<button type="button" data-explorer-3d data-i18n>View in 3D</button>':'')+(preview&&direct?'<button type="button" data-explorer-load-building data-i18n>Load original building</button>':'')+(areaAction?'<button type="button" data-explorer-load-area data-i18n>Load records for an area</button>':'')+(canDownload?'<button type="button" data-explorer-download-building data-i18n>Download building</button>':'')+(props.model_id?'<button type="button" data-model-id="'+esc(props.model_id)+'" data-i18n>Open roof model</button>':'')+'</div><div data-explorer-record-feedback hidden><p class="explorer-building-note" data-explorer-record-message data-i18n-system role="status"></p><button type="button" data-explorer-load-area data-i18n>Load records for an area</button></div><details class="explorer-source-attributes"><summary>'+(preview?'Tile preview attributes':'All building attributes')+'</summary><p class="explorer-building-note">Height and elevation-data coverage are separate. Footprint change compares the published outline with its original source; it is not a quality rating.</p><dl>'+sourceFields.map(([key,value])=>'<div><dt>'+esc(fieldLabel(key,layer,true))+'<small>'+esc(key)+'</small></dt><dd>'+(sourceDateField(layer,key)?.markup(value)||esc(value===null||value===undefined?'Not recorded':typeof value==='boolean'?value?'Yes':'No':typeof value==='object'?JSON.stringify(value):value))+'</dd></div>').join('')+'</dl>'+(id!==''?'<p class="explorer-record-id">Building ID: '+esc(id)+'</p>':'')+'</details>'+(safePage?'<a class="source-detail-link" href="'+esc(safePage)+'" target="_blank" rel="noopener" data-i18n>Data source and license ↗</a>':'')+'</section>';
   }
   function summaryFor(layer,zoom){
     if(!layer||!layer.visible||(layer.cfg?.id!=='usbf-live'&&layer.cfg?.type!=='viewport'))return {visible:false};
@@ -216,29 +248,55 @@
     if(!map)return;const zoom=map.getZoom(),quick=$('#explorer-quick-places');if(quick)quick.hidden=zoom>=14||!!root.PortalDraw?.active;const l=root.PortalLayers?.active,info=summaryFor(l,zoom),el=$('#explorer-neighborhood');if(!el)return;el.hidden=!info.visible;if(!info.visible)return;const signature=JSON.stringify([l.id,info,l.release?.updated]);if(signature===lastSummarySignature)return;lastSummarySignature=signature;const wasOpen=el.querySelector('details')?.open||false;el.innerHTML='<details '+(wasOpen?'open':'')+'><summary data-i18n-system>'+esc(info.title)+'</summary><div class="explorer-neighborhood-body"><p data-i18n-system>'+esc(info.note)+'</p>'+(info.state==='ready'?'<dl><div><dt data-i18n>With a height</dt><dd>'+integer.format(info.heightCount)+'</dd></div><div><dt data-i18n>Average available height</dt><dd>'+(info.meanHeight===null?'Not available':formats.format(info.meanHeight)+' m')+'</dd></div></dl>':'')+(info.canAnalyze||info.state==='ready'?'<div class="explorer-neighborhood-actions">'+(info.loadArea?'<button type="button" data-explorer-load-area'+(info.loading?' disabled':'')+' data-i18n>Load original buildings for this area</button>':'')+'<button type="button" data-workspace-tool="statistics" data-i18n>Summarize area</button><button type="button" data-workspace-tool="download" data-i18n>Download buildings</button></div>':info.state==='error'?'<button type="button" data-explorer-retry data-i18n>Try again</button>':'<button type="button" data-explorer-choose data-i18n>Choose a place</button>')+'</div></details>';
   }
   function schedule(){clearTimeout(refreshTimer);refreshTimer=setTimeout(refresh,180);}
-  async function loadOriginalSelected(){
-    const chosen=root.PortalLayers?.selection;if(!chosen){notify('Select a building first.');return;}const layer=PortalLayers.layers.get(chosen.layer);if(!layer)return;
-    if(root.PortalDataWorkspace){root.PortalDataWorkspace.open({layer,intent:'inspect'});return;}
-    try{notify('Loading the original building…');const snapshot=await PortalAnalysisData.capture(layer,{scope:'selection',selection:chosen});if(snapshot.features.length!==1)throw Error('This building was not found in the original data. Select it again.');if(PortalLayers.selection===chosen&&PortalLayers.layers.get(layer.id)===layer)PortalLayers.inspect(layer,snapshot.features[0]);}catch(error){if(error.name!=='AbortError')notify(error.message||'The original building could not load. Try selecting it again.');}
+  let pendingBuilding=null;
+  function currentBuilding(request){
+    const selected=root.PortalLayers.selection;
+    // A completed original read refreshes the card with a new Feature object.
+    const sameRecord=selected===request.chosen||request.usbfId&&selected?.layer===request.layer.id&&selected.feature?.properties?.usbf_id===request.usbfId;
+    return pendingBuilding===request&&sameRecord&&root.PortalLayers.active===request.layer&&root.PortalLayers.layers.get(request.layer.id)===request.layer&&
+      (root.PortalProjects?.current?.id||null)===request.project&&(!request.fixedData||request.layer.data===request.fixedData);
   }
-  async function loadOriginalArea(){
-    const layer=root.PortalLayers?.active;if(root.PortalDataWorkspace){root.PortalDataWorkspace.open({layer});return;}if(!onDemand(layer)||!map)return;const b=map.getBounds(),bounds=[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()];
-    try{await layer.ensureData({scope:'view',bounds});}catch(error){if(error.name!=='AbortError')notify(error.message||'Original buildings could not load. Try a smaller area.');}finally{schedule();}
+  function cancelStaleBuilding(){
+    if(pendingBuilding&&!currentBuilding(pendingBuilding)){pendingBuilding.controller.abort();pendingBuilding=null;}
   }
-  async function downloadSelected(){
-    const chosen=root.PortalLayers?.selection;if(!chosen){notify('Select a building first.');return;}const layer=PortalLayers.layers.get(chosen.layer);if(!layer)return;
-    if(!root.PortalDataWorkspace.ready(layer)){root.PortalDataWorkspace.open({layer,intent:'download'});return;}
-    try{root.PortalGISSelection.set(layer,[chosen.feature],'replace');const snapshot=await root.PortalDataWorkspace.capture(layer,{mode:'selection'}),file=PortalComposer.prepareExport(snapshot,{format:'geojson',crs:'EPSG:4326',name:'building-'+String(chosen.feature.properties?.usbf_id??chosen.feature.id??'selected')}),url=URL.createObjectURL(new Blob([file.body],{type:file.mime})),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(error){notify(error.message||'The building could not be downloaded. Try selecting it again.');}
+  for(const event of ['portal-selection-changed','portal-feature-focused','portal-layers-changed','portal-project-state-changed'])document.addEventListener(event,cancelStaleBuilding);
+  function loadOriginalArea(){
+    const layer=root.PortalLayers?.active;if(layer)root.PortalDataWorkspace?.open({layer});
+  }
+  async function selectedBuilding(action){
+    const chosen=root.PortalLayers?.selection,layer=chosen&&root.PortalLayers.layers.get(chosen.layer);
+    if(!layer||layer!==root.PortalLayers.active){notify('Select a building first.');return;}
+    const direct=singleUSBF(layer,chosen.feature),fixed=layer.cfg.type==='geojson'&&!layer.cfg.nativeSource&&originalFeature(layer,chosen.feature);
+    if(!direct&&!fixed){root.PortalDataWorkspace?.open({layer,intent:action});return;}
+    pendingBuilding?.controller.abort();
+    const request={chosen,layer,usbfId:direct?chosen.feature.properties.usbf_id:null,project:root.PortalProjects?.current?.id||null,fixedData:fixed?layer.data:null,controller:new AbortController()};
+    pendingBuilding=request;
+    const panel=$('[data-explorer-record-feedback]');if(panel)panel.hidden=true;
+    try{
+      if(direct)notify('Loading the original building…');
+      const snapshot=await root.PortalAnalysisData.capture(layer,{scope:'selection',selection:fixed?{layer:layer.id,feature:fixed}:chosen,respectFilters:false,allowEmpty:true,signal:request.controller.signal});
+      if(!currentBuilding(request))return;
+      const record=snapshot.features[0];
+      if(snapshot.features.length!==1||direct&&record.properties?.usbf_id!==chosen.feature.properties.usbf_id)throw Error('This building ID was not found in the original records for this release. Choose an area to inspect nearby records.');
+      if(action==='inspect'){root.PortalLayers.inspect(layer,record);return;}
+      const id=record.properties?.usbf_id??record.properties?.doitt_id??record.properties?.OBJECTID??record.id??'selected';
+      const file=root.PortalComposer.prepareExport(snapshot,{format:'geojson',crs:'EPSG:4326',name:'building-'+String(id)});
+      const url=URL.createObjectURL(new Blob([file.body],{type:file.mime})),link=document.createElement('a');link.href=url;link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(error){
+      if(error.name==='AbortError'||!currentBuilding(request))return;
+      const message=error.message||'The original building could not load. Try selecting it again.';
+      if(panel){panel.querySelector('[data-explorer-record-message]').textContent=root.PortalI18n?.t(message)||message;panel.hidden=false;}
+      else notify(message);
+    }finally{if(pendingBuilding===request)pendingBuilding=null;}
   }
   function init(){
     if(started||!root.portal?.ready)return;started=true;map=root.portal.map;
     map.addSource('explorer-address-location',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'explorer-address-point',type:'circle',source:'explorer-address-location',paint:{'circle-radius':7,'circle-color':'#ffffff','circle-opacity':.95,'circle-stroke-color':'#b96b32','circle-stroke-width':3}});
-    let popup;if(root.maplibregl?.Popup){map.on('mouseenter','explorer-address-point',()=>{if(!selection)return;popup=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:12}).setLngLat(selection.coordinates).setText('Approximate address location · U.S. Census Bureau').addTo(map);});map.on('mouseleave','explorer-address-point',()=>{popup?.remove();popup=null;});}
     const form=$('#search-form');if(form&&!$('#explorer-search-button')){const button=document.createElement('button');button.type='submit';button.id='explorer-search-button';button.setAttribute('data-i18n','');button.textContent='Search';button.setAttribute('aria-label','Search for a U.S. city or address');form.append(button);const kbd=form.querySelector('kbd');if(kbd)kbd.hidden=true;}
     const quick=document.createElement('div');quick.id='explorer-quick-places';quick.className='explorer-quick-places';quick.innerHTML='<button type="button" data-explorer-place="explore-place:featured-dc">Washington, DC</button><button type="button" data-explorer-place="explore-place:featured-nyc">New York</button><button type="button" data-explorer-choose data-i18n>Choose a place</button>';$('.map-top')?.append(quick);
     const summary=document.createElement('section');summary.id='explorer-neighborhood';summary.className='explorer-neighborhood';summary.hidden=true;summary.setAttribute('aria-label','Buildings near this view');const added=$('#added-layers');if(added)added.insertAdjacentElement('afterend',summary);
     map.on('moveend',schedule);map.on('idle',schedule);['portal-layers-changed','portal-style-changed'].forEach(e=>document.addEventListener(e,schedule));loadPlaces().catch(()=>{});refresh();
   }
-  document.addEventListener('portal-ready',init);document.addEventListener('click',e=>{const button=e.target.closest('[data-explorer-place],[data-explorer-choose],[data-explorer-3d],[data-explorer-load-building],[data-explorer-load-area],[data-explorer-download-building],[data-explorer-retry]');if(!button)return;if(button.dataset.explorerPlace)navigate(button.dataset.explorerPlace);if(button.hasAttribute('data-explorer-choose'))openPlacePicker();if(button.hasAttribute('data-explorer-3d'))root.portal?.setViewMode(true,true);if(button.hasAttribute('data-explorer-load-building'))loadOriginalSelected();if(button.hasAttribute('data-explorer-load-area'))loadOriginalArea();if(button.hasAttribute('data-explorer-download-building'))downloadSelected();if(button.hasAttribute('data-explorer-retry')){const l=root.PortalLayers?.active;if(l?.checkUpdates)l.checkUpdates();else l?.reload?.();}});
-  root.PortalExplorer={init,loadPlaces,configurePlaces,searchLocal,searchAddress,loadPlaceManifest,loadStatePlaces,searchState,navigate,renderFeature,fieldLabel,sourceDateField,summaryFor,heightOf,changeLabel,parseAddress,originalFeature,footprintArea,openPlacePicker,clearLocation:()=>{selection=null;map?.getSource('explorer-address-location')?.setData({type:'FeatureCollection',features:[]});},metadata:()=>{if(!selection)return null;let visible=true;const b=map?.getBounds();if(b)visible=selection.coordinates[0]>=b.getWest()&&selection.coordinates[0]<=b.getEast()&&selection.coordinates[1]>=b.getSouth()&&selection.coordinates[1]<=b.getNorth();return {...JSON.parse(JSON.stringify(selection)),visible};},get ready(){return placesReady;},get places(){return places.slice();}};init();
+  document.addEventListener('portal-ready',init);document.addEventListener('click',e=>{const button=e.target.closest('[data-explorer-place],[data-explorer-choose],[data-explorer-3d],[data-explorer-load-building],[data-explorer-load-area],[data-explorer-download-building],[data-explorer-retry]');if(!button)return;if(button.dataset.explorerPlace)navigate(button.dataset.explorerPlace);if(button.hasAttribute('data-explorer-choose'))openPlacePicker();if(button.hasAttribute('data-explorer-3d'))root.portal?.setViewMode(true,true);if(button.hasAttribute('data-explorer-load-building'))selectedBuilding('inspect');if(button.hasAttribute('data-explorer-load-area'))loadOriginalArea();if(button.hasAttribute('data-explorer-download-building'))selectedBuilding('download');if(button.hasAttribute('data-explorer-retry')){const l=root.PortalLayers?.active;if(l?.checkUpdates)l.checkUpdates();else l?.reload?.();}});
+  root.PortalExplorer={init,loadPlaces,configurePlaces,searchLocal,searchAddress,loadPlaceManifest,loadStatePlaces,searchState,navigate,renderFeature,fieldLabel,sourceDateField,summaryFor,heightOf,changeLabel,parseAddress,originalFeature,footprintArea,openPlacePicker,clearLocation:()=>{selection=null;syncAddressHover();map?.getSource('explorer-address-location')?.setData({type:'FeatureCollection',features:[]});},metadata:()=>{if(!selection)return null;let visible=true;const b=map?.getBounds();if(b)visible=selection.coordinates[0]>=b.getWest()&&selection.coordinates[0]<=b.getEast()&&selection.coordinates[1]>=b.getSouth()&&selection.coordinates[1]<=b.getNorth();return {...JSON.parse(JSON.stringify(selection)),visible};},get ready(){return placesReady;},get places(){return places.slice();}};init();
 })(globalThis);

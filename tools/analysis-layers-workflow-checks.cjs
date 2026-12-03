@@ -35,7 +35,9 @@ module.exports=async qa=>{
  ok(metadata.tableMode==='loaded'&&metadata.viewBounds===null&&!metadata.filters.respected,'Table metadata states all-loaded scope rather than silently claiming current-view filters');
  const download=await qa.download(()=>p.locator('#attribute-table [data-export-table="csv"]').click(),'loaded-usbf-records.csv'),text=require('fs').readFileSync(download,'utf8');
  ok(text.includes('__map_table_mode')&&text.includes('All original records loaded in this layer'),'Loaded-record CSV exports preserve their actual table scope');
- const project=await p.evaluate(async()=>{await PortalAnalysis.cancel({clear:true});return(await PortalProject.collect('Original analysis layer')).project;});
+ // Synthetic fixtures have no archived release in the public registry. Reopen
+ // their live connection and verify that the materialized original workset is fixed.
+ const project=await p.evaluate(async()=>{await PortalAnalysis.cancel({clear:true});return(await PortalProject.collect('Original analysis layer',{dataPolicy:'latest'})).project;});
  await p.evaluate(async project=>{await PortalProject.restore(await PortalProject.prepare(project));},project);
  const restored=await p.evaluate(()=>Array.from(PortalLayers.layers.values()).find(l=>l.data?.provenance?.sourceDriver==='usbf').id);
  await action(restored,'table').click();await p.waitForFunction(()=>PortalInventory.rows.length===1);
@@ -63,6 +65,17 @@ module.exports=async qa=>{
  await p.locator('[data-dw-cancel]').click();
  await p.waitForFunction(id=>!PortalAnalysisLayers.isLoading(PortalLayers.layers.get(id)),currentSource);route.releaseHeld();await p.waitForTimeout(100);
  ok(await p.evaluate(n=>PortalLayers.layers.size===n,countBefore),'Cancelled original-data loading cannot add a late analysis layer');
+ const emptyState=await p.evaluate(async id=>{
+  const layer=PortalLayers.layers.get(id),bounds=[-40.001,33.999,-39.999,34.001];
+  const range=PortalGISRange.value(turf.bboxPolygon(bounds),'Offshore zero-record check',{kind:'box',crs:'EPSG:4326'});
+  await PortalDataWorkspace.saveArea(range,range.label);PortalDataWorkspace.open({layer});
+  return {size:PortalLayers.layers.size};
+ },currentSource);
+ await p.locator('[data-dw-load]').click();
+ await p.waitForFunction(()=>PortalTasks.list().some(t=>t.scope?.label==='Offshore zero-record check'&&t.status==='completed'));
+ const zero=await p.evaluate(()=>PortalTasks.list().find(t=>t.scope?.label==='Offshore zero-record check'));
+ ok(zero.progress.actualRows===0&&zero.progress.completedParts===1&&zero.progress.plannedParts===1&&!zero.error&&!zero.result&&!zero.capabilities.retry,'A completed empty query records zero rows and its checked scope without offering to retry a failed task');
+ ok(await p.evaluate(n=>PortalLayers.layers.size===n,emptyState.size)&&await p.locator('[data-dw-repair=area]').isVisible(),'A successful empty query preserves existing layers and offers a different area');
  await p.locator('[data-dw-close]').click();await p.evaluate(()=>PortalI18n.setLocale('zh-CN'));
  await p.waitForFunction(()=>document.querySelector('#table-scope option[value=loaded]').textContent==='全部已加载记录');
  ok(await action(ordinary,'table').innerText()===await p.evaluate(()=>PortalI18n.t('Attribute table')),'Layer actions and table scopes support the Chinese interface');

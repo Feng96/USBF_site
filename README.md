@@ -330,7 +330,9 @@ save a map or data. Advanced controls stay in the tools and layer menus.
 - Real coordinate conversion for imports, readouts and exports: WGS84, Web
   Mercator, north/south UTM and custom PROJ definitions. The map itself renders
   in EPSG:3857. Horizontal conversion leaves source Z values and vertical datums
-  unchanged.
+  unchanged. Open **GIS tools → Map → Get map coordinates** to copy the map center
+  or choose a point. The dialog shows the coordinate order and can switch between
+  WGS84 and the working CRS. On desktop, right-click a map point to open it directly.
 - Map layouts include the current rendered vectors, raster previews and 3D
   models, plus title, dataset legend, scale, north arrow, date, extent and source
   credits. Legends use the same colors and classes as the map, including source,

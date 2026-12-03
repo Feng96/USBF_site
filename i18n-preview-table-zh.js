@@ -1,5 +1,9 @@
 /* UI guidance only. Raw dataset names, field names and values remain unchanged. */
 (function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
+Select by checkbox|逐条勾选记录
+Select up to 20,000 original records at a time.|每次最多可选择 20,000 条原始记录。
+The layer changed. Select the records again.|图层已更改，请重新选择记录。
+Load an original analysis layer before selecting records.|请先加载包含原始记录的分析图层，再选择记录。
 Building / record ID|建筑 / 记录 ID
 Original feature ID|原始要素 ID
 Tile feature ID|瓦片要素 ID
