@@ -37,6 +37,17 @@
   };
   function toast(message) { $('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(function(){$('#toast').hidden=true;},4000); }
   function status(message) { $('#status-message').textContent=message; }
+  function showMapFailure(graphics) {
+    var panel=$('#map-failure');
+    document.body.classList.add('map-unavailable');
+    panel.hidden=false;
+    var advice=panel.querySelector('[data-startup-advice]');
+    if(graphics)advice.textContent='Enable graphics acceleration in your browser settings, restart the browser, then reload the map.';
+    panel.querySelector('[data-reload-map]').onclick=function(){location.reload();};
+    $('.skip-link').href='#map-failure';
+    $('.skip-link').textContent='Skip to map recovery';
+    status('Interactive map unavailable');
+  }
   function escapeHTML(v) { var span=document.createElement('span');span.textContent=String(v);return span.innerHTML; }
   function modal(kind) {
     if(kind==='basemap'&&window.PortalBasemaps){PortalBasemaps.open();return;}
@@ -244,8 +255,13 @@
     if(el.dataset.searchResult){if(window.PortalExplorer?.navigate(el.dataset.searchResult)){$('#search-results').hidden=true;$('#place-search').setAttribute('aria-expanded','false');return;}if(window.PortalInventory?.navigate(el.dataset.searchResult)){$('#search-results').hidden=true;$('#place-search').setAttribute('aria-expanded','false');return;}if(el.dataset.searchResult.startsWith('DEMO-'))selectFeature(el.dataset.searchResult,true);else bookmark(el.dataset.searchResult);$('#search-results').hidden=true;$('#place-search').value='';}
   });
   document.addEventListener('keydown',function(e){
-    if(e.key==='Escape') {if($('#workspace-dialog').open)$('#workspace-dialog').close();else{setTool('explore');$('#search-results').hidden=true;$('#place-search').setAttribute('aria-expanded','false');$('#sidebar').classList.remove('is-open');$('[data-action=layers]').setAttribute('aria-expanded','false');}}
-    if(e.key==='/'&&!/input|textarea/i.test(document.activeElement.tagName)&&!$('#workspace-dialog').open){e.preventDefault();$('[data-tab=layers]').click();$('#sidebar').classList.add('is-open');$('[data-action=layers]').setAttribute('aria-expanded','true');$('#layer-filter').focus();}
+    if(e.defaultPrevented||document.querySelector('dialog[open]')||!mapReady)return;
+    if(e.key==='Escape') {
+      if(!$('#search-results').hidden){cancelPlaceSearch();$('#place-search').focus();return;}
+      if(tool!=='explore'){setTool('explore');return;}
+      if(innerWidth<=700&&PortalSidebar.isOpen){PortalSidebar.close();$('[data-action=layers]').focus();}
+    }
+    if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false])')){e.preventDefault();PortalSidebar.open('layers');$('#layer-filter').focus();}
     if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-feature]')){e.preventDefault();selectFeature(e.target.dataset.feature,true);}
     if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&e.target.matches('[data-tab]')){e.preventDefault();var tabs=['layers','models'],next=tabs[(tabs.indexOf(e.target.dataset.tab)+1)%2];$('[data-tab='+next+']').click();$('[data-tab='+next+']').focus();}
   });
@@ -295,7 +311,7 @@
     map.addLayer({id:'measure-points',type:'circle',source:'measurement',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':4,'circle-color':'#fff','circle-stroke-color':'#315f50','circle-stroke-width':2}});
   }
   async function init() {
-    if(!window.maplibregl){$('#map-failure').hidden=false;status('Map unavailable · library loading failed');return;}
+    if(!window.maplibregl){showMapFailure(false);return;}
     var initialHash=location.hash,requestedBase=new URLSearchParams(initialHash.slice(1)).get('base');
     if(basemaps[requestedBase])activeBasemap=requestedBase;else if(requestedBase==='custom')activeBasemap='blank';
     var sources={},baseLayers=[{id:'background',type:'background',paint:{'background-color':'#e9ede4'}}];
@@ -339,5 +355,5 @@
     window.PortalInventory?.init(window.portal);window.portal.ready=true;document.dispatchEvent(new CustomEvent('portal-ready'));
     new ResizeObserver(function(){map.resize();}).observe($('#map-column'));
   }
-  init().catch(function(e){$('#map-failure').hidden=false;status('Workspace could not initialize');console.error(e);});
+  init().catch(function(e){showMapFailure(/webgl|graphics context/i.test(e.message||''));console.error(e);});
 })();

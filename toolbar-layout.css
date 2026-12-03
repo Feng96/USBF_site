@@ -105,3 +105,12 @@
  .compact-workspace-header .workspace-document{grid-column:span 2;width:100%;font-size:12px;line-height:16px;padding:0;text-align:left}
  .compact-workspace-header .workspace-save-status{max-width:100%;line-height:12px}
 }
+.map-unavailable :is(.compact-toolbar,.workspace-document-control,.sidebar,.properties,.statusbar,.attribute-table),
+.map-unavailable .map-surface > :not(#map-failure){display:none!important}
+.map-unavailable .map-surface{display:grid;place-items:center;padding:18px;overflow:auto}
+.map-unavailable #map-failure{position:static;inset:auto;width:min(100%,460px);max-height:100%;height:auto;overflow:auto;padding:clamp(18px,4vw,32px)}
+#map-failure h2{margin:0;font-size:20px;line-height:1.35}
+#map-failure p{margin:12px 0 20px;color:var(--ink)}
+.map-recovery-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.map-recovery-actions button{padding:10px 16px;border-radius:6px;background:var(--deep);color:white;font-weight:600}
+.map-recovery-actions a{color:var(--deep);text-decoration:underline;text-underline-offset:3px}

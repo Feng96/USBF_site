@@ -64,7 +64,11 @@
     <a href="https://github.com/Feng96/USBF_site/issues/new" target="_blank" rel="noopener noreferrer" data-i18n>Open a GitHub issue</a>
    </details></section>`;
   const panel=dialog.querySelector('.launch-help');
-  panel.querySelector('[data-help-start]').onclick=()=>{dialog.close();root.PortalTaskGuides.open();};
+  const start=panel.querySelector('[data-help-start]');
+  if(document.body.classList.contains('map-unavailable')){
+   start.hidden=true;
+   panel.querySelector('p').textContent='You can read about the dataset and report a problem here.';
+  }else start.onclick=()=>{dialog.close();root.PortalTaskGuides.open();};
   panel.querySelector('[data-about-release]').open=kind==='about';
   const output=panel.querySelector('[data-help-diagnostic]');
   output.textContent=JSON.stringify(diagnostic(),null,2);
