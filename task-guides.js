@@ -59,6 +59,10 @@
  const number=n=>Number(n||0).toLocaleString('en-US');
  function coverage(layer){const p=layer?.data?.provenance||{},c=p.coverageContract||p.coverage||{},partial=layer?.cfg.nativeSource?p.nativeJobStatus==='partial':p.limited||layer?.viewLimited;return {request:!layer?'No analysis workset':partial?'Partial request':c.requestComplete===true||p.workspaceWorkset?.coverage==='request-complete'||layer.cfg.nativeSource?'Request complete':'Request completion unknown',index:c.geometryBoundsGuaranteed===true?(c.candidateIndex==='full-input'?'All input records scanned':'Geometry index verified'):'Geometry index completeness unknown',provider:c.providerCompleteness===true?'Provider completeness verified':'Real-world completeness unknown'};}
  function renderCoverage(layer,element){if(!element)return;const c=coverage(layer);element.innerHTML='<dl class="workflow-coverage"><div><dt data-i18n>Loading request</dt><dd>'+esc(ui(c.request))+'</dd></div><div><dt data-i18n>Candidate index</dt><dd>'+esc(ui(c.index))+'</dd></div><div><dt data-i18n>Provider coverage</dt><dd>'+esc(ui(c.provider))+'</dd></div></dl>';}
+ async function goalSummary(goal,layer,scope,field){
+  if(goal==='count')return {records:await root.PortalAnalysisData.countRecords(layer,scope)};
+  return summarize(layer,scope,field,goal==='height');
+ }
  async function summarize(layer,scope,field,positiveOnly=false){
   if(layer.cfg.nativeSource){if(!root.PortalNativeEngine.status().information?.capabilities?.resultSummary)throw Error('Update and pair the local engine to summarize full results.');const selected=await root.PortalDataWorkspace.nativeScope(layer,scope);if(scope==='selection'&&!selected?.count)throw Error('Select records in the complete native result first.');return root.PortalNativeEngine.summary(layer.cfg.nativeSource.jobId,{...(positiveOnly?{positiveOnly:true}:{}),...(selected?.selectionId?{selectionId:selected.selectionId}:{}),...(field?{field}:{})});}
   const records=await root.PortalDataWorkspace.records(layer,scope),name=field||['height_m','height','render_height'].find(k=>records.some(f=>Object.hasOwn(f.properties||{},k))),values=name?records.map(f=>f.properties?.[name]):[],summary=root.PortalAnalysisData.summarize(positiveOnly?values.map(v=>root.PortalAnalysisData.number(v)>0?v:null):values);return {records:records.length,field:name||null,...(name?summary:{})};
@@ -303,7 +307,7 @@
   if(task==='filter')return handoff('filter',()=>root.PortalGIS.action('attribute-select'));
   if(externalActions[task]){session.pending={key:inputKey(),layerId:l.id,mode:session.mode,sourceData:l.data};return handoff(task,()=>layerTool(externalActions[task]));}
   busy=true;const own=++revision,s=session,key=inputKey(),kind=task;s.message='Calculating full input summary…';render();
-  try{const value=await summarize(l,s.mode,kind==='height'?s.field:null,kind==='height');if(own!==revision||s!==session||key!==inputKey())throw Error('The input changed. Calculate the summary again.');s.result={key,value,layerName:l.cfg.name,mode:s.mode};s.reviewed=false;s.saved=null;s.baseRevision=root.PortalProjects?.current?.revision||0;s.finished=false;s.message=kind==='count'?'Count complete.':value.field?'Summary complete. Missing values remain missing.':'No height field available';root.PortalWorkspaceActivity?.recordSummary({layerId:l.id,mode:s.mode,summary:value,field:value.field,coverage:coverage(l)});notify();return value;}
+  try{const value=await goalSummary(kind,l,s.mode,s.field||null);if(own!==revision||s!==session||key!==inputKey())throw Error('The input changed. Calculate the summary again.');s.result={key,value,layerName:l.cfg.name,mode:s.mode};s.reviewed=false;s.saved=null;s.baseRevision=root.PortalProjects?.current?.revision||0;s.finished=false;s.message=kind==='count'?'Count complete.':value.field?'Summary complete. Missing values remain missing.':'No height field available';root.PortalWorkspaceActivity?.recordSummary({layerId:l.id,mode:s.mode,summary:value,field:value.field,coverage:coverage(l)});notify();return value;}
   catch(e){if(s===session)s.message=e.message;}finally{busy=false;render();}
  }
  function start(id,options={}){task=id;if(sessions.get(id)?.finished)sessions.delete(id);session=state(id);if(options.layerId){const l=root.PortalLayers.layers.get(options.layerId);if(eligible(l)){bind(l);root.PortalLayers.selectLayer(l.id);}}if(['all','selection','area'].includes(options.mode))session.mode=options.mode;if(!session.needsLayerChoice&&!session.layerId&&eligible(root.PortalDataWorkspace.current()))bind(root.PortalDataWorkspace.current());if(task==='filter')session.mode='all';if(options.direct)session.step=2;render();notify();}
@@ -430,7 +434,16 @@
    // Recompute small browser summaries from restored source objects. Native summaries remain
    // available in saved Outcomes; opening a Project does not start a full native scan.
    for(const entry of saved.goals){const s=sessions.get(entry.goal),l=get(entry.layerKey);if(!l)continue;
-    if(entry.summary&&!l.cfg.nativeSource&&eligible(l)&&l.data.features.length<=20000&&(s.mode!=='area'||l.data.features.length<=1500)){try{const value=await summarize(l,s.mode,s.field||null,entry.goal==='height');if(JSON.stringify(portableSummary(value))===JSON.stringify(entry.summary.value))s.result={key:stateInputKey(entry.goal,s),value,layerName:l.cfg.name,mode:s.mode};else s.notice='The saved result does not match these records. Run the result step again.';}catch(_){s.notice='The restored input needs attention. Run the result step after fixing its requirements.';}}
+    const countOnly=entry.goal==='count',small=l.data?.features?.length<=20000,areaFits=s.mode!=='area'||l.data?.features?.length<=1500;
+    if(entry.summary&&!l.cfg.nativeSource&&eligible(l)&&(small||countOnly)&&areaFits){
+     try{
+      const value=await goalSummary(entry.goal,l,s.mode,s.field||null);
+      // Earlier count snapshots also included numeric field summaries unrelated to their count.
+      const same=countOnly?value.records===entry.summary.value.records:JSON.stringify(portableSummary(value))===JSON.stringify(entry.summary.value);
+      if(same)s.result={key:stateInputKey(entry.goal,s),value,layerName:l.cfg.name,mode:s.mode};
+      else s.notice='The saved result does not match these records. Run the result step again.';
+     }catch(_){s.notice='The restored input needs attention. Run the result step after fixing its requirements.';}
+    }
     const output=get(entry.outputLayerKey);if(output)s.output={key:stateInputKey(entry.goal,s),resultLayerId:output.id,name:output.cfg.name,rows:output.cfg.nativeSource?.recordCount??output.data?.features?.length??0,partial:output.cfg.nativeSource?output.data?.provenance?.nativeJobStatus==='partial':!!output.data?.provenance?.limited};
    }
    if(dialog)render();updateResume();return {restored:saved.goals.length};

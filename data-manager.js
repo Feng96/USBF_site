@@ -244,9 +244,12 @@
     const feature=l?sourceFeature(l,f):f,b=featureBounds(feature),properties=$('#properties'),wasHidden=properties.hidden;
     if(l&&!l.visible)setStyle(l.id,{visible:true});focusFeature(l,feature,{origin:'locate'});
     if(!l||wasHidden||map.getContainer().clientWidth<650)properties.hidden=true;
+    return fitFeatureBounds(b,19);
+  }
+  function fitFeatureBounds(b,maxZoom=18){
     map.resize();
     const viewport=map.getContainer().getBoundingClientRect(),padding={top:35,right:35,bottom:35,left:35};
-    const table=$('#attribute-table'),panels=[[properties,'right'],[table,'bottom'],[$('#native-result-table'),'bottom'],[$('#sidebar'),'left']];
+    const table=$('#attribute-table'),panels=[[$('#properties'),'right'],[table,'bottom'],[$('#native-result-table'),'bottom'],[$('#sidebar'),'left']];
     for(const [panel,edge]of panels){if(!panel||panel.hidden||!panel.getClientRects().length)continue;const r=panel.getBoundingClientRect();if(r.right<=viewport.left||r.left>=viewport.right||r.bottom<=viewport.top||r.top>=viewport.bottom)continue;
       if(edge==='bottom')padding.bottom=Math.max(padding.bottom,viewport.bottom-r.top+20);
       else if(edge==='right')padding.right=Math.max(padding.right,viewport.right-r.left+20);
@@ -255,7 +258,7 @@
     const width=Math.max(1,viewport.width-80),height=Math.max(1,viewport.height-80),horizontal=padding.left+padding.right,vertical=padding.top+padding.bottom;
     if(horizontal>width){padding.left*=width/horizontal;padding.right*=width/horizontal;}
     if(vertical>height){padding.top*=height/vertical;padding.bottom*=height/vertical;}
-    map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding,maxZoom:19,duration:0});
+    map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding,maxZoom,duration:0});
     return true;
   }
   function remove(id){const l=layers.get(id);if(!l)return;l.stop?.();if(selected&&selected.layer===id){clearExternalSelection();api.clearSelection();}l.renderIds.forEach(k=>map.removeLayer(k));map.removeSource(id);layers.delete(id);refresh();api.saveView();}
@@ -352,5 +355,5 @@
     let savedStyles=[];try{savedStyles=JSON.parse(q.get('styles')||'[]');if(!Array.isArray(savedStyles))savedStyles=[];}catch(e){}
     for(const saved of (q.get('data')||'').split(',').slice(0,20)){const [id,op,on]=saved.split(':'),c=catalog.find(c=>c.id===id);if(c){const n=Number(op);const st=savedStyles.find(x=>x[0]===id)||[];await add(c,{restore:true,colorMode:['uniform','source','height','change','metric'].includes(st[1])?st[1]:'uniform',colorField:typeof st[4]==='string'?st[4]:null,colorStops:window.PortalLegend?.validMetricStops?.(st[5])?st[5]:null,colorUnit:typeof st[6]==='string'?st[6].slice(0,60):'',sourceFilter:typeof st[2]==='string'?st[2]:'',minArea:Number.isFinite(st[3])?Math.max(0,st[3]):0,opacity:Number.isFinite(n)?Math.max(0,Math.min(1,n)):.75,visible:on!=='0'});$('#welcome-card').hidden=true;}}
   }
-  window.PortalLayers={revealLayer,filterSections,zoom,featureBounds,locateFeature,focusFeature,beginFeatureFocus,isFeatureFocusCurrent,get focus(){return focused;},details,exportLayer,sourceFeature,syncOrder,reorder,invalidatePending:()=>{generation++;beginFeatureFocus();pending.clear();renderCatalog();},validateGeoJSON:geojson,remove,clear:()=>{clearExternalSelection();for(const id of Array.from(layers.keys()))remove(id);},init,open,refresh,fullExtent,identify,setStyle,set3D,inspect,get active(){return layers.get(active);},get selection(){return selected;},selectLayer(id){if(active!==id)beginFeatureFocus();active=id;refresh();},writeShare,handleExport,clearExternalSelection,catalog,get layers(){return layers;},add,addGeoJSON:(name,data,meta={},options={})=>add({...meta,id:meta.id||'import-'+(++seq),name,type:'geojson',data,sourceKind:'vector',analysisQuality:meta.analysisQuality||'complete-geometry'}, {...options,throwOnError:true}),isRaster};
+  window.PortalLayers={revealLayer,filterSections,zoom,featureBounds,fitFeatureBounds,locateFeature,focusFeature,beginFeatureFocus,isFeatureFocusCurrent,get focus(){return focused;},details,exportLayer,sourceFeature,syncOrder,reorder,invalidatePending:()=>{generation++;beginFeatureFocus();pending.clear();renderCatalog();},validateGeoJSON:geojson,remove,clear:()=>{clearExternalSelection();for(const id of Array.from(layers.keys()))remove(id);},init,open,refresh,fullExtent,identify,setStyle,set3D,inspect,get active(){return layers.get(active);},get selection(){return selected;},selectLayer(id){if(active!==id)beginFeatureFocus();active=id;refresh();},writeShare,handleExport,clearExternalSelection,catalog,get layers(){return layers;},add,addGeoJSON:(name,data,meta={},options={})=>add({...meta,id:meta.id||'import-'+(++seq),name,type:'geojson',data,sourceKind:'vector',analysisQuality:meta.analysisQuality||'complete-geometry'}, {...options,throwOnError:true}),isRaster};
 })();

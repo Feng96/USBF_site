@@ -143,6 +143,23 @@
   function fieldNumber(snapshot,field,value){const n=number(value);return snapshot.provenance.featureRole==='buildings'&&field===snapshot.provenance.heightField&&!(n>0)?null:n;}
   function values(snapshot,field){if(field==='$area_m2'||field==='$length_m'){if(!snapshot.capabilities.geometryAnalysis)throw Error('Geometry measures are unavailable for tile field previews.');return snapshot.features.map(f=>geometryValue(f,field));}return snapshot.features.map(f=>fieldNumber(snapshot,field,f.properties?.[field]));}
   async function valuesAsync(snapshot,field,options={}){if(field==='$area_m2'||field==='$length_m')requireGeometry(snapshot);const out=[];for(let i=0;i<snapshot.features.length;i++){abort(options.signal);const f=snapshot.features[i];out.push(field==='$area_m2'||field==='$length_m'?geometryValue(f,field):fieldNumber(snapshot,field,f.properties?.[field]));if(i%128===127){options.onProgress?.(i+1,snapshot.features.length);await tick();}}return out;}
+  async function countRecords(layer,scope,{signal}={}){
+    const D=root.PortalDataWorkspace;
+    if(!layer||root.PortalLayers.layers.get(layer.id)!==layer)throw Error('The input layer changed. Choose it again.');
+    if(!layer.cfg.nativeSource){
+      const context=await root.PortalOperationContext.describe({layer,mode:scope,signal});
+      if(!context.ready||!Number.isSafeInteger(context.recordCount))throw Error(context.reason||'Choose an analysis workset.');
+      return context.recordCount;
+    }
+    const engine=root.PortalNativeEngine,ref=layer.cfg.nativeSource;
+    const scoped=await D.nativeScope(layer,scope,{signal});
+    const query=scoped.selectionId?{selectionId:scoped.selectionId}:{};
+    // Verify the total with the live result. Older engines expose only the summary route.
+    const modern=engine.status().information?.capabilities?.resultQuery;
+    const total=modern?(await engine.queryResult(ref.jobId,{...query,limit:1},{signal})).total:(await engine.summary(ref.jobId,query,{signal})).records;
+    if(!Number.isSafeInteger(total)||total<0)throw Error('The local engine returned an invalid record count.');
+    return total;
+  }
   function summarize(input){const data=input.map(number).filter(v=>v!==null);if(!data.length)return {observations:input.length,valid:0,missing:input.length,sum:0,mean:null,median:null,min:null,max:null,stddev:null};let sum=0,correction=0,mean=0,m2=0,min=Infinity,max=-Infinity;for(let i=0;i<data.length;i++){const x=data[i],y=x-correction,next=sum+y;correction=(next-sum)-y;sum=next;const delta=x-mean;mean+=delta/(i+1);m2+=delta*(x-mean);min=Math.min(min,x);max=Math.max(max,x);}if(![sum,mean,m2].every(Number.isFinite))throw Error('Values exceed the supported numeric range. Choose a different field.');const sorted=data.slice().sort((a,b)=>a-b),middle=Math.floor(sorted.length/2);return {observations:input.length,valid:data.length,missing:input.length-data.length,sum,mean,median:sorted.length%2?sorted[middle]:(sorted[middle-1]/2+sorted[middle]/2),min,max,stddev:Math.sqrt(Math.max(0,m2/data.length))};}
   function frequencies(snapshot,field,maxGroups=25){const groups=new Map();for(const f of snapshot.features){const value=f.properties?.[field],key=JSON.stringify([typeof value,value??null]),label=value===null||value===undefined?'Not provided':value===''?'Empty string':typeof value==='object'?JSON.stringify(value):String(value);const row=groups.get(key)||{label,count:0};row.count++;groups.set(key,row);}const rows=Array.from(groups.values()).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label));if(rows.length>maxGroups){const extra=rows.splice(maxGroups-1);rows.push({label:'Other categories ('+extra.length+')',count:extra.reduce((n,r)=>n+r.count,0)});}return rows;}
   function histogram(input,bins=10){const data=input.map(number).filter(v=>v!==null);if(!data.length)return [];bins=Math.min(30,Math.max(2,Math.floor(bins)));let low=Infinity,high=-Infinity;for(const x of data){low=Math.min(low,x);high=Math.max(high,x);}if(low===high){const padding=Math.max(Math.abs(low)*.05,1);low-=padding;high+=padding;}const step=(high-low)/bins;if(!Number.isFinite(step)||step<=0)throw Error('Values exceed the supported chart range.');const rows=Array.from({length:bins},(_,i)=>({low:low+step*i,high:low+step*(i+1),count:0}));for(const x of data)rows[Math.min(bins-1,Math.max(0,Math.floor((x-low)/step)))].count++;return rows;}
@@ -239,5 +256,5 @@
     if(rows.length>maximum){const other=rows.splice(maximum-1);rows.push({label:'Other categories ('+other.length+')',values:other.flatMap(g=>g.values)});}
     return {kind:'grouped',groupField,valueField,rows:rows.map(g=>({label:g.label,...summarize(g.values)})),provenance:snapshot.provenance};
   }
-  root.PortalAnalysisData={limits,capabilities,isBuildingLayer,capture,captureStudyArea,sourceGeoJSON,numericFields,values,valuesAsync,summarize,frequencies,histogram,measure,run,number,vertices,overview,scatter,groupedStatistics};
+  root.PortalAnalysisData={limits,capabilities,isBuildingLayer,capture,captureStudyArea,sourceGeoJSON,numericFields,values,valuesAsync,countRecords,summarize,frequencies,histogram,measure,run,number,vertices,overview,scatter,groupedStatistics};
 })(globalThis);

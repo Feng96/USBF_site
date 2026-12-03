@@ -1,9 +1,21 @@
 /* Portable map files contain original records, source connections and model files. */
 (function(root){
   'use strict';
-  const limits=Object.freeze({file:80*1024*1024,attachments:48*1024*1024,asset:32*1024*1024,layers:24,models:3});
+  const limits=Object.freeze({file:80*1024*1024,attachments:48*1024*1024,asset:32*1024*1024,layers:24,models:3,bookmarks:200});
   const fail=s=>{throw Error(s);},object=v=>v&&typeof v==='object'&&!Array.isArray(v);
   const string=(v,max=1000)=>typeof v==='string'&&v.length<=max;
+  function mapBookmarks(items){
+    const between=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
+    const names=new Set();
+    if(!Array.isArray(items)||items.length>limits.bookmarks)fail('The saved Project bookmarks are invalid.');
+    for(const b of items){
+      if(!object(b)||Object.keys(b).some(k=>!['name','center','zoom','pitch','bearing','view3d'].includes(k))||
+        !string(b.name,120)||!b.name.trim()||b.name!==b.name.trim()||names.has(b.name.toLowerCase())||
+        !Array.isArray(b.center)||b.center.length!==2||!between(b.center[0],-180,180)||!between(b.center[1],-85.05113,85.05113)||
+        !between(b.zoom,2,20)||!between(b.pitch,0,60)||!between(b.bearing,-180,180)||typeof b.view3d!=='boolean')fail('The saved Project bookmarks are invalid.');
+      names.add(b.name.toLowerCase());
+    }
+  }
   function https(v){let u;try{u=new URL(v);}catch(e){fail('A saved source has an invalid web address.');}if(u.protocol!=='https:'||u.username||u.password)fail('Saved sources need public HTTPS addresses without credentials.');return u.href;}
   function style(v){
     if(!object(v)||!/^#[a-f0-9]{6}$/i.test(v.color)||!Number.isFinite(v.opacity)||v.opacity<0||v.opacity>1||typeof v.visible!=='boolean'||!['uniform','source','height','change','metric'].includes(v.colorMode)||!string(v.sourceFilter,500)||!Number.isFinite(v.minArea)||v.minArea<0||v.minArea>1e12||!(v.heightField===null||string(v.heightField,200)))fail('A saved layer has invalid display settings.');
@@ -44,7 +56,7 @@
     if(!object(p)||p.format!=='USBF map'||![1,2].includes(p.version))fail('Choose a USBF map file saved by this website.');
     if(p.dataPolicy!==undefined&&!['latest','pinned'].includes(p.dataPolicy))fail('The project data policy is invalid.');
     if(p.projectInfo!==undefined){const i=p.projectInfo;if(!object(i)||!/^([a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12})$/i.test(i.id)||!Number.isSafeInteger(i.revision)||i.revision<0||!string(i.createdAt,40)||!Number.isFinite(Date.parse(i.createdAt)))fail('The project identity or revision is invalid.');if(i.draft!==undefined&&typeof i.draft!=='boolean')fail('The project identity or revision is invalid.');if(i.origin!==undefined&&(!object(i.origin)||!string(i.origin.id,80)||!Number.isSafeInteger(i.origin.revision)||i.origin.revision<0))fail('The project source revision is invalid.');}
-    if(p.presentation!==undefined){if(!object(p.presentation)||Object.keys(p.presentation).some(k=>!['legendVisible','layout','interface','guideState','outcomes'].includes(k))||typeof p.presentation.legendVisible!=='boolean')fail('The project map layout is invalid.');layout(p.presentation.layout);if(p.presentation.interface!==undefined)interfaceState(p.presentation.interface);}
+    if(p.presentation!==undefined){if(!object(p.presentation)||Object.keys(p.presentation).some(k=>!['legendVisible','layout','interface','guideState','outcomes','bookmarks'].includes(k))||typeof p.presentation.legendVisible!=='boolean')fail('The project map layout is invalid.');layout(p.presentation.layout);if(p.presentation.interface!==undefined)interfaceState(p.presentation.interface);if(p.presentation.bookmarks!==undefined)mapBookmarks(p.presentation.bookmarks);}
     if(!string(p.name,120)||!string(p.place,200)||!object(p.view)||!Array.isArray(p.view.center)||p.view.center.length!==2||!p.view.center.every(Number.isFinite)||Math.abs(p.view.center[0])>180||Math.abs(p.view.center[1])>85.05113||!Number.isFinite(p.view.zoom)||p.view.zoom<2||p.view.zoom>22||!Number.isFinite(p.view.pitch)||p.view.pitch<0||p.view.pitch>60||!Number.isFinite(p.view.bearing)||Math.abs(p.view.bearing)>360||typeof p.view.view3d!=='boolean'||!basemapIDs.includes(p.view.basemap)||!string(p.view.crs,4000))fail('This map file has an invalid map position or coordinate system.');
     if(p.view.basemap==='custom')customBasemap(p.view.customBasemap);else if(p.view.customBasemap!==undefined)fail('A custom basemap must be selected to store its connection.');
     if(!Array.isArray(p.layers)||p.layers.length>limits.layers||!Array.isArray(p.assets)||p.assets.length>60||!Array.isArray(p.models)||p.models.length>limits.models||!Array.isArray(p.order)||p.order.length>200)fail('This map file contains too many layers or files.');

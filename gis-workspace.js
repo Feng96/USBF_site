@@ -80,17 +80,48 @@
   }catch(error){if(taskId)await root.PortalTasks.failBrowser(taskId,error);$('[data-gis-progress]').textContent=error.message||'The operation failed.';}
   finally{busy=false;dialog.querySelectorAll('input,select,button[type=submit]').forEach(el=>el.disabled=false);$('[data-gis-cancel]').hidden=true;update();}
  }
- async function selectedLayer(remaining=false){
-  const l=active();if(l?.cfg.nativeSource)return root.PortalNativeResults.newLayer(l,{inverse:remaining});
-  const selected=root.PortalGISSelection.features(l);if(!selected.length)throw Error('Select original records first.');
+ function nativeSelectionBounds(l,selection=root.PortalNativeResults?.selection(l)){
+  const b=selection?.bounds;
+  if(!root.PortalNativeResults?.supported(l)||!selection?.selectionId||!selection.count)return null;
+  if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite))return null;
+  return b[0]>=-180&&b[2]<=180&&b[1]>=-90&&b[3]<=90&&b[0]<=b[2]&&b[1]<=b[3]?b:null;
+ }
+ function refreshZoomAction(){
+  const button=$('[data-gis-action="zoom-selection"]'),l=root.PortalLayers?.active;if(!button)return;
+  let reason='';
+  if(l?.cfg.nativeSource){
+   if(!nativeSelectionBounds(l))reason='The local engine has no verified map extent for this selection.';
+  }else if(!l||!root.PortalGISSelection?.count(l))reason='Select original records first.';
+  else if(!root.PortalGISSelection.features(l).some(f=>f.geometry))reason='The selected records have no map geometry.';
+  button.disabled=!!reason;button.title=reason?(root.PortalI18n?.t(reason)||reason):'';
+ }
+ function zoomSelection(l,{records,nativeSelection}={}){
+  if(!l||root.PortalLayers.layers.get(l.id)!==l)throw Error('Choose a layer first.');
+  let bounds;
+  if(l.cfg.nativeSource){
+   bounds=nativeSelectionBounds(l,nativeSelection);
+   if(!bounds)throw Error('The local engine has no verified map extent for this selection.');
+  }else{
+   const selected=records||root.PortalGISSelection.features(l);
+   if(!selected.length)throw Error('Select original records first.');
+   bounds=root.PortalGISCore.extent(selected);
+   if(!bounds.every(Number.isFinite))throw Error('The selected records have no map geometry.');
+  }
+  if(!l.visible)root.PortalLayers.setStyle(l.id,{visible:true});
+  if(root.PortalLayers.active!==l)root.PortalLayers.selectLayer(l.id);
+  return root.PortalLayers.fitFeatureBounds(bounds);
+ }
+ async function selectedLayer(remaining=false,l=active(),records){
+  if(l?.cfg.nativeSource)return root.PortalNativeResults.newLayer(l,{inverse:remaining});
+  const selected=records||root.PortalGISSelection.features(l);if(!selected.length)throw Error('Select original records first.');
   let snapshot;
-  if(remaining){
-   const excluded=new Set(selected),items=l.data.features.filter(f=>!excluded.has(f));
+  if(remaining||records){
+   const excluded=remaining?new Set(selected):null,items=excluded?l.data.features.filter(f=>!excluded.has(f)):selected;
    if(!items.length)throw Error('No matching records. No output layer was added.');
    if(items.length>root.PortalGISCore.limits.records)throw Error('This operation exceeds 20,000 records. Choose a smaller input.');
    snapshot=await root.PortalGISCore.capture(l,{selected:items});
-   const contract=root.PortalDataWorkspace.inputContract(l,'unselected',items);
-   snapshot.provenance={...snapshot.provenance,capturedAt:contract.createdAt,scope:'unselected-original-records',scopeLabel:'Unselected original records',featureCount:items.length,vertexCount:items.reduce((n,f)=>n+root.PortalAnalysisData.vertices(f.geometry),0),inputContract:contract};
+   const contract=root.PortalDataWorkspace.inputContract(l,remaining?'unselected':'selection',items);
+   snapshot.provenance={...snapshot.provenance,capturedAt:contract.createdAt,scope:remaining?'unselected-original-records':'selected-original-records',scopeLabel:remaining?'Unselected original records':'Selected original records',featureCount:items.length,vertexCount:items.reduce((n,f)=>n+root.PortalAnalysisData.vertices(f.geometry),0),inputContract:contract};
   }else snapshot=await root.PortalDataWorkspace.capture(l,{mode:'selection'});
   const result=root.PortalGISCore.result(snapshot.features,[snapshot],remaining?'extract-unselected':'selected-to-layer');const next=await add(result,l.cfg.name+(remaining?' · unselected':' · selected'));root.PortalInventory.openTable(next.id,{scope:'loaded'});return next;
  }
@@ -101,12 +132,12 @@
   queryDialog.querySelector('form').onsubmit=e=>{e.preventDefault();try{if(root.PortalLayers.layers.get(l.id)!==l)throw Error('The layer changed. Open the tool again.');const field=queryDialog.querySelector('[data-query-field]').value,op=queryDialog.querySelector('[data-query-op]').value,value=queryDialog.querySelector('[data-query-value]').value,items=l.data.features.filter(f=>root.PortalGISCore.compare(Object.hasOwn(f.properties||{},field)?f.properties[field]:undefined,op,value));root.PortalGISSelection.set(l,items,queryDialog.querySelector('[data-query-mode]').value);queryDialog.querySelector('[data-query-message]').textContent=items.length.toLocaleString()+' matching records';}catch(error){queryDialog.querySelector('[data-query-message]').textContent=error.message;}};if(!queryDialog.open)queryDialog.showModal();
  }
  async function layerAction(action){const result=await root.PortalLayerActions.run(action,active());if(action==='duplicate-layer'&&result)lastResult=result.id;return result;}
- async function action(name){closeMenus();try{
+ async function action(name,{layer=active(),records}={}){closeMenus();try{
+  if(name==='zoom-selection')return zoomSelection(layer,{records});
   if(root.PortalLayerActions&&['zoom-layer','rename-layer','duplicate-layer','extent-layer','layer-up','layer-down','remove-layer','table','load-range','processing'].includes(name)){const result=await root.PortalLayerActions.run(name,active());if(name==='duplicate-layer'&&result)lastResult=result.id;return result;}
-  const nativeLayer=active();if(nativeLayer?.cfg.nativeSource){if(name==='select-location'){root.PortalGISSelection.start('polygon');return;}if(name==='selection-table')return await root.PortalTasks.openNativeTable(nativeLayer,{selectedOnly:true});if(name==='export-selected-geojson'||name==='export-selected-csv'){const selected=root.PortalNativeResults.selection(nativeLayer);if(!selected?.count)throw Error('Select records in the complete native result first.');return await root.PortalNativeEngine.download(nativeLayer.cfg.nativeSource.jobId,name.endsWith('csv')?'csv':'geojson',{selectionId:selected.selectionId});}if(name==='select-all'||name==='invert-selection')return await root.PortalNativeResults.select(nativeLayer,{mode:name==='select-all'?'replace':'invert',...(name==='select-all'?{query:{}}:{})});if(name==='zoom-selection'){const b=root.PortalNativeResults.selection(nativeLayer)?.bounds;if(!b)throw Error('Select records in the complete native result first.');root.portal.map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:50,maxZoom:18,duration:0});return;}}
-  if(name==='processing')return open();if(labels[name])return open(name);if(name==='attribute-select')return attributeQuery();if(name==='selected-new')return await selectedLayer();if(name==='unselected-new')return await selectedLayer(true);
-  const l=active();if(['selection-table','export-selected-geojson','export-selected-csv'].includes(name)){if(!l||!root.PortalGISSelection.features(l).length)throw Error('Select original records first.');if(name==='selection-table')return root.PortalInventory.openTable(l.id,{scope:'loaded',selectedOnly:true});return root.PortalInventory.exportSelection(l,name==='export-selected-csv'?'csv':'geojson');}
-  if(name==='zoom-selection'){const f=root.PortalGISSelection.features(l);if(!f.length)throw Error('Select original records first.');const b=root.turf.bbox(root.turf.featureCollection(f));root.portal.map.fitBounds([[b[0],b[1]],[b[2],b[3]]],{padding:50,maxZoom:18,duration:0});return;}
+  const nativeLayer=layer;if(nativeLayer?.cfg.nativeSource){if(name==='select-location'){root.PortalGISSelection.start('polygon');return;}if(name==='selection-table')return await root.PortalTasks.openNativeTable(nativeLayer,{selectedOnly:true});if(name==='export-selected-geojson'||name==='export-selected-csv'){const selected=root.PortalNativeResults.selection(nativeLayer);if(!selected?.count)throw Error('Select records in the complete native result first.');return await root.PortalNativeEngine.download(nativeLayer.cfg.nativeSource.jobId,name.endsWith('csv')?'csv':'geojson',{selectionId:selected.selectionId});}if(name==='select-all'||name==='invert-selection')return await root.PortalNativeResults.select(nativeLayer,{mode:name==='select-all'?'replace':'invert',...(name==='select-all'?{query:{}}:{})});}
+  if(name==='processing')return open();if(labels[name])return open(name);if(name==='attribute-select')return attributeQuery();if(name==='selected-new')return await selectedLayer(false,layer,records);if(name==='unselected-new')return await selectedLayer(true,layer);
+  const l=layer;if(['selection-table','export-selected-geojson','export-selected-csv'].includes(name)){if(!l||!(records||root.PortalGISSelection.features(l)).length)throw Error('Select original records first.');if(name==='selection-table')return root.PortalInventory.openTable(l.id,{scope:'loaded',selectedOnly:true});return root.PortalInventory.exportSelection(l,name==='export-selected-csv'?'csv':'geojson',records);}
   if(name==='clear-selection'){root.PortalGISSelection.clear();return;}if(name==='select-all'||name==='invert-selection'){if(!l||l.cfg.nativeSource||!root.PortalInventory.tableData.supportsLoaded(l))throw Error('Load an original analysis layer first.');root.PortalGISSelection.set(l,name==='select-all'?l.data.features:l.data.features.filter(f=>!root.PortalGISSelection.has(l,f)),'replace');return;}
   if(name==='undo-result'){if(lastResult&&root.PortalLayers.layers.has(lastResult)){root.PortalLayers.remove(lastResult);lastResult=null;}return;}
   if(name==='load-range'){root.PortalDataWorkspace.open({layer:l});return;}if(name==='table'){if(l&&(l.cfg.nativeSource||root.PortalInventory.tableData.supportsLoaded(l)))root.PortalInventory.openTable(l.id,{scope:'loaded'});else root.PortalInventory.toggleTable();return;}
@@ -114,5 +145,7 @@
  }catch(error){notify(error.message||String(error));}}
  document.addEventListener('click',event=>{const select=event.target.closest('[data-gis-select]'),b=event.target.closest('[data-gis-action]');if(select){closeMenus();root.PortalGISSelection.start(select.dataset.gisSelect);}if(b)action(b.dataset.gisAction);});
  document.addEventListener('portal-bulk-selection-changed',()=>{if(dialog?.open)reviewInputs();});document.addEventListener('portal-data-context-changed',()=>{if(dialog?.open)reviewInputs();});document.addEventListener('portal-language-changed',()=>{if(dialog?.open)reviewInputs();});
- root.PortalGIS={add,open,run,action,selectedLayer,labels,setInputMode:mode=>{if(dialog){$('[data-gis-input-scope]').value=mode;update();}},get busy(){return busy;}};
+ for(const event of ['portal-ready','portal-bulk-selection-changed','portal-native-engine-changed','portal-language-changed'])document.addEventListener(event,refreshZoomAction);
+ if(root.portal?.ready)refreshZoomAction();
+ root.PortalGIS={add,open,run,action,selectedLayer,zoomSelection,nativeSelectionBounds,labels,setInputMode:mode=>{if(dialog){$('[data-gis-input-scope]').value=mode;update();}},get busy(){return busy;}};
 })(globalThis);

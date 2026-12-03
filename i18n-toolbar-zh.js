@@ -51,3 +51,28 @@ Object.assign(window.PortalTranslations['zh-CN'],Object.fromEntries([
  'Common panels|常用面板',
  'Customize interface|自定义界面'
 ].map(row=>{const i=row.indexOf('|');return [row.slice(0,i),row.slice(i+1)];})));
+Object.assign(window.PortalTranslations['zh-CN'], {
+ 'Return to a view':'返回浏览过的位置',
+ 'Previous map view':'上一个地图视图',
+ 'Next map view':'下一个地图视图',
+ 'Project bookmarks':'项目地点书签',
+ 'Name a map view to return to its location, zoom and angle. Save the Project to keep your bookmarks.':'给地图视图命名，即可回到相同的位置、缩放级别和角度。保存项目即可保留书签。',
+ 'Bookmark name':'书签名称',
+ 'Bookmark current view':'保存当前位置',
+ 'Replace the saved view with the current map view':'用当前地图视图更新书签位置',
+ 'Cancel edit':'取消编辑',
+ 'Edit':'编辑',
+ 'Save changes':'保存修改',
+ 'Save Project…':'保存项目…',
+ 'Undo removal':'撤销移除',
+ 'Bookmark restored.':'书签已恢复。',
+ 'Edit bookmark':'编辑书签',
+ 'Remove bookmark':'移除书签',
+ 'No bookmarks in this Project yet.':'此项目还没有地点书签。',
+ 'Enter a name for this view.':'请为此地图视图输入名称。',
+ 'A bookmark already has that name. Choose another name.':'已有同名书签，请换一个名称。',
+ 'This Project has reached its bookmark limit.':'此项目已达到地点书签数量上限。',
+ 'Bookmark saved in the open map. Save the Project to keep it.':'已将书签加入当前地图。保存项目即可保留。',
+ 'Bookmark removed from the open map.':'已从当前地图移除书签。',
+ 'The saved Project bookmarks are invalid.':'项目文件中的地点书签无效。'
+});

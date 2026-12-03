@@ -22,6 +22,7 @@
       models: root.PortalLocalModels?.serializeModelEntries() || [],
       research: root.PortalModels?.enabled && PortalModels.current ? { id: PortalModels.current.id, method: PortalModels.method, edges: $('#model-edges').checked, roof: $('#model-roof-only').checked, visible: $('#model-visible').checked } : null,
       guideState: root.PortalTaskGuides?.signature?.()||null, outcomes:root.PortalWorkspaceActivity?.signature?.()||null,
+      bookmarks: root.PortalMapViews?.serialize() || [],
       legend: document.body.classList.contains('legend-visible'), layout: PortalComposer.projectOptions(), dataPolicy: root.PortalProject?.getDataPolicy?.() || 'latest'
     });
   }

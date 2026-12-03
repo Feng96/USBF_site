@@ -105,8 +105,8 @@
   }
   function updateFreshness(){
     if(!dialog)return;
-    const changed=!!snapshot&&binding!==inputBinding();$('changed').hidden=!changed;
-    if(changed)$('changed').textContent='The input records or saved study area changed. Prepare a fresh snapshot before using the result.';
+    const changed=!!(snapshot||summary?.kind==='count')&&binding!==inputBinding();$('changed').hidden=!changed;
+    if(changed)$('changed').textContent=summary?.kind==='count'?'The input changed. Count the records again.':'The input records or saved study area changed. Prepare a fresh snapshot before using the result.';
   }
   function setBusy(on){
     busy=on;dialog.setAttribute('aria-busy',String(on));
@@ -178,12 +178,13 @@
     scopeReviewController?.abort();
     const revision=++scopeReview,review=$('input-review');if(native(l)){const state=root.PortalNativeEngine.status(),count=$('scope').value==='selection'?root.PortalNativeResults.count(l):nativeSchemas.get(l)?.records??l.cfg.nativeSource.recordCount;review.textContent=l.cfg.name+' · '+(l.cfg.nativeSource.format||'GeoParquet')+'\n'+root.PortalI18n.t(D.recordLabel($('scope').value))+' · '+($('scope').value==='area'?root.PortalI18n.t('The saved area count is calculated when preparing input.'):Number(count||0).toLocaleString('en-US')+' '+root.PortalI18n.t('input records'))+'\n'+root.PortalI18n.t(state.connected?'Complete local data · original values are retained':'Connect the workspace containing the full native result.');return;}if(!D.ready(l)){review.textContent='Create a fixed analysis workset in Data & scope first.';return;}
     scopeReviewController=new AbortController();review.textContent=ui('Counting input records…');
-    D.records(l,$('scope').value,{signal:scopeReviewController.signal}).then(items=>{if(revision===scopeReview)review.textContent=l.cfg.name+' · '+D.describe(l).format+'\n'+root.PortalI18n.t(D.recordLabel($('scope').value))+' · '+items.length.toLocaleString('en-US')+' '+root.PortalI18n.t('input records')+'\n'+root.PortalI18n.t(D.coverage(l));}).catch(e=>{if(revision===scopeReview)review.textContent=e.message;});
+    A().countRecords(l,$('scope').value,{signal:scopeReviewController.signal}).then(count=>{if(revision===scopeReview)review.textContent=l.cfg.name+' · '+D.describe(l).format+'\n'+root.PortalI18n.t(D.recordLabel($('scope').value))+' · '+count.toLocaleString('en-US')+' '+root.PortalI18n.t('input records')+'\n'+root.PortalI18n.t(D.coverage(l));}).catch(e=>{if(revision===scopeReview)review.textContent=e.message;});
   }
   function updateButtons(){
     if(!dialog||busy)return;
     updateRepairs();
     const can=available(),c=A().capabilities(layer());
+    $('count').disabled=!can;
     $('run-stats').disabled=!can||native(layer())||!$('numeric-field').value;$('run-groups').disabled=!can||native(layer())||!$('group-field').value;
     $('run-geometry').disabled=!can||native(layer())||!c.geometryAnalysis;$('run-chart').disabled=!can||!$('chart-field').value;
     $('run-spatial').disabled=!can||native(layer())||!c.geometryAnalysis;$('snapshot-download').disabled=!snapshot;
@@ -195,6 +196,10 @@
     tab=['analysis','spatial'].includes(name)?'spatial':['chart','charts'].includes(name)?'chart':'stats';
     dialog.querySelectorAll('[data-analysis-tab]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.analysisTab===tab));b.tabIndex=b.dataset.analysisTab===tab?0:-1;});
     ['stats','chart','spatial'].forEach(t=>$('panel-'+t).hidden=t!==tab);
+    $('count').hidden=tab!=='stats';
+    $('count').disabled=busy||!available();
+    $('capture').textContent=tab==='stats'?'Calculate detailed statistics':'Prepare input snapshot';
+    root.PortalI18n?.refresh($('capture'));
   }
   function renderSnapshot(){
     const p=snapshot.provenance,word=featureWord(),count=p.fragmentCount!==undefined?fmt(p.fragmentCount,0)+' display '+(p.fragmentCount===1?'sample':'samples'):fmt(p.featureCount,0)+' '+(p.featureCount===1?word.replace(/s$/,''):word);
@@ -233,6 +238,26 @@
     inputOrigins.set(captured,{projectId,layerId:l.id,sourceData,nativeSource,areaData,mode:root.PortalDataWorkspace.normalize($('scope').value),selectionId:captured.nativeInput?.selectionId||null});const own=currentJob(signal);if(binding!==start)clearProducts();own.snapshot=captured;own.binding=start;snapshot=captured;binding=start;renderSnapshot();return captured;
   }
   function metric(value,label,detail=''){return '<div class="analysis-metric"><strong>'+esc(value)+'</strong><span>'+esc(label)+'</span>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div>';}
+  async function countRecords(signal){
+    const l=layer(),mode=root.PortalDataWorkspace.normalize($('scope').value),start=inputBinding();
+    const count=await A().countRecords(l,mode,{signal});
+    currentJob(signal);
+    if(start!==inputBinding())throw aborted();
+    // A count carries no geometry snapshot. Keep previous geometry only for the same input.
+    if(snapshot&&binding!==start){
+      snapshot=null;clearProducts();$('snapshot').hidden=true;
+    }
+    const area=mode==='area'?root.PortalDataWorkspace.area():null;
+    const scope=ui(root.PortalDataWorkspace.recordLabel(mode))+(area?' · '+area.cfg.name:'');
+    const coverage=root.PortalDataWorkspace.coverage(l);
+    const licenses=l.data?.provenance?.licenses||l.cfg.license||'';
+    const provenance={name:l.cfg.name,scopeLabel:scope,capturedAt:new Date().toISOString(),licenses,coverage};
+    binding=start;lastStats=null;summary={kind:'count',records:count,provenance};
+    $('stats-result').textContent='';$('geometry-result').textContent='';
+    $('overview').innerHTML=metric(fmt(count,0),ui('Input records'),scope);
+    $('overview-note').textContent=ui(coverage);
+    root.PortalWorkspaceActivity?.recordSummary({layerId:l.id,mode,summary:{records:count},coverage});
+  }
   async function renderOverview(signal){
     const data=inputFor(signal),result=await A().overview(data,{signal,onProgress:progress});currentJob(signal);summary=result;
     if(summary.kind==='display-preview'){$('overview').innerHTML='<p class="analysis-note" data-i18n>These samples can describe displayed fields. They cannot give a building count or footprint area.</p>';return;}
@@ -343,7 +368,8 @@
   }
   function statsDownload(){
     const s=lastStats,p=s?.provenance||summary?.provenance;if(!p)return;let rows;
-    if(!s||s.automatic&&summary&&summary.kind!=='display-preview')rows=[['measure','value'],[summary.kind==='buildings'?'buildings':'features',summary.records],['with_height',summary.height?.valid],['without_usable_height',summary.height?.missing],['average_height_m',summary.height?.mean],['median_height_m',summary.height?.median],['polygon_area_m2',summary.area?.sum]];
+    if(!s&&summary?.kind==='count')rows=[['measure','value'],['records',summary.records],['source_coverage',p.coverage]];
+    else if(!s||s.automatic&&summary&&summary.kind!=='display-preview')rows=[['measure','value'],[summary.kind==='buildings'?'buildings':'features',summary.records],['with_height',summary.height?.valid],['without_usable_height',summary.height?.missing],['average_height_m',summary.height?.mean],['median_height_m',summary.height?.median],['polygon_area_m2',summary.area?.sum]];
     else rows=s.kind==='numeric'?[['measure','value'],...Object.entries(s.summary)]:s.kind==='groups'?[['category','count'],...s.rows.map(r=>[r.label,r.count])]:[['measure','value'],...Object.entries(s.result.area_m2).map(([k,v])=>['area_m2_'+k,v]),...Object.entries(s.result.length_m).map(([k,v])=>['length_m_'+k,v])];
     rows=rows.map((r,i)=>r.concat(i===0?['source','area','data_time','licenses']:[p.name,p.scopeLabel,p.capturedAt,p.licenses]));save('building-statistics.csv',csv(rows),'text/csv;charset=utf-8');
   }
@@ -380,7 +406,7 @@
     dialog.innerHTML=[
       '<header class="analysis-header"><h2 id="analysis-title" data-i18n>Statistics and analysis</h2><button type="button" class="analysis-close" data-analysis-close aria-label="Close" data-i18n-aria-label>×</button></header>',
       '<div class="analysis-tabs" role="tablist" aria-label="Data tools" data-i18n-aria-label><button type="button" role="tab" id="analysis-tab-stats" data-analysis-tab="stats" aria-controls="analysis-panel-stats" data-i18n>Statistics</button><button type="button" role="tab" id="analysis-tab-spatial" data-analysis-tab="spatial" aria-controls="analysis-panel-spatial" data-i18n>Spatial tools</button><button type="button" role="tab" id="analysis-tab-chart" data-analysis-tab="chart" aria-controls="analysis-panel-chart" data-i18n>Charts</button></div>',
-      '<div class="analysis-body"><section class="analysis-inputs"><div class="analysis-grid"><label data-i18n>Dataset<select id="analysis-layer"></select></label><label data-i18n>Input records<select id="analysis-scope"></select></label><label id="analysis-study-wrap" hidden data-i18n>Study area<select id="analysis-study-area"></select></label></div><p id="analysis-study-note" class="analysis-note" hidden data-i18n>Whole buildings touching or overlapping this area are included. Outlines are kept intact.</p><div id="analysis-input-review" class="input-scope-review" aria-live="polite"></div><div id="analysis-purpose"></div><p id="analysis-source-note" class="analysis-note" data-i18n-system></p><div class="analysis-input-actions"><button type="button" id="analysis-capture" class="analysis-text-button" data-i18n>Prepare input snapshot</button><button type="button" id="analysis-original-data" hidden data-i18n-system>Open original building data</button></div><details id="analysis-tile-preview" hidden><summary data-i18n>Preview displayed fields</summary><label id="analysis-tile-optin-wrap" class="analysis-optin"><input id="analysis-tile-optin" type="checkbox" data-i18n> Use map display samples. These can contain parts of the same building.</label></details></section>',
+      '<div class="analysis-body"><section class="analysis-inputs"><div class="analysis-grid"><label data-i18n>Dataset<select id="analysis-layer"></select></label><label data-i18n>Input records<select id="analysis-scope"></select></label><label id="analysis-study-wrap" hidden data-i18n>Study area<select id="analysis-study-area"></select></label></div><p id="analysis-study-note" class="analysis-note" hidden data-i18n>Whole buildings touching or overlapping this area are included. Outlines are kept intact.</p><div id="analysis-input-review" class="input-scope-review" aria-live="polite"></div><div id="analysis-purpose"></div><p id="analysis-source-note" class="analysis-note" data-i18n-system></p><div class="analysis-input-actions"><button type="button" id="analysis-count" class="analysis-text-button" data-i18n>Count records</button><button type="button" id="analysis-capture" class="analysis-text-button" data-i18n>Prepare input snapshot</button><button type="button" id="analysis-original-data" hidden data-i18n-system>Open original building data</button></div><details id="analysis-tile-preview" hidden><summary data-i18n>Preview displayed fields</summary><label id="analysis-tile-optin-wrap" class="analysis-optin"><input id="analysis-tile-optin" type="checkbox" data-i18n> Use map display samples. These can contain parts of the same building.</label></details></section>',
       '<p id="analysis-message" class="analysis-message" role="status" aria-live="polite" hidden data-i18n-system></p><button type="button" id="analysis-cancel" data-analysis-cancel hidden data-i18n>Cancel</button><button type="button" id="analysis-return-map" class="analysis-text-button" hidden data-i18n>Return to map</button>',
       '<section id="analysis-scope-repairs" class="analysis-scope-repairs" hidden><p id="analysis-repair-hint"></p><div class="analysis-actions"><button type="button" id="analysis-repair-area"></button><button type="button" id="analysis-repair-selection"></button><button type="button" id="analysis-repair-edit" data-i18n>Choose or draw a study area</button><button type="button" id="analysis-repair-box" data-i18n>Box-select records on the map</button><button type="button" id="analysis-repair-native"></button></div></section>',
       '<p id="analysis-changed" class="analysis-warning" hidden data-i18n-system></p>',
@@ -397,6 +423,7 @@
     $('scope').onchange=()=>{clearSnapshot();updateScope();populateFields();remember();autoPending=false;};
     $('study-area').onchange=()=>{clearSnapshot();populateFields();autoPending=false;};
     $('tile-optin').onchange=()=>{clearSnapshot();updateScope();populateFields();};
+    $('count').onclick=()=>job(countRecords);
     $('capture').onclick=()=>job(tab==='stats'?refreshStatistics:prepare);
     $('repair-area').onclick=()=>chooseScope('area');$('repair-selection').onclick=()=>chooseScope('selection');
     $('repair-edit').onclick=()=>startHandoff('area');$('repair-box').onclick=()=>startHandoff('selection');

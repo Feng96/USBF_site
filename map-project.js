@@ -46,6 +46,8 @@
       p.layers.push(entry);
     }
     if(options.workspaceState!==false&&!root.PortalReadOnlyMode){
+      const bookmarks=root.PortalMapViews?.serialize();
+      if(bookmarks?.length)p.presentation.bookmarks=bookmarks;
       if(root.PortalTaskGuides?.serialize)p.presentation.guideState=root.PortalTaskGuides.serialize({layerKeys});
       if(root.PortalWorkspaceActivity?.serialize)p.presentation.outcomes=root.PortalWorkspaceActivity.serialize({layerKeys});
     }
@@ -91,6 +93,7 @@
   async function restore(prepared,options={}){
     const {project:p,files}=prepared,oldRows=Array.from(PortalLayers.layers.values()),oldIDs=new Set(oldRows.map(l=>l.id)),previous={view:state(),basemap:root.PortalBasemaps?.current(),active:PortalLayers.active?.id,place:$('#map-place-name').textContent,name:$('#workspace-document').textContent,research:currentResearch()},added=new Map(),token=++serial;
     document.querySelectorAll('dialog[open]').forEach(d=>{if(d.id!=='map-project-dialog')d.close();});portal.cancelPlaceSearch?.();root.PortalLoD1?.cancel?.({clear:true});root.PortalLocalModels?.cancelPending?.();root.PortalImport?.cancelPending?.();root.PortalLayers.invalidatePending?.();for(const l of oldRows)l.cancelAnalysis?.();await root.PortalAnalysis?.cancel({clear:true});root.PortalDraw?.cancel();root.PortalExplorer?.clearLocation();portal.clearSelection();PortalLayers.clearExternalSelection();root.PortalModels?.hide();
+    root.PortalMapViews?.suspendHistory(true);
     try{
       await setView(p.view,files);
       for(const e of p.layers){setMessage('Opening '+e.name+'…');let l;try{l=await addEntry(e,files,token);}catch(error){error.restoreImportType=e.kind==='raster'?e.import.type:null;error.restoreLayer=e.name;throw error;}added.set(e.key,l);root.PortalDraw?.restoreLayerLabels?.(l);}
@@ -109,10 +112,11 @@
       for(const l of Array.from(PortalLayers.layers.values()))if(!oldIDs.has(l.id))PortalLayers.remove(l.id);
       await setView(previous.view,undefined,previous.basemap?.file);if(previous.active&&PortalLayers.layers.has(previous.active))PortalLayers.selectLayer(previous.active);$('#map-place-name').textContent=previous.place;$('#workspace-document').textContent=previous.name;
       await showResearch(previous.research);await setView(previous.view,undefined,undefined,false);throw err;
-    }
+    }finally{root.PortalMapViews?.suspendHistory(false);}
   }
   async function restoreWorkspaceState(value,options={}){
     const presentation=value?.presentation||{},layersByKey=value?.layersByKey||new Map(),context={layersByKey,projectId:options.projectId||root.PortalProjects?.current?.id||null},warnings=[];
+    root.PortalMapViews?.restore(presentation.bookmarks);
     for(const [module,data,label]of [[root.PortalWorkspaceActivity,presentation.outcomes,'Saved results'],[root.PortalTaskGuides,presentation.guideState,'Guide progress']]){
       if(!module?.restore)continue;try{await module.restore(data,context);}catch(error){warnings.push(label+' could not be restored. Review the input again.');try{await module.restore(undefined,context);}catch(_){}}
     }

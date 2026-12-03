@@ -48,6 +48,9 @@ Choose an area or import a file|选择研究区域或导入文件
 Choose another task|选择其他任务
 Current step|当前步骤
 Count complete.|记录统计已完成。
+Calculate detailed statistics|计算详细统计
+The input changed. Count the records again.|输入范围已变化，请重新统计记录数。
+The local engine returned an invalid record count.|本地引擎返回的记录数无效。
 See all steps|查看所有步骤
 Task inputs|本任务使用的输入
 About this step|了解此步骤

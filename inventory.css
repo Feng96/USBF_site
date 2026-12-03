@@ -70,3 +70,9 @@
 .inventory-preview-note{margin:0;padding:7px 13px;border-bottom:1px solid #d7e5ec;background:#f1f7fa;color:#385c6c;font-size:11px;line-height:1.5;flex-shrink:0}
 .inventory-display-filter-note{font-size:10px;line-height:1.6;color:#667c6b;padding:8px;border:1px solid #d6e2d8;border-radius:4px;background:#f6faf6}
 @media(max-width:700px){.attribute-table #table-mode-title{font-size:10px}.attribute-table #table-layer-name{max-width:95px;font-size:10px}.inventory-preview-note{font-size:10px;padding:6px 9px}.attribute-table .table-header>div{gap:6px}.attribute-table .table-header{padding-left:9px;padding-right:9px}}
+
+.attribute-table #table-selection-actions>summary{color:#533772}
+.table-selection-menu{position:absolute;left:0;bottom:calc(100% + 5px);display:grid;min-width:165px;padding:4px;background:#fff;border:1px solid #cad6c9;border-radius:5px;box-shadow:0 5px 18px #273f2e26;z-index:1300}
+.table-selection-menu button{padding:8px 10px;text-align:left;white-space:nowrap}
+.table-selection-menu button:hover,.table-selection-menu button:focus-visible{background:#f0f5ef}
+@media(max-width:700px){.table-selection-menu{left:auto;right:0}}

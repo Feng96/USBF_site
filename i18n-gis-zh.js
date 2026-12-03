@@ -37,7 +37,10 @@ Select by location|按位置选择
 Select by attribute|按属性选择
 Select all loaded records|选择全部已加载记录
 Invert selection|反选
+Selection|所选记录
 Zoom to selection|缩放至所选记录
+The local engine has no verified map extent for this selection.|本地引擎未提供这些选中记录的有效地图范围。
+The selected records have no map geometry.|所选记录没有可用于定位的地图几何。
 Export selected GeoJSON|导出所选记录 GeoJSON
 Export selected CSV|导出所选记录 CSV
 Selected records table|已选记录属性表
