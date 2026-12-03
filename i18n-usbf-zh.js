@@ -14,6 +14,18 @@ Original buildings load only when you analyze or download. Display tiles may be 
 Loading original building…|正在加载原始建筑…
 Loading original buildings…|正在加载原始建筑…
 Loading original building data…|正在加载原始建筑数据…
+Analysis records published|分析记录发布日期
+Map preview published|地图预览发布日期
+No published USBF files overlap this study area.|此研究区域未与任何已发布的 USBF 数据分块相交。
+This saved area exceeds the browser limit.|这个已保存区域的数据量超出了浏览器限制。
+The browser loaded part of the saved area. The table contains those records.|浏览器只加载了此研究区域的一部分。属性表中是已加载的记录。
+Use the local engine for this area|使用本地引擎处理此区域
+Review the local loading task for the same study area.|请确认同一研究区域的本地加载任务。
+The original records changed after the browser attempt. Review the publication date and plan the area again.|浏览器尝试加载后，原始记录已更新。请核对发布日期，然后重新规划此区域。
+Could not reach the USBF original records. Check your connection and try again.|无法连接 USBF 原始记录服务。请检查网络并重试。
+The provider replaced a file required by this pinned Project. Open its saved analysis layer, or use a new map to load current records.|数据提供方已替换此固定版本 Project 所需的文件。你可以打开 Project 中之前保存的分析图层，或新建地图加载当前记录。
+The provider is temporarily unavailable (HTTP 503). Retry this view or open Layer details for downloads.|数据服务暂时不可用（HTTP 503）。请重试当前视图，或在“图层详情”中打开数据提供方的下载页面。
+The provider is temporarily unavailable (HTTP 429). Retry this view or open Layer details for downloads.|数据服务暂时限制请求（HTTP 429）。请稍后重试，或在“图层详情”中打开数据提供方的下载页面。
 Original building data could not load.|原始建筑数据加载失败。
 Original data is taking too long. Choose a smaller area or try again.|原始数据加载超时。请选择更小的区域或重试。
 Select a USBF building first.|请先选择 USBF 建筑。

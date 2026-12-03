@@ -62,7 +62,22 @@
   function aborted(signal){if(signal?.aborted)throw new DOMException('View changed','AbortError');}
   async function json(url,signal,budget){
     aborted(signal);
-    const r=await fetch(url,{signal,credentials:'omit'});
+    const options={signal,credentials:'omit'};
+    let r=await fetch(url,options);
+    if(r.status===429||r.status===503){
+      const retryAfter=r.headers.get('Retry-After');
+      const delay=retryAfter===null?1000:/^\d+$/.test(retryAfter)?Number(retryAfter)*1000:Math.max(0,Date.parse(retryAfter)-Date.now());
+      if(delay<=3000){
+        await r.body?.cancel();
+        await new Promise((resolve,reject)=>{
+          const cancel=()=>{clearTimeout(timer);reject(new DOMException('View changed','AbortError'));};
+          const timer=setTimeout(()=>{signal?.removeEventListener('abort',cancel);resolve();},delay);
+          if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});
+        });
+        r=await fetch(url,options);
+      }
+      if(r.status===429||r.status===503)throw Error('The provider is temporarily unavailable (HTTP '+r.status+'). Retry this view or open Layer details for downloads.');
+    }
     if(!r.ok)throw Error('Source returned HTTP '+r.status+'.');
     const reader=r.body.getReader(),parts=[];
     while(true){
@@ -97,6 +112,12 @@
         const params={where:'1=1',geometry:JSON.stringify({xmin:b[0],ymin:b[1],xmax:b[2],ymax:b[3],spatialReference:{wkid:4326}}),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects'};
         const url=extra=>{const u=new URL(cfg.url+'/query');u.search=new URLSearchParams({...params,...extra});return u;};
         const match=await json(url({f:'json',returnIdsOnly:'true'}),controller.signal,budget);
+        // Some MapServer editions return null instead of [] for an empty area.
+        // Confirm with a count so an incomplete ID listing never looks complete.
+        if(match.objectIds===null&&typeof match.objectIdFieldName==='string'&&!match.exceededTransferLimit){
+          const count=await json(url({f:'json',returnCountOnly:'true'}),controller.signal,budget);
+          if(count.count===0)match.objectIds=[];
+        }
         if(!Array.isArray(match.objectIds)||match.exceededTransferLimit)throw Error('The provider could not list all matching buildings. Retry this view.');
         const ids=Array.from(new Set(match.objectIds));expected=ids.length;
         const selected=ids.slice(0,limits.features),batches=[];for(let i=0;i<selected.length;i+=500)batches.push(selected.slice(i,i+500));

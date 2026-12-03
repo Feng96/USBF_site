@@ -123,6 +123,15 @@ try{
   const indexedNear=await indexed.request('indexed-near',index.near.bounds,{tiles:[indexedTile]});assert(!indexedNear.error,indexedNear.error);same(indexedNear.data.features,index.near.features,'Verified geometry row-group pruning preserves every original intersecting feature');
   ok(indexedNear.networkBytes<first.networkBytes,'The real parser reads fewer byte ranges when a verified distant row group can be skipped');
   const indexedCrossing=await indexed.request('indexed-crossing',[-77.0751,38.9101,-77.0745,38.9105],{tiles:[indexedTile]});same(indexedCrossing.data.features,[courtyard],'Verified group bounds retain the large crossing geometry outside the former ownership-coordinate buffer');
+  const allCells=Buffer.alloc(2048,255).toString('base64');
+  const gridTile={...indexedTile,groupCoverage:indexedTile.rowGroups.map(g=>[g.rowEnd,g.geometry_bbox,allCells])};
+  const gridNear=await indexed.request('large-tile-two-phase',index.near.bounds,{tiles:[gridTile]});
+  assert(!gridNear.error,gridNear.error);same(gridNear.data.features,index.near.features,'Geometry-first group reads return every matching record, full attributes, polygon holes and MultiPolygons in source order');
+  const gridById=await indexed.request('large-tile-by-id',index.far.bounds,{featureId:courtyard.properties.usbf_id,tiles:[gridTile]});
+  assert(!gridById.error,gridById.error);same(gridById.data.features,[courtyard],'An explicit record ID uses the ID column and can find a feature even outside the query grid');
+  const mismatch={...gridTile,groupCoverage:[[3,gridTile.groupCoverage[0][1],allCells],gridTile.groupCoverage[1]]};
+  const rejectedGrid=await indexed.request('wrong-physical-grid',index.near.bounds,{tiles:[mismatch]});
+  ok(rejectedGrid.error?.includes('physical')||rejectedGrid.error?.includes('row groups'),'A coverage grid with different physical row boundaries fails before returning a partial result');
   const gap={...indexedTile,rowGroups:[indexedTile.rowGroups[0],{...indexedTile.rowGroups[1],rowStart:5}]},badGroup=await indexed.request('invalid-index-gap',index.near.bounds,{tiles:[gap]});ok(badGroup.error?.includes('row-group index')&&!badGroup.data,'A row-group index with an omitted original row range is rejected rather than silently losing buildings');
   console.log(JSON.stringify({passed:true,checks:checks.length,fixtureDirectory:directory,fixtureBytes:tile.bytes,rows:tile.rows,codec:index.codec,nearNetworkBytes:first.networkBytes,nearCacheHits:cached.cacheHits}));
 }catch(error){console.error(error.stack||error);process.exitCode=1;}

@@ -69,7 +69,7 @@ def physical_groups(connection, file, expected_rows):
     return result
 
 
-def index_groups(connection, file, source, certified, *, small_threshold=50000):
+def index_groups(connection, file, source, certified, *, small_threshold=50000, max_group_rows=None):
     rows = source["rows"]
     if rows <= small_threshold:
         groups = [] if rows == 0 else [{"rowStart": 0, "rowEnd": rows,
@@ -79,6 +79,9 @@ def index_groups(connection, file, source, certified, *, small_threshold=50000):
     if file_hash(file) != source["sha256"]:
         raise ValueError("An original shard no longer matches the saved SHA256: " + source["path"])
     partitions = physical_groups(connection, file, rows)
+    if max_group_rows:
+        partitions = [(i, min(i + max_group_rows, end))
+                      for start, end in partitions for i in range(start, end, max_group_rows)]
     columns = {name: kind for name, kind, *_ in connection.execute("DESCRIBE SELECT * FROM read_parquet(?)", [str(file)]).fetchall()}
     if "geometry" not in columns or "file_row_number" in columns:
         raise ValueError("The original source has no supported primary geometry or conflicts with the stable physical row identity.")

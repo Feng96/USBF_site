@@ -68,5 +68,18 @@
         "providerRealWorldCompleteness": null
       }
     }
+  ],
+  "analysisIndexes": [
+    {
+      "updated": "2026-11-24T03:46:47.315809Z",
+      "buildings": 150397074,
+      "tiles": 3522,
+      "sourceManifestSha256": "7195d8028e49332bbaf251c128da580065995dc415e0cc6c2f0491b8c41b5d4d",
+      "bounds": {
+        "url": "data/releases/spatial/bounds-6c2f8d42dd0f79cc.json",
+        "sha256": "6c2f8d42dd0f79cc91d5a6009fd4b6b18ae4906ccce59a7b6178d78ce0258dd2",
+        "bytes": 649947
+      }
+    }
   ]
 }

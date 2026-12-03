@@ -4,7 +4,7 @@
   const base='https://data.source.coop/opengeos/us-buildings/USBF_v1/';
   const manifestURL=base+'manifest.json',pollMs=5*60*1000;
   const columns=['usbf_id','source','id','state','cx','cy','height','gba_var','modified','modification_type','added_area_m2','removed_area_m2','hollow_cut','shape_changed','possible_small_FP','height_coverage_status','height_valid_fraction','height_missing','height_incomplete','inference_input_mode','update_date','footprint_license','height_license','source_generation','source_identity_basis','release_status','processing_status','is_gba_only','height_source','geometry_fallback','gba_region','region','var'];
-  const entry={id:'usbf-live',name:'USBF · U.S. Building Footprints',type:'viewport',driver:'usbf',releaseRef:{version:1,sourceId:'usbf-live',policy:'latest'},fields:[...columns,'height_m','country_iso'],heightField:'height_m',color:'#287f76',category:'Our USBF data',recommended:true,description:'Our U.S. building footprints and available heights. Browse the map, then load original data when you analyze or download an area.',scope:'Our data · CONUS48 + DC',provider:'USBF / opengeos',page:'https://source.coop/opengeos/us-buildings',license:'Per-record ODbL 1.0 / CC BY-NC 4.0 components',attribution:'USBF / opengeos; upstream GBA, OpenStreetMap, Microsoft and Google · per-component ODbL / CC BY-NC 4.0',bounds:[[-125,24],[-66,50]],minViewZoom:14,sourceNote:'Whole published polygons intersecting the saved boundary, including touching outlines; candidate parts use published file bounds whose completeness is not certified. height_m is a positive inherited GBA height; nDSM input coverage is separate. Original null flags and component licenses are retained.',links:[['Live release manifest',manifestURL],['Schema',base+'schema.json'],['Component licenses',base+'LICENSES.md']]};
+  const entry={id:'usbf-live',name:'USBF · U.S. Building Footprints',type:'viewport',driver:'usbf',releaseRef:{version:1,sourceId:'usbf-live',policy:'latest'},fields:[...columns,'height_m','country_iso'],heightField:'height_m',color:'#287f76',category:'Our USBF data',recommended:true,description:'Our U.S. building footprints and available heights. Browse the map, then load original data when you analyze or download an area.',scope:'Our data · CONUS48 + DC',provider:'USBF / opengeos',page:'https://source.coop/opengeos/us-buildings',license:'Per-record ODbL 1.0 / CC BY-NC 4.0 components',attribution:'USBF / opengeos; upstream GBA, OpenStreetMap, Microsoft and Google · per-component ODbL / CC BY-NC 4.0',bounds:[[-125,24],[-66,50]],minViewZoom:14,sourceNote:'Whole published polygons intersecting the saved boundary, including touching outlines. When a verified geometry index is available for a release, the saved boundary determines which source files and row groups to read. height_m is a positive inherited GBA height; nDSM input coverage is separate. Original null flags and component licenses are retained.',links:[['Live release manifest',manifestURL],['Schema',base+'schema.json'],['Component licenses',base+'LICENSES.md']]};
   const intersects=(a,b)=>a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
   const validBox=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<=b[2]&&b[1]<=b[3]&&b[0]>=-180&&b[2]<=180&&b[1]>=-90&&b[3]<=90;
   const empty=()=>({type:'FeatureCollection',features:[]});
@@ -36,6 +36,10 @@
       const response=await fetch(url,{cache:'no-store',credentials:'omit',signal});
       if(options.optional&&response.status===404)return null;
       if(!response.ok)throw Error('The source returned HTTP '+response.status+'.');
+      if(options.hash){
+        const bytes=await response.arrayBuffer();if(bytes.byteLength>20*1024*1024)throw Error('The publication index is too large.');
+        return {data:JSON.parse(new TextDecoder().decode(bytes)),sha256:await PortalReleases.digest(bytes)};
+      }
       const text=await response.text();if(text.length>20*1024*1024)throw Error('The publication index is too large.');
       return JSON.parse(text);
     }finally{clearTimeout(timer);}
@@ -47,7 +51,18 @@
     return {...data,url:url.href+'?v='+data.sha256,source_release:clone(release)};
   }
   async function getDisplay(signal){const url=new URL(displayManifestURL);url.searchParams.set('_check',Date.now());return parseDisplay(await readJSON(url,{signal,optional:true}));}
-  async function getPublication(signal){const url=new URL(manifestURL);url.searchParams.set('_check',Date.now());const manifest=parseManifest(await readJSON(url,{signal}));return globalThis.PortalReleases?.enrichManifest?PortalReleases.enrichManifest(manifest,{signal}):manifest;}
+  async function getPublication(signal){
+    const url=new URL(manifestURL);url.searchParams.set('_check',Date.now());
+    const hash=!!globalThis.PortalReleases?.digest;
+    let raw;
+    try{raw=await readJSON(url,{signal,hash});}catch(error){
+      if(!signal?.aborted&&(error.name==='TypeError'||error.name==='TimeoutError'||/returned HTTP/.test(error.message)))throw Error('Could not reach the USBF original records. Check your connection and try again.');
+      throw error;
+    }
+    const manifest=parseManifest(hash?raw.data:raw);
+    if(hash)manifest.sourceManifestSha256=raw.sha256;
+    return globalThis.PortalReleases?.enrichManifest?PortalReleases.enrichManifest(manifest,{signal,manifestHash:manifest.sourceManifestSha256}):manifest;
+  }
   async function prepare(l){
     if(l.cfg.releaseRef?.policy==='pinned'){if(!globalThis.PortalReleases)throw Error('The release registry is unavailable.');const pinned=await PortalReleases.resolve(l);l.cfg.analysisMode='on-demand';l.renderTiled=true;l.displayMode='pmtiles';l.displayRelease=clone(pinned.display.source_release);l.release=clone(pinned.display.source_release);l.usbfConnection={display:pinned.display,manifest:pinned.manifest,displayWarning:'',pinned:true,releaseRef:pinned.ref};l.cfg.sourceLayer=pinned.display.source_layer;l.cfg.displayTiles=true;l.fields=pinned.display.fields.slice();return l.usbfConnection;}
     let display=null,displayWarning='';
@@ -89,7 +104,7 @@
     }
     function startWorker(){
       if(worker)return worker;
-      worker=new Worker(new URL('./usbf-analysis-worker.js?v=1.12-results',document.baseURI),{type:'module'});
+      worker=new Worker(new URL('./usbf-analysis-worker.js?v=20261203-spatial',document.baseURI),{type:'module'});
       worker.onmessage=event=>{
         const data=event.data,job=jobs.get(data.id);if(!job)return;
         if(data.progress){job.progress?.(data.progress.done,data.progress.total);return;}
@@ -97,7 +112,7 @@
         l.analysisState.loading=jobs.size>0;
         if(data.error){if(data.code==='RELEASE_CHANGED'){manifestAt=0;cache.clear();cacheSize=0;worker?.postMessage({type:'clear-cache'});}const error=Error(data.error);error.name=data.name||'Error';error.code=data.code;l.analysisState.error=error.message;job.reject(error);update();return;}
         if(stopped||job.generation!==generation){job.reject(aborted());return;}
-        const result={data:{...data.data,provenance:{...(data.data.provenance||{}),coverageContract:{version:1,spatialRule:'whole-geometry-intersects-v1',candidateIndex:'published-file-bbox',geometryBoundsGuaranteed:job.geometryBoundsGuaranteed===true?true:null,providerCompleteness:null,requestComplete:!data.limited}}},fields:Array.from(new Set(data.data.features.flatMap(feature=>Object.keys(feature.properties||{})))),viewBounds:job.bounds.slice(),viewLimited:!!data.limited,viewLoadedAt:new Date().toISOString(),viewBytes:data.networkBytes??data.bytes,readBytes:data.bytes,release:clone(job.release),loaded:true,error:false,viewLoading:false,viewSelection:'Whole source geometries intersecting the requested boundary; touching is included. Candidate files use published bounds; uncertified bounds and provider completeness are reported separately.'};
+        const result={data:{...data.data,provenance:{...(data.data.provenance||{}),coverageContract:{version:1,spatialRule:'whole-geometry-intersects-v1',candidateIndex:job.candidateIndex,geometryBoundsGuaranteed:job.geometryBoundsGuaranteed===true?true:null,providerCompleteness:null,requestComplete:!data.limited}}},fields:Array.from(new Set(data.data.features.flatMap(feature=>Object.keys(feature.properties||{})))),viewBounds:job.bounds.slice(),viewLimited:!!data.limited,viewLoadedAt:new Date().toISOString(),viewBytes:data.networkBytes??data.bytes,readBytes:data.bytes,release:clone(job.release),loaded:true,error:false,viewLoading:false,viewSelection:'Whole source geometries intersecting the requested boundary; touching is included. Candidate files use published bounds; uncertified bounds and provider completeness are reported separately.'};
         const size=JSON.stringify(result.data).length*2;
         if(size<=24*1024*1024){if(cache.has(job.key))cacheSize-=cache.get(job.key).size;cache.set(job.key,{result,size,featureId:job.featureId,signature:job.signature,verified:job.verified});cacheSize+=size;while(cache.size>3||cacheSize>24*1024*1024){const key=cache.keys().next().value;cacheSize-=cache.get(key).size;cache.delete(key);}}
         publishRaw(result);job.resolve(result);
@@ -141,17 +156,22 @@
       if(stopped||generation!==ownGeneration||options.signal?.aborted)throw aborted();
       const tiles=featureId===undefined?selectTiles(current,bounds):current.tiles.filter(tile=>intersects(tile.tile_bbox,bounds));
       if(tiles.length>9)throw Error('Choose a smaller area to load original buildings.');
+      const activeRef=clone(l.cfg.releaseRef||{version:1,sourceId:'usbf-live',policy:'latest'});
+      if(activeRef.policy==='latest'&&current.sourceManifestSha256){activeRef.releaseId='usbf-live-'+current.sourceManifestSha256.slice(0,12);activeRef.manifestSha256=current.sourceManifestSha256;}
+      l.analysisState.attemptedReleaseRef=clone(activeRef);
       const verified=l.cfg.releaseRef?.policy==='pinned',key=JSON.stringify([current.updated,verified?l.cfg.releaseRef.manifestSha256:null,bounds,featureId||null,tiles.map(tile=>[tile.path,tile.sha256])]);
       let hit=cache.get(key);
       if(!hit&&!featureId)hit=Array.from(cache.values()).find(entry=>entry.featureId===undefined&&entry.verified===verified&&!entry.result.viewLimited&&entry.signature===current.signature&&contains(entry.result.viewBounds,bounds));
       if(hit){const found=Array.from(cache).find(([,value])=>value===hit);if(found){cache.delete(found[0]);cache.set(found[0],hit);}publishRaw(hit.result);return hit.result;}
-      if(!tiles.length){const result={data:empty(),fields:entry.fields.slice(),viewBounds:bounds,viewLimited:false,viewLoadedAt:new Date().toISOString(),viewBytes:0,release:{...releaseOf(current),releaseRef:clone(l.cfg.releaseRef||{version:1,sourceId:'usbf-live',policy:'latest'})},loaded:true,error:false,viewLoading:false};publishRaw(result);return result;}
+      if(!tiles.length){const result={data:empty(),fields:entry.fields.slice(),viewBounds:bounds,viewLimited:false,viewLoadedAt:new Date().toISOString(),viewBytes:0,release:{...releaseOf(current),releaseRef:activeRef},loaded:true,error:false,viewLoading:false};publishRaw(result);return result;}
+      if(featureId===undefined)await globalThis.PortalReleases?.enrichTiles?.(current,tiles,{signal:options.signal});
+      if(stopped||generation!==ownGeneration||options.signal?.aborted)throw aborted();
       return new Promise((resolve,reject)=>{
         const id=++sequence,signal=options.signal;
         const cancel=()=>{const job=jobs.get(id);if(!job)return;jobs.delete(id);worker?.postMessage({type:'cancel',id});job.cleanup();l.analysisState.loading=jobs.size>0;reject(aborted());update();};
         const timer=setTimeout(()=>{const job=jobs.get(id);if(!job)return;jobs.delete(id);worker?.postMessage({type:'cancel',id});job.cleanup();l.analysisState.loading=jobs.size>0;reject(Error('Original data is taking too long. Choose a smaller area or try again.'));update();},90000);
         const cleanup=()=>{clearTimeout(timer);signal?.removeEventListener('abort',cancel);};
-        jobs.set(id,{resolve,reject,cleanup,bounds,key,release:{...releaseOf(current),releaseRef:clone(l.cfg.releaseRef||{version:1,sourceId:'usbf-live',policy:'latest'}),files:tiles.map(tile=>({path:tile.path,sha256:tile.sha256,bytes:tile.bytes,rows:tile.rows}))},generation:ownGeneration,featureId,signature:current.signature,geometryBoundsGuaranteed:current.geometryBoundsGuaranteed,verified,progress:options.onProgress});
+        jobs.set(id,{resolve,reject,cleanup,bounds,key,release:{...releaseOf(current),releaseRef:activeRef,files:tiles.map(tile=>({path:tile.path,sha256:tile.sha256,bytes:tile.bytes,rows:tile.rows}))},generation:ownGeneration,featureId,signature:current.signature,candidateIndex:current.geometryIndexSha256?'verified-full-geometry-bbox':'published-file-bbox',geometryBoundsGuaranteed:current.geometryBoundsGuaranteed,verified,progress:options.onProgress});
         l.analysisState={...l.analysisState,loading:true,error:null};signal?.addEventListener('abort',cancel,{once:true});
         if(signal?.aborted){cancel();return;}
         try{startWorker().postMessage({id,bounds,tiles,verifyHashes:l.cfg.releaseRef?.policy==='pinned',...(featureId===undefined?{}:{featureId})});update();}catch(error){jobs.delete(id);cleanup();l.analysisState.loading=jobs.size>0;reject(error);}

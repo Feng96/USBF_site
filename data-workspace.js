@@ -9,6 +9,31 @@
  const worksets=()=>layers().filter(ready),areas=()=>layers().filter(isArea);
  let panel,widget,areaId=null,worksetId=null,sourceId=null,loading=false,controller=null,intent=null,mode='all',draft=null,countsRevision=0,execution='browser',estimateKey=null,estimateController=null,areaEdit=null;
  let preparation=null;
+ let localAlternative=null,estimatedRelease=null;
+ const browserSizeErrors=new Set([
+  'Reading full geometries exceeds the 32 MB browser budget. Use the local engine for this study area.',
+  'This pinned release needs a full checksum-verified shard read. Use the local engine for this area.',
+  'Zoom into a neighborhood or choose a smaller study area before loading original buildings.',
+  'Choose a smaller area to load original buildings.',
+  'Choose a smaller original-data loading area.',
+  'This view exceeds the download limit. Zoom in and retry.',
+  'This GBA view exceeds the download limit. Zoom in and retry.',
+  'Zoom in to load a smaller GBA view.',
+  'This operation exceeds 20,000 records. Choose a smaller input.',
+  'This operation exceeds the geometry budget. Choose a smaller input.'
+ ]);
+ function sameLocalInput(){
+  const a=area(),s=source(),saved=localAlternative;
+  return !!saved&&s===saved.source&&a===saved.area&&a?.data===saved.areaData&&
+   (root.PortalProjects?.current?.id||null)===saved.project&&JSON.stringify(s.cfg.releaseRef||null)===saved.policy;
+ }
+ function rememberLocalAlternative(s,a,areaData,release){
+  const service=root.PortalDataSources?.runtime(s),engine=root.PortalNativeEngine?.status?.();
+  if(!service?.nativeLoad||!engine||engine.supported===false||engine.connected&&!service.nativeAdapter||s!==source()||a!==area()||a.data!==areaData)return;
+  const sameEstimate=estimatedRelease?.source?.cfg?.id===s.cfg.id&&estimatedRelease.area===a&&estimatedRelease.areaData===areaData;
+  const ref=s.cfg.releaseRef?.policy==='pinned'?s.cfg.releaseRef:release||s.analysisState?.attemptedReleaseRef||(sameEstimate?estimatedRelease.ref:null);
+  localAlternative={source:s,area:a,areaData,project:root.PortalProjects?.current?.id||null,policy:JSON.stringify(s.cfg.releaseRef||null),expectedManifestSha256:ref?.manifestSha256||null};
+ }
  function nativeFileOnline(layer){
   const engine=root.PortalNativeEngine?.status?.();
   return !!engine?.connected&&(engine.information?.workspace?.id||engine.information?.workspaceId)===layer.cfg.nativeSource.workspaceId;
@@ -55,7 +80,7 @@
   for(const other of areas())other.data.provenance.workspaceArea.active=other===a;areaId=a.id;draft=null;if(panel)$('[data-dw-area-editor]').open=false;root.PortalLayers.refresh();changed();return a;
  }
  function chooseWorkset(id){const all=layers().filter(l=>ready(l)||l.cfg.nativeSource),l=all.find(l=>l.id===id);if(!l)return;worksetId=id;for(const other of all){other.data.provenance||={};other.data.provenance.workspaceActiveWorkset=other===l;}return l;}
- function chooseArea(id){const a=areas().find(l=>l.id===id);if(!a)return;if(preparation)preparation.error='';areaId=id;for(const other of areas())other.data.provenance.workspaceArea.active=other===a;root.PortalLayers.refresh();changed();}
+ function chooseArea(id){const a=areas().find(l=>l.id===id);if(!a)return;if(loading&&area()?.id!==id)controller?.abort();if(preparation)preparation.error='';areaId=id;for(const other of areas())other.data.provenance.workspaceArea.active=other===a;root.PortalLayers.refresh();changed();}
  function canUseAsArea(l){return !!l&&root.PortalLayers.layers.get(l.id)===l&&!l.cfg.nativeSource&&l.cfg.type==='geojson'&&root.PortalAnalysisData.capabilities(l).wholeLayer&&root.PortalAnalysisData.capabilities(l).geometryAnalysis&&l.data?.features?.length>0&&l.data.features.length<=100&&l.data.features.every(f=>['Polygon','MultiPolygon'].includes(f.geometry?.type));}
  async function useAsArea(l){
   if(root.PortalReadOnlyMode)throw Error('This shared map is read-only.');if(!canUseAsArea(l))throw Error('Choose a fixed original polygon layer with up to 100 polygons.');if(isArea(l)){chooseArea(l.id);root.portal?.toast?.(ui('Current study area selected.'));return l;}
@@ -76,6 +101,7 @@
   const l=edit?.layer;if(!edit||areaEdit!==edit||root.PortalLayers.layers.get(l.id)!==l||l.data!==edit.data||(root.PortalProjects?.current?.id||null)!==edit.projectId)throw Error('The study area changed. Reopen its editor before updating it.');
   const r=clone(requested);r.mask=root.PortalGISCore.validateMask(r.mask);r.bounds=root.turf.bbox(r.mask);r.label=String(name||l.cfg.name).slice(0,100);r.mask.properties={...clone(l.data.features[0].properties||{}),...(r.mask.properties||{})};r.meta={...r.meta,label:r.label,geometry:clone(r.mask.geometry)};
   const data={...clone(l.data),features:[r.mask],provenance:{...clone(l.data.provenance),workspaceArea:{version:1,active:true,range:r}}};
+  if(loading&&area()===l)controller?.abort();
   l.setData(data);l.cfg.data=data;l.cfg.name=r.label;l.fields=Object.keys(r.mask.properties||{});l.bounds=[[r.bounds[0],r.bounds[1]],[r.bounds[2],r.bounds[3]]];if(root.PortalLayers.focus?.layerId===l.id)root.PortalLayers.clearExternalSelection();cancelAreaEdit();chooseArea(l.id);$('[data-dw-area-editor]').open=false;return l;
  }
  function changed(){render();document.dispatchEvent(new CustomEvent('portal-data-context-changed'));}
@@ -100,7 +126,12 @@
   }
   return null;
  }
- function renderRepair(issue){const box=$('[data-dw-load-repair]');if(!box)return;box.hidden=!issue;if(issue)box.innerHTML='<p>'+esc(ui(issue.reason))+'</p>'+(issue.repair?'<button type="button" data-dw-repair="'+issue.repair+'">'+esc(ui(issue.label))+'</button>':'');}
+ function renderRepair(issue){
+  const box=$('[data-dw-load-repair]');if(!box)return;
+  if(localAlternative&&!sameLocalInput())localAlternative=null;
+  if(!issue&&execution==='browser'&&localAlternative)issue={reason:'This saved area exceeds the browser limit.',repair:'local-size',label:'Use the local engine for this area'};
+  box.hidden=!issue;if(issue)box.innerHTML='<p>'+esc(ui(issue.reason))+'</p>'+(issue.repair?'<button type="button" data-dw-repair="'+issue.repair+'">'+esc(ui(issue.label))+'</button>':'');
+ }
  function renderHandoff(source,area,issue){
   const box=$('[data-dw-records-handoff]');
   box.hidden=!preparation;
@@ -139,8 +170,25 @@
   root.PortalTaskGuides?.renderCoverage?.(l,$('[data-dw-coverage]'));root.PortalOperationContext?.refresh();if(panel.hidden)return;previewCount();
  }
  async function updateEstimate(s,a){
-  if(!panel)return;if(!s?.cfg||!a){estimateController?.abort();estimateKey=null;$('[data-dw-estimate]').textContent='Choose a saved study area for a source estimate.';return;}const r=a.data.provenance.workspaceArea.range,key=JSON.stringify([execution,s.cfg.id||s.id,s.cfg.releaseRef||s.release||null,r.mask.geometry]);if(key===estimateKey)return;estimateKey=key;estimateController?.abort();estimateController=new AbortController();const own=estimateKey,el=$('[data-dw-estimate]');el.textContent=execution==='native'&&root.PortalDataSources?.describe(s).kind==='provider'&&s.cfg.driver!=='usbf'?'Local task planning reads source metadata before execution.':'Source estimate unavailable; actual counts are recorded by the task.';
-  if(s.cfg.driver==='usbf'&&root.PortalReleases?.sourcesForBounds){el.textContent='Reading source metadata…';try{const value=await PortalReleases.sourcesForBounds(s,r.bounds,{signal:estimateController.signal});if(own!==estimateKey)return;const e=value.estimate;el.innerHTML=e.files+' <span data-i18n>source parts</span> · '+(e.sourceRows===null||e.sourceRows===undefined?'—':Number(e.sourceRows).toLocaleString('en-US'))+' <span data-i18n>source records</span> · '+(e.sourceBytes===null||e.sourceBytes===undefined?'—':Math.ceil(e.sourceBytes/1048576))+' MiB. <span data-i18n>Upper bounds before spatial filtering.</span>';}catch(e){if(e.name!=='AbortError'&&own===estimateKey)el.textContent=e.message;}}
+  if(!panel)return;if(!s?.cfg||!a){estimateController?.abort();estimateKey=null;$('[data-dw-estimate]').textContent='Choose a saved study area for a source estimate.';return;}const r=a.data.provenance.workspaceArea.range,key=JSON.stringify([execution,s.cfg.id||s.id,s.cfg.releaseRef||s.release||null,s.displayRelease?.updated,s.analysisRelease?.updated,r.mask.geometry]);if(key===estimateKey)return;estimateKey=key;estimateController?.abort();estimateController=new AbortController();const own=estimateKey,signal=estimateController.signal,el=$('[data-dw-estimate]');el.textContent=execution==='native'&&root.PortalDataSources?.describe(s).kind==='provider'&&s.cfg.driver!=='usbf'?'Local task planning reads source metadata before execution.':'Source estimate unavailable; actual counts are recorded by the task.';
+  if(s.cfg.driver==='usbf'&&root.PortalReleases?.sourcesForBounds){
+   el.textContent=ui('Reading source metadata…');
+   try{
+    const value=await PortalReleases.sourcesForBounds(s,r.bounds,{signal});
+    if(signal.aborted||own!==estimateKey)return;
+    const e=value.estimate,original=value.source?.updated,preview=s.displayRelease?.updated;
+    estimatedRelease={source:s,area:a,areaData:a.data,ref:value.ref};
+    const dates=original?'<p><span data-i18n>Analysis records published</span> '+esc(original.slice(0,10))+(preview&&preview!==original?' · <span data-i18n>Map preview published</span> '+esc(preview.slice(0,10)):'')+'</p>':'';
+    if(e.files===0){el.innerHTML='<span data-i18n>No published USBF files overlap this study area.</span>'+dates;return;}
+    el.innerHTML=e.files+' <span data-i18n>source parts</span> · '+(e.sourceRows==null?'—':Number(e.sourceRows).toLocaleString('en-US'))+' <span data-i18n>source records</span> · '+(e.sourceBytes==null?'—':Math.ceil(e.sourceBytes/1048576))+' MiB. <span data-i18n>Upper bounds before spatial filtering.</span>'+dates;
+   }catch(e){
+    if(signal.aborted||e.name==='AbortError'||own!==estimateKey)return;
+    el.textContent=ui(e.message)+' ';
+    const retry=document.createElement('button');retry.type='button';retry.setAttribute('data-i18n','');retry.textContent='Retry';
+    retry.addEventListener('click',()=>{if(own===estimateKey){estimateKey=null;updateEstimate(s,a);}});
+    el.append(retry);
+   }
+  }
  }
  function detailedNativeCount(l){if(mode==='selection')return root.PortalNativeResults.count(l).toLocaleString('en-US')+' '+ui('selected records')+' / '+Number(l.cfg.nativeSource.recordCount||0).toLocaleString('en-US')+' '+ui('full result records');return Number(l.cfg.nativeSource.recordCount||0).toLocaleString('en-US')+' '+ui('full result records')+' / '+(l.data?.features?.length||0)+' '+ui('preview records');}
  async function previewCount(){const own=++countsRevision,l=current(),el=$('[data-dw-count]');if(!l){el.textContent=ui('No analysis workset');return;}try{if(root.PortalOperationContext){el.textContent=ui('Counting input records…');const value=await root.PortalOperationContext.describe({layerId:l.id,mode});if(own===countsRevision)el.textContent=(value.recordCount===null?ui('Not counted yet'):value.recordCount.toLocaleString('en-US'))+' '+ui('input records')+' · '+ui(value.reason||value.coverage);return;}if(l.cfg.nativeSource){el.textContent=ui('Native engine processing')+' · '+detailedNativeCount(l);return;}const items=await records(l,mode);if(own===countsRevision)el.textContent=items.length.toLocaleString('en-US')+' '+ui('input records')+' · '+ui(coverage(l));}catch(e){if(own===countsRevision)el.textContent=ui(e.message);}}
@@ -152,13 +200,17 @@
   if(!s?.cfg)throw Error('Choose a source connection.');
   if(handoff&&handoff.layer!==s)throw Error('The source was removed. Choose another layer to load records.');
   if(handoff)handoff.error='';
+  if(runIn==='browser')localAlternative=null;
   loading=true;controller=new AbortController();render();
   try{
    if(!s.id)s=await root.PortalLayers.add(s.cfg,{restore:true,throwOnError:true});
    if(!s)throw Error('The data source could not be opened.');
    sourceId=s.id;
+   if(runIn==='browser'&&s.analysisState)delete s.analysisState.attemptedReleaseRef;
    if(runIn==='native'){
-    await root.PortalTasks.planNativeLoad(s,a,{signal:controller.signal});
+    const expectedManifestSha256=sameLocalInput()?localAlternative.expectedManifestSha256:null;
+    await root.PortalTasks.planNativeLoad(s,a,{signal:controller.signal,expectedManifestSha256});
+    localAlternative=null;
     status('Native plan ready. Start the task in Task center, then choose Add to analysis layers when it finishes.');
     return;
    }
@@ -166,6 +218,8 @@
    const result=await root.PortalAnalysisLayers.load(s,{range:a,signal:controller.signal,openTable:!handoff});
    if(!result)throw Error(root.PortalAnalysisLayers.message(s)?.text||'The loading request did not create a workset.');
    if(handoffChanged())return;
+   const coverage=result.data?.provenance?.loadingCoverage;
+   if(coverage&&(coverage.completePlan===false||coverage.completedCells<coverage.plannedCells))rememberLocalAlternative(s,requestedArea,areaData,result.data.provenance.release?.releaseRef);
    chooseWorkset(result.id);mode='all';
    if(handoff){
     preparation=null;hide();
@@ -174,9 +228,11 @@
     const count=result.data.features.length.toLocaleString();
     const message=result.data.provenance?.limited||result.viewLimited?'Table opened with {count} records. Coverage is partial.':'Table opened with {count} records from the saved area.';
     root.portal?.toast?.(ui(message,{count}));
-   }else status('Analysis workset created. Review the record count and coverage before running a tool.');
+   }else status(localAlternative?'The browser loaded part of the saved area. The table contains those records.':'Analysis workset created. Review the record count and coverage before running a tool.');
   }catch(error){
    if(handoffChanged())return;
+   if(runIn==='browser'&&browserSizeErrors.has(error.message))rememberLocalAlternative(s,requestedArea,areaData);
+   if(error.code==='ORIGINAL_RELEASE_CHANGED'){localAlternative=null;estimateKey=null;}
    if(handoff)handoff.error=error.message;
    throw error;
   }finally{loading=false;controller=null;changed();}
@@ -197,9 +253,15 @@
   if(panel||!root.portal?.ready)return;panel=document.createElement('aside');panel.id='data-workspace-panel';panel.className='data-workspace-panel';panel.hidden=true;panel.setAttribute('aria-label','Data and scope');panel.innerHTML='<header><div><small data-i18n>ANALYSIS WORKSPACE</small><h2 data-i18n>Data &amp; scope</h2></div><button data-dw-close aria-label="Close" data-i18n-aria-label>×</button></header><div class="dw-records-handoff" data-dw-records-handoff hidden><dl class="dw-handoff-context"><dt data-i18n>Source</dt><dd data-dw-handoff-source data-i18n-ignore></dd><dt data-i18n>Area</dt><dd data-dw-handoff-area data-i18n-ignore></dd></dl><p data-dw-handoff-next aria-live="polite"></p></div><div class="dw-body"><p class="dw-intro" data-i18n>Browse freely. Save an area. Load a fixed workset. Choose exactly which records to use.</p><section><h3 data-i18n>1 · Data connection</h3><select data-dw-source aria-label="Data connection" data-i18n-aria-label></select><div data-dw-source-info class="dw-facts"></div><p data-dw-no-original hidden data-i18n>No original-data adapter is available for this connection. Import a regional original file or choose another source.</p><button data-add-data data-i18n>Add data</button></section><section><h3 data-i18n>2 · Saved study area</h3><select data-dw-area aria-label="Saved study area" data-i18n-aria-label></select><p data-dw-area-info class="dw-facts" data-i18n-system></p><details data-dw-area-editor><summary data-i18n>Define a new study area</summary><div data-dw-range></div><div class="dw-actions"><button data-dw-draw="box" data-i18n>Draw area box</button><button data-dw-draw="polygon" data-i18n>Draw area polygon</button></div><label><span data-i18n>Study area name</span><input data-dw-area-name maxlength="100"></label><div class="dw-actions"><button data-dw-preview data-i18n>Preview boundary</button><button data-dw-save-area data-i18n-system>Save study area</button><button type="button" data-dw-cancel-area-edit hidden data-i18n>Cancel boundary edit</button></div><p class="dw-hint" data-dw-area-edit-note hidden data-i18n>Updating this boundary does not reload or change existing analysis records.</p></details><p class="dw-hint" data-i18n>The boundary is frozen when saved. Panning and zooming do not change it.</p></section><section><h3 data-i18n>3 · Load original records</h3><p class="dw-hint" data-i18n>Original geometries and attributes; whole records intersecting the saved boundary. No clipping.</p><label class="dw-execution"><span data-i18n>Run this loading task in</span><select data-dw-execution><option value="browser" data-i18n>Browser · this computer</option><option value="native" data-i18n>Local engine · this computer</option></select></label><p data-dw-engine-state class="dw-facts" data-i18n-system></p><p data-dw-estimate class="dw-estimate" data-i18n-system></p><p class="dw-hint" data-dw-native-handoff hidden data-i18n>Review and start the local task. When it finishes, choose Add to analysis layers in Task center or Tasks &amp; results. The result file stays in your local Results folder.</p><button type="button" data-task-center data-i18n>Task center</button><div class="dw-load-repair" data-dw-load-repair hidden role="status"></div><button class="dw-primary" data-dw-load data-i18n>Load analysis workset</button><button data-dw-cancel hidden data-i18n>Cancel</button><div data-dw-existing-records><select data-dw-workset aria-label="Analysis workset" data-i18n-aria-label></select><div data-dw-workset-info class="dw-facts"></div><div data-dw-coverage></div></div><details class="dw-advanced"><summary data-i18n>Advanced loading limits and coverage</summary><p class="dw-hint" data-i18n>Browser budgets may produce partial coverage. A saved boundary does not guarantee complete data.</p><p class="dw-hint" data-i18n>Browser loading limits: 20,000 records, 64 parts and 96 MiB. Spatial overlays: up to 1,500 input records.</p></details></section><section data-dw-existing-records><h3 data-i18n>4 · Records to use</h3><select data-dw-mode><option value="all" data-i18n>All workset records</option><option value="selection" data-i18n>Selected workset records</option><option value="area" data-i18n>Workset records in saved study area</option></select><p data-dw-count class="dw-input-count" data-i18n-system></p><p class="dw-hint" data-i18n>Display styling and map filters do not filter analysis records. Use the explicit record scope.</p><div class="dw-actions"><button data-dw-go="table" data-i18n>Attribute table</button><button data-dw-go="stats" data-i18n>Statistics</button><button data-dw-go="chart" data-i18n>Charts</button><button data-dw-go="processing" data-i18n>Geoprocessing</button><button data-dw-go="download" data-i18n>Download data</button><button data-dw-go="compare" data-i18n>Compare sources</button></div></section><p data-dw-status role="status" data-i18n-system></p></div>';document.body.append(panel);
   const bar=document.createElement('div');bar.id='data-scope-bar';bar.innerHTML='<button data-data-workspace class="dw-entry" data-i18n>Data &amp; scope</button><div data-operation-bar></div><span class="dw-legacy-context" hidden><small data-i18n>STUDY AREA</small><b data-dw-bar-area></b></span><span class="dw-legacy-context" hidden><small data-i18n>ANALYSIS WORKSET</small><b data-dw-bar-workset></b></span><span class="dw-legacy-context" hidden><small data-i18n>RECORD SCOPE</small><b data-dw-bar-mode data-i18n-system></b></span>';document.querySelector('.ribbon').after(bar);
   const position=()=>{document.documentElement.style.setProperty('--scope-panel-top',Math.round(bar.getBoundingClientRect().bottom)+'px');root.portal.map.resize();};new ResizeObserver(position).observe(bar);window.addEventListener('resize',position);position();
-  widget=root.PortalGISRange.mount($('[data-dw-range]'));$('[data-dw-execution]').onchange=e=>{execution=e.target.value;if(preparation)preparation.error='';render();};document.addEventListener('portal-native-engine-changed',render);$('[data-dw-close]').onclick=hide;$('[data-dw-source]').onchange=e=>{if(preparation)controller?.abort();preparation=null;sourceId=e.target.value;render();};$('[data-dw-area]').onchange=e=>chooseArea(e.target.value);$('[data-dw-workset]').onchange=e=>{chooseWorkset(e.target.value);const l=current();if(l)root.PortalLayers.selectLayer(l.id);changed();};$('[data-dw-mode]').onchange=e=>{mode=e.target.value;changed();};
+  widget=root.PortalGISRange.mount($('[data-dw-range]'));$('[data-dw-execution]').onchange=e=>{execution=e.target.value;if(preparation)preparation.error='';render();};document.addEventListener('portal-native-engine-changed',render);$('[data-dw-close]').onclick=hide;$('[data-dw-source]').onchange=e=>{controller?.abort();preparation=null;sourceId=e.target.value;render();};$('[data-dw-area]').onchange=e=>chooseArea(e.target.value);$('[data-dw-workset]').onchange=e=>{chooseWorkset(e.target.value);const l=current();if(l)root.PortalLayers.selectLayer(l.id);changed();};$('[data-dw-mode]').onchange=e=>{mode=e.target.value;changed();};
   const task=fn=>async()=>{try{await fn();}catch(e){panel.hidden=false;status(e.message,true);}};
-  panel.addEventListener('click',event=>{const button=event.target.closest('[data-dw-repair]');if(!button)return;const action=button.dataset.dwRepair;if(action==='area')focusControl('area');else if(action==='engine')root.PortalDeviceSettings?.open('engine');else if(action==='browser'){execution='browser';render();focusPreparation();}else if(preparation&&action==='source')focusControl('source');else root.PortalLayers.open('catalog');});
+  panel.addEventListener('click',event=>{const button=event.target.closest('[data-dw-repair]');if(!button)return;const action=button.dataset.dwRepair;if(action==='local-size'){
+   if(!sameLocalInput())return;
+   execution='native';if(preparation)preparation.error='';
+   status('Review the local loading task for the same study area.');render();
+   if(!root.PortalNativeEngine?.status?.().connected)root.PortalDeviceSettings?.open('engine');
+   else $('[data-dw-load]')?.focus();
+  }else if(action==='area')focusControl('area');else if(action==='engine')root.PortalDeviceSettings?.open('engine');else if(action==='browser'){execution='browser';render();focusPreparation();}else if(preparation&&action==='source')focusControl('source');else root.PortalLayers.open('catalog');});
   $('[data-dw-preview]').onclick=task(async()=>{draft=await widget.resolve();showBoundary(draft);status('Boundary preview only. Save this study area to use it for loading.');});$('[data-dw-save-area]').onclick=task(async()=>{const edit=areaEdit,r=draft||await widget.resolve();if(edit){updateArea(r,$('[data-dw-area-name]').value,edit);status('Study area updated. Existing worksets retain their loading boundary; saved-area operations use the updated boundary.');}else{await saveArea(r,$('[data-dw-area-name]').value);status('Study area saved. The map view can now move independently.');}if(preparation){preparation.error='';render();focusPreparation();}});
   $('[data-dw-cancel-area-edit]').onclick=()=>{cancelAreaEdit();status('Boundary edit cancelled. The saved study area is unchanged.');};$('[data-dw-range]').addEventListener('change',()=>draft=null);$('[data-dw-range]').addEventListener('input',()=>draft=null);$('[data-dw-load]').onclick=task(load);$('[data-dw-cancel]').onclick=()=>controller?.abort();
   panel.querySelectorAll('[data-dw-go]').forEach(b=>b.onclick=task(()=>launch(b.dataset.dwGo)));panel.querySelectorAll('[data-dw-draw]').forEach(b=>b.onclick=()=>{hide();root.PortalGISSelection.start('area-'+b.dataset.dwDraw);});

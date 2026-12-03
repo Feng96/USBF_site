@@ -15,9 +15,11 @@ ctx.fetch=async(raw,options)=>{
   await pause(1);
   if(wait)await wait;
   if(options.signal?.aborted)throw new DOMException('Cancelled','AbortError');
-  if(p.get('returnIdsOnly')==='true')return Response.json({objectIdFieldName:'OBJECTID',objectIds:Array.from({length:count},(_,i)=>i+1)});
+  if(p.get('returnIdsOnly')==='true')return Response.json({objectIdFieldName:'OBJECTID',objectIds:mode==='null-ids'?null:Array.from({length:count},(_,i)=>i+1)});
+  if(p.get('returnCountOnly')==='true')return Response.json({count});
   if(p.get('$select'))return Response.json([{count:String(count)}]);
   if(mode==='http-error')return new Response('unavailable',{status:503});
+  if(mode==='temporary'){mode='normal';return new Response('unavailable',{status:503,headers:{'Retry-After':'0'}});}
   let ids=dc?p.get('objectIds').split(',').map(Number):Array.from({length:Number(p.get('$limit'))},(_,i)=>Number(p.get('$offset'))+i+1);
   if(mode==='split'&&dc&&ids.length>100)return Response.json({type:'FeatureCollection',features:ids.slice(0,100).map(id=>feature(id,true)),exceededTransferLimit:true});
   if(mode==='missing')ids=ids.slice(0,-1);
@@ -42,6 +44,9 @@ const run=cfg=>api.query(cfg,box,new AbortController().signal,p=>progress.push({
  mode='duplicate';await assert.rejects(run(nyc),/duplicate/);ok(true,'Repeated provider pages cannot be marked as a complete view');
  mode='missing';count=25;await assert.rejects(run(dc),/incomplete/);await assert.rejects(run(nyc),/incomplete/);ok(true,'A short DC or NYC page fails visibly rather than silently dropping buildings');
  mode='http-error';await assert.rejects(run(nyc),/503/);ok(true,'A failed provider page rejects completeness');
+ mode='temporary';r=await run(nyc);ok(r.expected===25&&r.data.features.length===25,'A temporary provider response retries the same request and verifies the returned page');
+ mode='null-ids';count=0;r=await run(dc);ok(!r.limited&&r.expected===0&&r.data.features.length===0,'An empty ArcGIS area is confirmed with the count before accepting a null ID list');
+ count=2;await assert.rejects(run(dc),/could not list/);ok(true,'A nonempty count cannot be reported as an empty ArcGIS area');
  mode='normal';const oldLimit=api.limits.features;api.limits.features=12;count=35;r=await run(dc);ok(r.limited&&r.data.features.length===12&&r.expected===35,'The browser feature budget is explicit and never masquerades as all matching buildings');api.limits.features=oldLimit;
  const c=new AbortController();c.abort();await assert.rejects(api.query(nyc,box,c.signal),{name:'AbortError'});ok(true,'An already cancelled view makes no usable data request');
  const oldBytes=api.limits.bytes;api.limits.bytes=10;await assert.rejects(run(dc),/download limit/);api.limits.bytes=oldBytes;ok(true,'Response streaming enforces the byte budget before JSON is accepted');

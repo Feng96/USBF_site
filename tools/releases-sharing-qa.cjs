@@ -20,6 +20,34 @@ const fixture=()=>({format:'USBF map',version:2,dataPolicy:'pinned',name:'Layers
  const before=requests.length;await R.resolve({cfg:{id:'usbf-live',driver:'usbf'},displayRelease:entry.release,usbfConnection:{display:pinned.display}},{pin:true});ok(requests.length===before,'Freezing the shown archived release does not silently poll or substitute the mutable latest release');
  const latest=await R.resolve({version:1,sourceId:'usbf-live',policy:'latest'});ok(latest.ref.policy==='latest'&&latest.source.manifestUrl.endsWith('/USBF_v1/manifest.json'),'Latest policy stays explicit and distinct from an archived pin');
  const futureRaw=copy(raw);futureRaw.updated_utc='2026-11-04T00:00:00Z';const futureDisplay=copy(display);futureDisplay.source_release.updated=futureRaw.updated_utc;futureDisplay.source_manifest_sha256=await R.digest(new TextEncoder().encode(JSON.stringify(futureRaw)));const realFetch=context.fetch;context.fetch=(url,options)=>String(url).endsWith('/USBF_v1/manifest.json')?Promise.resolve(new Response(JSON.stringify(futureRaw))):String(url).endsWith('/USBF_display/manifest.json')?Promise.resolve(new Response(JSON.stringify(futureDisplay))):realFetch(url,options);const future=await R.resolve({version:1,sourceId:'usbf-live',policy:'latest'});await assert.rejects(R.resolve({version:1,sourceId:'usbf-live',policy:'latest'},{pin:true}),/not been archived/);context.fetch=realFetch;ok(future.ref.policy==='latest'&&future.entry.rights.components.length===0&&future.entry.rights.statement.includes('not archived'),'A synthetic newer unarchived publication cannot pretend to be pinned or inherit unverified licensing metadata');
+ const originalRequests=[];
+ context.fetch=async(url,options)=>{originalRequests.push(String(url));return String(url).endsWith('/USBF_v1/manifest.json')?new Response(JSON.stringify(futureRaw)):realFetch(url,options);};
+ const releasesDiffer=await R.sourcesForBounds({cfg:{id:'usbf-live',driver:'usbf'},displayRelease:entry.release},[-77.1,38.8,-76.9,39]);
+ ok(releasesDiffer.source.updated===futureRaw.updated_utc&&releasesDiffer.ref.manifestSha256===futureDisplay.source_manifest_sha256&&!releasesDiffer.ref.displaySha256&&releasesDiffer.source.files.length>0&&!originalRequests.some(url=>url.endsWith('/USBF_display/manifest.json')),'A latest or legacy connection loads new original records independently of the older map preview and saves only the analysis release checksum');
+ await assert.rejects(R.sourcesForBounds({sourceId:'usbf-live',policy:'latest'},[-77.1,38.8,-76.9,39],{expectedManifestSha256:ref.manifestSha256}),{code:'ORIGINAL_RELEASE_CHANGED'});
+ const kept=await R.sourcesForBounds({sourceId:'usbf-live',policy:'latest'},[-77.1,38.8,-76.9,39],{expectedManifestSha256:futureDisplay.source_manifest_sha256});
+ ok(kept.ref.manifestSha256===futureDisplay.source_manifest_sha256,'Switching a bounded browser request to the local engine verifies the original release observed before handoff');
+ await assert.rejects(R.resolve({version:1,sourceId:'usbf-live',policy:'latest'}),/same data release/);
+ const oldPlan=await R.sourcesForBounds(ref,[-77.1,38.8,-76.9,39]);
+ ok(oldPlan.ref.policy==='pinned'&&oldPlan.source.updated===entry.release.updated&&oldPlan.ref.manifestSha256===entry.original.sha256,'Reopening a pinned Project uses the saved paired release after independent upstream updates');
+ context.fetch=async(url,options)=>String(url).endsWith('/USBF_v1/manifest.json')?new Response('Unavailable',{status:503}):realFetch(url,options);
+ await assert.rejects(R.sourcesForBounds({sourceId:'usbf-live',policy:'latest'},[-77.1,38.8,-76.9,39]),/Could not reach the USBF original records/);
+ context.fetch=realFetch;
+ const spatial=index.analysisIndexes[0],nation=JSON.parse(fs.readFileSync(path.join(repo,spatial.bounds.url),'utf8'));
+ for(const asset of [spatial.bounds,...nation.groups]){
+  const bytes=fs.readFileSync(path.join(repo,asset.url));
+  assert.equal(bytes.length,asset.bytes);assert.equal(await R.digest(bytes),asset.sha256);
+ }
+ const inMemory={updated:spatial.updated,buildings:spatial.buildings,count:spatial.tiles,signature:'test',tiles:nation.files.map(([path,sha256,rows])=>({path,sha256,rows}))};
+ const stale=copy(inMemory);stale.tiles[0].sha256='0'.repeat(64);
+ await R.enrichManifest(stale,{manifestHash:spatial.sourceManifestSha256});
+ ok(!stale.geometryIndexSha256&&!stale.tiles.some(t=>t.geometry_bounds_complete),'A single changed shard prevents applying a prior whole-publication index');
+ const beginReads=requests.length;
+ await R.enrichManifest(inMemory,{manifestHash:spatial.sourceManifestSha256});
+ const cityTile=inMemory.tiles.find(t=>t.path==='USBF_x-00155_y+00077.parquet');
+ ok(inMemory.geometryBoundsGuaranteed&&inMemory.tiles.length===3522&&!cityTile.rowGroups&&!requests.slice(beginReads).some(u=>u.includes('/groups-')),'The November publication verifies all 3,522 whole-file envelopes without downloading any row-group chunks');
+ await R.enrichTiles(inMemory,[cityTile]);
+ ok(cityTile.rowGroupsVerified&&cityTile.rowGroups.at(-1).rowEnd===cityTile.rows&&cityTile.groupCoverage.length>1&&requests.slice(beginReads).filter(u=>u.includes('/groups-')).length===1,'A study area fetches only its matching checksum-bound row-group and occupancy chunk');
  const p=fixture(),original=JSON.stringify(p),map=await S.envelope(p);ok(JSON.stringify(p)===original,'Preparing a share never modifies the author Project');
  ok(!JSON.stringify(map).includes('never-share')&&!JSON.stringify(map).includes('private-workspace')&&!JSON.stringify(map).includes('Results/a.parquet')&&!JSON.stringify(map).includes('Results/private-task-receipt.json')&&map.dependencies[0].previewOnly,'Shared content excludes native authority and private file references while labelling bounded previews');
  const nativeOnly=fixture();delete nativeOnly.layers[0].data.provenance;nativeOnly.layers[0].meta.provenance={nativeWorkspaceId:'real-task-workspace',nativeTaskId:'real-task-id',path:'Results/private.parquet'};const nativeShared=await S.validate(await S.envelope(nativeOnly));ok(nativeShared.dependencies.some(d=>d.previewOnly)&&nativeShared.project.layers[0].data.provenance.spatialEligible===false&&!JSON.stringify(nativeShared).includes('real-task-workspace')&&!JSON.stringify(nativeShared).includes('real-task-id')&&!JSON.stringify(nativeShared).includes('Results/private.parquet'),'Metadata-only native references remain labelled after reader validation while real TaskCenter workspace/task/path pointers are removed');
