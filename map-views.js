@@ -15,8 +15,11 @@
       && a.center.every((n, i) => Math.abs(n - b.center[i]) < 1e-7);
   }
   function controls() {
-    $('[data-map-history="previous"]').disabled = cursor < 1;
-    $('[data-map-history="next"]').disabled = cursor + 1 >= history.length;
+    const previous = $('[data-map-history="previous"]'), next = $('[data-map-history="next"]');
+    previous.disabled = cursor < 1;
+    next.disabled = cursor + 1 >= history.length;
+    previous.title = previous.disabled ? ui('Pan or zoom to build your map history.') : '';
+    next.title = next.disabled ? ui('Return to a previous view first.') : '';
   }
   function remember() {
     if (!map || pausing || jumping) return;
@@ -170,6 +173,7 @@
       }
     });
     document.addEventListener('portal-language-changed', () => {
+      controls();
       if (dialog.open) list();
     });
   }

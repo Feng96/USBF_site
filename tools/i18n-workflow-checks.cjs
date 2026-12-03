@@ -4,24 +4,33 @@ module.exports = async qa => {
   if (process.env.PORTAL_I18N_LIVE_URL) { qa.fixtures = false; qa.base = process.env.PORTAL_I18N_LIVE_URL; }
   await qa.open();
   const panel = () => page.evaluate(() => ({ open: PortalSidebar.isOpen, tab: PortalSidebar.tab, expanded: document.querySelector('.models-tool').getAttribute('aria-expanded'), current: PortalModels.current?.id, camera: portal.map.getCenter().toArray(), zoom: portal.map.getZoom() }));
+  async function sidebarAction(selector) {
+    const trigger = page.locator('#toolbar-interface-trigger');
+    if (!await trigger.isVisible()) await page.locator('#workspace-tools-toggle').click();
+    await trigger.click();
+    await page.locator('#toolbar-interface-menu').locator(selector).click();
+  }
   const baseline = await panel();
-  await page.locator('.models-tool').click();
+  await sidebarAction('.models-tool');
   let state = await panel();
   ok(state.open && state.tab === 'models' && state.expanded === 'true', 'Models opens the models panel');
   ok(state.current === baseline.current && state.zoom === baseline.zoom && JSON.stringify(state.camera) === JSON.stringify(baseline.camera), 'Opening Models does not load a sample or change the camera');
-  await page.locator('.models-tool').click();
+  await sidebarAction('.models-tool');
   ok(!(await panel()).open && (await panel()).expanded === 'false', 'A second Models click collapses the panel');
-  await page.locator('.models-tool').click();
+  await sidebarAction('.models-tool');
   ok((await panel()).open, 'Models reopens a collapsed desktop sidebar');
-  await page.locator('[data-action=layers]').click();
+  await sidebarAction('[data-action=layers]');
   ok((await panel()).open && (await panel()).tab === 'layers', 'Layers switches from Models to Layers');
-  await page.locator('[data-action=layers]').click();
+  await sidebarAction('[data-action=layers]');
   ok(!(await panel()).open, 'A second Layers click collapses the panel');
-  await page.locator('[data-action=layers]').click();
+  await sidebarAction('[data-action=layers]');
 
   await page.locator('#interface-language').selectOption('zh-CN');
   await page.waitForFunction(() => document.querySelector('[data-add-data] span:last-child').textContent === '添加数据');
-  ok(await page.locator('.models-tool').innerText() === '3D 模型', 'Toolbar switches to Chinese without a page reload');
+  await page.locator('#toolbar-interface-trigger').click();
+  const modelsLabel=await page.locator('.models-tool').innerText();
+  ok(modelsLabel === '3D 模型', 'Toolbar switches to Chinese without a page reload (displayed '+JSON.stringify(modelsLabel)+')');
+  await page.locator('#toolbar-interface-trigger').click();
   ok(await page.evaluate(() => document.documentElement.lang === 'zh-CN' && localStorage.getItem('usbf.interface-language') === 'zh-CN'), 'Chinese language is accessible and persisted');
   const id = await page.evaluate(async fixture => {
     fixture.features[0].properties.label = 'Layers';
@@ -50,7 +59,7 @@ module.exports = async qa => {
   for (const [api, close, marker, expected] of [
     ['PortalSettings', '[data-close-settings]', '#workspace-crs-form [type=submit]', '应用 CRS'],
     ['PortalAnalysis', '[data-analysis-close]', '#analysis-title', '统计与分析'],
-    ['PortalComposer', '[data-close-composer]', '#map-composer-title', '保存地图'],
+    ['PortalComposer', '[data-close-composer]', '#map-composer-title', '制作地图'],
     ['PortalLocalModels', '[data-close-local-model]', '#local-model-dialog h2', '添加 3D 模型'],
     ['PortalProject', '[data-close-project]', '#project-dialog h2', '项目']
   ]) {
@@ -70,9 +79,9 @@ module.exports = async qa => {
   ok(await page.locator('[data-layer-activate="' + id + '"]').innerText() === 'Layers', 'Data names survive both directions of locale switching');
   await page.evaluate(async () => { await PortalModels.open(PortalModels.manifest.models[0].id); });
   const selected = await page.evaluate(() => ({ id: PortalModels.current.id, method: PortalModels.method, enabled: PortalModels.enabled, data: JSON.stringify(PortalModels.current) }));
-  await page.locator('.models-tool').click();
+  await sidebarAction('.models-tool');
   ok(!(await panel()).open, 'Models collapses after opening a research sample directly');
-  await page.locator('.models-tool').click();
+  await sidebarAction('.models-tool');
   ok(await page.evaluate(before => PortalModels.current.id === before.id && PortalModels.method === before.method && PortalModels.enabled === before.enabled && JSON.stringify(PortalModels.current) === before.data, selected), 'Toggling retains the selected model, method and original model data');
   await page.locator('#interface-language').selectOption('zh-CN');
   await page.evaluate(() => window.PortalProjects?.save());
@@ -82,14 +91,14 @@ module.exports = async qa => {
   ok(await page.locator('#interface-language').inputValue() === 'zh-CN', 'Reload restores the saved Chinese preference');
   await qa.screenshot('chinese-desktop.png');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.models-tool').click();
+  await sidebarAction('.models-tool');
   ok((await panel()).open && (await panel()).tab === 'models', 'Models opens on mobile');
-  await page.locator('.models-tool').click();
+  await sidebarAction('.models-tool');
   ok(!(await panel()).open && (await panel()).expanded === 'false', 'Models collapses on mobile');
   await page.waitForTimeout(250);
   ok(await page.locator('#sidebar').evaluate(el => el.getBoundingClientRect().right <= 1), 'The mobile panel actually leaves the visible map');
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Chinese mobile layout has no horizontal overflow');
-  await page.locator('.models-tool').click();
+  await sidebarAction('.models-tool');
   await page.waitForTimeout(250);
   await qa.screenshot('chinese-mobile.png');
   ok(!qa.errors.length, 'No uncaught application errors');

@@ -79,3 +79,10 @@ The project identity or revision is invalid.|项目身份或修订号无效。
 The project source revision is invalid.|项目来源修订号无效。
 The project map layout is invalid.|项目地图版式无效。
 `.trim().split('\n').map(row => { const i = row.indexOf('|'); return [row.slice(0, i), row.slice(i + 1)]; })));
+Object.assign(window.PortalTranslations['zh-CN'], {
+  'Open an example Project':'打开示例项目',
+  'Explore 30 DC GIS building records with a study area and attribute table.':'使用已有研究区和属性表，查看 30 条 DC GIS 建筑记录。',
+  'Opening example Project…':'正在打开示例项目…',
+  'The example file could not be loaded. Try again.':'示例文件未能加载，请重试。',
+  'Example opened. Choose Attribute table on the building layer to see its records.':'示例已打开。可通过建筑图层的属性表查看记录。'
+});

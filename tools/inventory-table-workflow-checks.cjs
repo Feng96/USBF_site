@@ -47,4 +47,10 @@ async function runInventoryTableWorkflowChecks(page,out){
   await page.evaluate(({ids,before})=>{for(const id of ids)if(PortalLayers.layers.has(id))PortalLayers.remove(id);if(before.layer&&PortalLayers.layers.has(before.layer))PortalLayers.selectLayer(before.layer);if(document.querySelector('#attribute-table').hidden!==before.tableHidden)PortalInventory.toggleTable();PortalInventory.refresh();portal.map.jumpTo(before.camera);delete window.__inventoryUnsafe;},{ids:created,before});
  }
 }
-module.exports={runInventoryTableWorkflowChecks};
+module.exports=async qa=>{
+ if(!await qa.page.evaluate(()=>window.portal?.ready))await qa.open();
+ const result=await runInventoryTableWorkflowChecks(qa.page,qa.out);
+ for(const label of result.checks)qa.ok(true,label);
+ return result;
+};
+module.exports.runInventoryTableWorkflowChecks=runInventoryTableWorkflowChecks;

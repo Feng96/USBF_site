@@ -31,3 +31,7 @@
 .bookmark-followup{display:flex;gap:8px;flex-wrap:wrap}
 .bookmark-followup:not(:has(button:not([hidden]))){display:none}
 .bookmark-followup button{border:1px solid #b4c7b8;color:var(--deep)}
+.project-example-entry{display:grid;justify-items:start;gap:3px;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.project-example-entry button{font:inherit;font-weight:650;color:var(--deep);padding:5px 0;text-decoration:underline;text-underline-offset:3px;text-align:start}
+.project-example-entry span,.project-example-entry small{line-height:1.45;color:#52675a}
+.project-example-entry small:empty{display:none}

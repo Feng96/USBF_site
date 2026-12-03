@@ -1,5 +1,11 @@
 /* Workspace labels only. Source records and field names are never translated. */
 Object.assign(window.PortalTranslations['zh-CN'],Object.fromEntries([
+ 'Find a tool|查找工具',
+ 'Search tools by name or action|输入工具名称或要执行的操作',
+ 'Common tools|常用工具',
+ 'Matching tools|匹配的工具',
+ 'No tools match. Try another name or action.|没有匹配的工具。请尝试其他名称或操作。',
+ 'Unavailable for the current input.|当前输入无法使用此工具。',
  'The interactive map could not start|交互式地图未能启动',
  'Check your connection and reload the map. You can also open the building dataset directly.|请检查网络连接并重新加载地图。你也可以直接打开建筑数据集。',
  'Enable graphics acceleration in your browser settings, restart the browser, then reload the map.|请在浏览器设置中启用图形加速，重启浏览器后重新加载地图。',
@@ -53,6 +59,8 @@ Object.assign(window.PortalTranslations['zh-CN'],Object.fromEntries([
 ].map(row=>{const i=row.indexOf('|');return [row.slice(0,i),row.slice(i+1)];})));
 Object.assign(window.PortalTranslations['zh-CN'], {
  'Return to a view':'返回浏览过的位置',
+ 'Pan or zoom to build your map history.':'平移或缩放地图后，即可返回上一个视图。',
+ 'Return to a previous view first.':'先返回上一个视图，即可再向前浏览。',
  'Previous map view':'上一个地图视图',
  'Next map view':'下一个地图视图',
  'Project bookmarks':'项目地点书签',

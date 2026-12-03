@@ -6,6 +6,7 @@
   const copy = value => JSON.parse(JSON.stringify(value));
   const identity = (name = 'Untitled project', origin) => ({ id: crypto.randomUUID(), name, revision: 0, createdAt: new Date().toISOString(), ...(origin ? { origin } : {}) });
   let saveLocation=null,saveOutcome=null,active = identity(), baseline = '', ready = false, dirty = false, busy = false, switching = false, timer, muted = 0, dialog, library = [], libraryGeneration = 0, confirmation;
+  let examplePending = false;
   const objects = new WeakMap(); let objectSequence = 0;
   const objectID = value => { if (!objects.has(value)) objects.set(value, ++objectSequence); return objects.get(value); };
   function releaseIdentity(layer) {
@@ -164,6 +165,40 @@
     } catch (error) { message(error instanceof SyntaxError ? 'This file is not a valid USBF map. Choose a .usbf.json file.' : error.message, true); return false; }
     finally { switching = false; if (busy) setBusy(false); else renderResume(); if ($('#project-file')) $('#project-file').value = ''; }
   }
+  async function openExample(button) {
+    if (root.PortalReadOnlyMode || examplePending || busy || switching || !ready) return;
+    const origin = button.closest('dialog'), projectId = active.id;
+    const status = button.closest('[data-example-entry]').querySelector('[data-example-status]');
+    const buttons = document.querySelectorAll('[data-example-project]');
+    let opened = false, failure = '';
+    examplePending = true;
+    buttons.forEach(el => { el.disabled = true; });
+    status.textContent = 'Opening example Project…';
+    try {
+      const url = new URL('data/examples/dupont-circle.usbf.json', document.baseURI);
+      const response = await fetch(url);
+      if (!response.ok) throw Error('The example file could not be loaded. Try again.');
+      const file = new File([await response.blob()], 'dupont-circle.usbf.json', {type:'application/json'});
+      if (!origin?.open || projectId !== active.id) return;
+      if (!await openFile(file)) return;
+      opened = true;
+      if (origin.open) origin.close();
+      const layer = root.PortalLayers.active;
+      if (layer) await root.PortalLayerActions.run('table', layer.id);
+      const hint = 'Click a row to highlight it on the map. Use Locate to move the view.';
+      $('#status-message').textContent = hint;
+      $('#attribute-table [data-table-locate]')?.focus({preventScroll:true});
+      root.portal.toast(hint);
+    } catch (_) {
+      failure = opened ? 'Example opened. Choose Attribute table on the building layer to see its records.' : 'The example file could not be loaded. Try again.';
+      if (!origin?.open) root.portal.toast(failure);
+    } finally {
+      status.textContent = failure;
+      buttons.forEach(el => { el.disabled = false; });
+      examplePending = false;
+      if (!opened && origin?.open && !document.querySelector('#project-confirm-dialog[open]')) button.focus({preventScroll:true});
+    }
+  }
   async function newProject() {
     if (busy || !ready || !(await guard())) return false;
     setBusy(true); muted++;
@@ -236,7 +271,7 @@
       <section class="project-save-outcome" data-project-save-outcome role="status" hidden></section><p class="project-note" data-i18n>Save before closing. You can reopen this Project in the same browser profile. A connected workspace also gets a .usbf.json file in Projects.</p><p id="project-folder-note" class="project-note" data-i18n-system></p><div class="project-actions"><button type="button" id="project-save-folder" data-i18n>Save project file to folder</button><button type="button" data-device-settings data-device-tab="files" data-i18n>Manage local files</button></div>
       <details class="project-advanced"><summary data-i18n>Moving to another computer</summary><p class="project-note" data-i18n>Team cloud sync is not connected. Opening a shared file creates a separate project copy.</p><div class="project-actions"><button type="button" data-project-dependencies data-i18n>Project dependencies</button></div><p class="project-note" data-i18n>Package full native results or verify and relink a missing file when moving to another computer.</p></details>
       <div class="project-open-label"><strong data-i18n>Open project file</strong><input id="project-file" type="file" hidden accept=".usbf.json,.json,application/json"><button type="button" id="project-file-picker" data-i18n>Choose a file</button></div><p class="project-note" data-i18n>Layers, styles, view, drawings, models and map layout are included. Supported sources use the saved pinned or latest policy. Native previews require their original workspace for full analysis.</p>
-      <p id="project-message" role="status" aria-live="polite" data-i18n-system></p><hr><div class="project-library-heading"><h3 data-i18n>Saved projects in this browser</h3><button type="button" id="project-library-refresh" data-i18n>Refresh</button></div><div id="project-library-list" class="project-library-list"></div><hr>
+      <p id="project-message" role="status" aria-live="polite" data-i18n-system></p><hr><div class="project-library-heading"><h3 data-i18n>Saved projects in this browser</h3><button type="button" id="project-library-refresh" data-i18n>Refresh</button></div><div id="project-library-list" class="project-library-list"></div><div class="project-example-entry" data-example-entry><button type="button" data-example-project data-i18n>Open an example Project</button><span data-i18n>Explore 30 DC GIS building records with a study area and attribute table.</span><small data-example-status role="status" data-i18n-system></small></div><hr>
       <div class="project-actions"><button type="button" id="project-clear-cache" data-i18n>Clear cache</button></div><p class="project-note" data-i18n>Clear cache keeps your current work and saved projects. New project starts with an empty map.</p></div>`;
     document.body.append(dialog);
     dialog.querySelector('[data-close-project]').onclick = () => dialog.close();
@@ -263,6 +298,10 @@
     if (root.PortalReadOnlyMode || ready || !root.portal?.ready) return;
     ready = true; baseline = signature(); update(); renderLibrary();
     portal.map.on('moveend', schedule);
+    document.addEventListener('click', event => {
+      const button = event.target.closest('[data-example-project]');
+      if (button) openExample(button);
+    });
     for (const name of ['portal-layers-changed', 'portal-style-changed', 'portal-models-changed', 'portal-crs-changed', 'portal-presentation-changed','portal-basemap-changed','portal-interface-changed','portal-release-changed','portal-guide-state-changed','portal-workspace-activity-changed']) document.addEventListener(name, schedule);
     document.addEventListener('click', event => { if (event.target.closest('[data-action=legend],.legend-title')) schedule(); if (event.target.closest('[data-clear-cache]')) { document.querySelectorAll('details.tools-menu[open]').forEach(el => { el.open = false; }); clearCache(); } });
     document.addEventListener('click', async event => {

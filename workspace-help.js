@@ -45,7 +45,8 @@
   $('#dialog-eyebrow').textContent='USBF · '+version();
   $('#dialog-content').innerHTML=`<section class="launch-help">
    <p data-i18n>Choose a goal in Start a task for step-by-step help. Open GIS tools to work directly with the map, layers or analysis tools.</p>
-   <button type="button" data-help-start data-i18n>Choose a guided task</button>
+   <div class="finder-help-actions"><button type="button" data-help-start data-i18n>Choose a guided task</button>
+   <button type="button" data-find-tool aria-keyshortcuts="Control+k Meta+k" data-i18n>Find a tool</button></div>
    <details data-about-release><summary data-i18n>About the building data</summary>
     <p data-i18n>PMTiles draws the map. For a table or analysis, choose a study area and load original building records.</p>
     <p data-release-status data-i18n-system>Loading release details…</p><dl data-release-facts></dl>
@@ -66,7 +67,7 @@
   const panel=dialog.querySelector('.launch-help');
   const start=panel.querySelector('[data-help-start]');
   if(document.body.classList.contains('map-unavailable')){
-   start.hidden=true;
+   start.hidden=true;panel.querySelector('[data-find-tool]').hidden=true;
    panel.querySelector('p').textContent='You can read about the dataset and report a problem here.';
   }else start.onclick=()=>{dialog.close();root.PortalTaskGuides.open();};
   panel.querySelector('[data-about-release]').open=kind==='about';

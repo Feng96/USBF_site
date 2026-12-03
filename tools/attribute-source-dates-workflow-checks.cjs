@@ -1,0 +1,58 @@
+/* Exercise the actual DC example, switched locales and an unrelated dataset with the same field name. */
+module.exports=async qa=>{
+  const {page:p,ok}=qa,fs=require('node:fs'),path=require('node:path');
+  const shot=name=>p.screenshot({path:path.join(qa.out,name),timeout:90000,animations:'disabled'});
+  await p.setViewportSize({width:390,height:844});
+  await p.goto(qa.base,{waitUntil:'domcontentloaded'});
+  await p.waitForFunction(()=>window.portal?.ready&&window.PortalProjects?.current?.id&&window.PortalInventory);
+  await p.locator('#interface-language').selectOption('zh-CN');
+  await p.locator('[data-task-guides]:visible').first().click();
+  await p.locator('#task-guides-dialog [data-example-project]').click();
+  await p.waitForFunction(()=>PortalProjects.current.name.includes('Dupont')||document.querySelector('#project-confirm-dialog[open]'));
+  ok(!(await p.locator('#project-confirm-dialog[open]').count()),'A new unmodified browser opens the bundled example without an unsaved-project prompt');
+  await p.locator('#attribute-rows [data-table-record]').first().waitFor();
+  const l=await p.evaluate(()=>{const l=PortalLayers.active;return {id:l.id,raw:l.data.features[0].properties.CAPTUREYEAR,stamp:l.data.provenance.extractedAt,count:l.data.features.length};});
+  const column='field:CAPTUREYEAR',dateCells=p.locator('[data-column-id="'+column+'"]'),first=dateCells.first(),dropdown=p.locator('#table-sort');
+  ok(l.count===30&&l.raw===1429848000000&&(await first.locator('summary').innerText())==='2015','DC GIS epoch milliseconds display as the source-local capture year');
+  ok(await p.locator('.selected-filter').innerText()==='仅选中项'&&(await dropdown.locator('option[value="@id"]').innerText()).includes('记录')&&(await dropdown.locator('option[value="@source"]').innerText()).includes('来源'),'Chinese table controls translate while original identifiers remain intact');
+  ok(await p.locator('[data-table-sort-field="field:CAPTUREYEAR"]').innerText()==='采集年份'&&await p.locator('[data-table-sort-field="field:FEATURECODE"]').innerText()==='FEATURECODE','The alias is localized and original professional field names stay visible');
+  await first.locator('summary').click();
+  await p.evaluate(()=>new Promise(resolve=>{document.addEventListener('portal-table-context',()=>resolve(true),{once:true});PortalInventory.refresh();}));
+  ok(await first.locator('details').evaluate(d=>d.open)&&await first.locator('code').innerText()===String(l.raw)&&await p.evaluate(()=>PortalGISSelection.count(PortalLayers.active)===0),'Touch opens the exact source number in the cell without selecting its record');
+  await shot('mobile-source-year.png');
+  const dataFile=await qa.download(()=>p.locator('#attribute-table [data-export-table="csv"]').click(),'source-date-rows.csv');
+  ok(fs.readFileSync(dataFile,'utf8').includes('CAPTUREYEAR')&&fs.readFileSync(dataFile,'utf8').includes('1429848000000'),'CSV retains the provider field name and original epoch value');
+  await p.locator('#table-search').fill('2015');
+  await p.waitForFunction(()=>document.querySelectorAll('#attribute-rows [data-table-record]').length>0);
+  ok(await p.evaluate(()=>PortalInventory.filtered.some(f=>f.properties.CAPTUREYEAR===1429848000000)),'Searching by the displayed year finds the original records');
+  await p.locator('#table-search').fill('');
+  await p.locator('#attribute-rows [data-source-row="1"] td[data-column-id="field:FEATURECODE"]').click();
+  const props=p.locator('#properties-content .explorer-source-attributes');
+  ok(await props.locator('dt').filter({hasText:'CAPTUREYEAR'}).count()===1&&await props.locator('.source-year-value summary').textContent()==='2015'&&await props.locator('.source-year-value code').textContent()===String(l.raw),'The same source definition presents the year and original value in feature properties');
+  await p.locator('#workspace-tools-toggle').click();await p.locator('#toolbar-layer-trigger').click();await p.locator('#toolbar-layer-menu [data-layer-action=details]').click();
+  const details=p.locator('#import-layer-details[open]');
+  await details.waitFor();
+  const facts=await details.locator(':scope > dl').innerText();
+  ok(facts.includes('提取时间（UTC）')&&facts.includes(l.stamp.slice(0,10))&&facts.includes('许可')&&facts.includes('CC BY 4.0'),'The normal layer Details shows the extraction date and original license in its main facts');
+  ok((await details.locator('a[href*="maps2.dcgis.dc.gov"]').count())===1&&(await details.locator('a[href*="opendata.dc.gov"]').count())===1,'Direct access to the source service and provider terms remains available');
+  await shot('mobile-example-source-details.png');
+  await details.locator('[data-import-close]').click();
+  await p.locator('#interface-language').selectOption('en');
+  ok(await p.locator('[data-table-sort-field="field:CAPTUREYEAR"]').innerText()==='Capture year','The presentation switches back to English without reopening the table');
+  const behavior=await p.evaluate(id=>{
+    const layer=PortalLayers.layers.get(id),field=PortalExplorer.sourceDateField(layer,'CAPTUREYEAR');
+    return [field.format(Date.UTC(2015,0,1,1)),field.format(null),field.format('2015'),field.format(Number.MAX_SAFE_INTEGER),!!PortalExplorer.sourceDateField(layer,'FEATURECODE'),!!PortalExplorer.sourceDateField({...layer,data:{provenance:{featureRole:'derived'}}},'CAPTUREYEAR')];
+  },l.id);
+  ok(JSON.stringify(behavior)===JSON.stringify(['2014',null,null,null,false,false]),'Only valid date numbers use the source time zone, including a UTC New Year boundary');
+  const unrelated=await p.evaluate(async id=>{
+    const original=PortalLayers.layers.get(id).data.features[0];
+    const data={type:'FeatureCollection',features:[{...original,properties:{CAPTUREYEAR:1429848000000,ProviderName:'Records'}}]};
+    const l=await PortalLayers.addGeoJSON('Independent user data',data,{dataRole:'buildings',sourceUrl:'https://example.test/independent'},{restore:true});
+    await PortalInventory.openTable(l.id,{scope:'loaded'});return l.id;
+  },l.id);
+  await p.locator('#table-columns summary').click();
+  await p.locator('[data-table-column="field:CAPTUREYEAR"]').check();await p.locator('#table-columns summary').click();
+  ok(unrelated!==l.id&&await dateCells.first().innerText()==='1429848000000'&&await dateCells.first().locator('details').count()===0&&await p.locator('[data-table-sort-field="field:CAPTUREYEAR"]').innerText()==='CAPTUREYEAR','An unrelated building dataset with the same field name and value is shown exactly as supplied');
+  ok(qa.errors.length===0,'The mobile sample and unrelated dataset produce no browser errors');
+  fs.writeFileSync(path.join(qa.out,'source-date-checks.json'),JSON.stringify({checks:qa.checks,facts},null,2));
+};

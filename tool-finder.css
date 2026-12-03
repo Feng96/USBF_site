@@ -1,0 +1,40 @@
+#tool-finder-dialog{
+  box-sizing:border-box;width:min(520px,calc(100vw - 24px));max-height:85dvh;margin:min(12dvh,96px) auto auto;
+  padding:0;border:1px solid #cbdad2;border-radius:10px;color:#243d32;
+  background:#fff;box-shadow:0 14px 50px #17372938;
+}
+#tool-finder-dialog[open]{display:flex;flex-direction:column}
+#tool-finder-dialog::backdrop{background:#17372955}
+#tool-finder-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #e1e8e3}
+#tool-finder-title{margin:0;font-size:20px;line-height:1.4}
+#tool-finder-dialog [data-finder-close]{width:36px;height:36px;border:0;border-radius:5px;background:transparent;color:#405b4c;font-size:24px;cursor:pointer}
+#tool-finder-dialog .finder-body{display:flex;min-height:0;flex-direction:column;padding:14px 18px}
+#tool-finder-input{width:100%;min-height:42px;padding:8px 11px;border:1px solid #829d8d;border-radius:6px;background:#fff;color:inherit;font:inherit}
+#tool-finder-dialog :focus-visible{outline:2px solid #236b55;outline-offset:2px}
+#tool-finder-status{margin:12px 0 6px;color:#496353;font-size:12px}
+#tool-finder-results{list-style:none;overflow:auto;overscroll-behavior:contain;max-height:45dvh;margin:0;padding:1px}
+#tool-finder-results li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:3px 10px;min-height:38px;box-sizing:border-box;padding:9px 10px;border-radius:5px;overflow-wrap:anywhere;cursor:pointer}
+#tool-finder-results li:hover,#tool-finder-results [aria-selected=true]{background:#edf5f0}
+#tool-finder-results [aria-selected=true]{box-shadow:inset 3px 0 #267258}
+#tool-finder-results [aria-disabled=true]{color:#5a685f;cursor:default}
+#tool-finder-results .finder-name{font-size:14px;font-weight:600}
+#tool-finder-results small{font-size:12px;line-height:1.45;color:#51695b}
+#tool-finder-results .finder-reason{grid-column:1/-1;color:#6b5745}
+@media(max-width:560px){
+  #tool-finder-dialog{margin-top:max(12px,env(safe-area-inset-top))}
+  #tool-finder-dialog header{padding:10px 14px}
+  #tool-finder-dialog .finder-body{padding:12px 14px}
+  #tool-finder-input{font-size:16px}
+}
+.launch-help .finder-help-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+
+@media(max-width:700px){
+  .compact-toolbar #workspace-tools-toggle+[data-find-tool]{padding:4px 5px;gap:3px;min-height:32px}
+  .compact-toolbar #workspace-tools-toggle[aria-expanded=false]+[data-find-tool]{display:none}
+}
+@media(max-width:385px){
+  html[lang=en] .compact-toolbar #workspace-tools-toggle+[data-find-tool] [data-i18n]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media(max-width:345px){
+  html[lang=zh-CN] .compact-toolbar #workspace-tools-toggle+[data-find-tool] [data-i18n]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}

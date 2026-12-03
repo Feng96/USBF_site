@@ -1,5 +1,20 @@
 /* UI guidance only. Raw dataset names, field names and values remain unchanged. */
 (function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
+Building / record ID|建筑 / 记录 ID
+Original feature ID|原始要素 ID
+Tile feature ID|瓦片要素 ID
+Records|记录
+Country|国家
+Capture year|采集年份
+Source object ID|来源对象 ID
+Original value|原始值
+Source CRS|源坐标参考系
+See original source|见原始来源
+See source terms|见来源使用条款
+Format|格式
+License|许可
+Extracted (UTC)|提取时间（UTC）
+Image preview|影像预览
 Map style & display filters|地图样式与显示过滤
 Display filters|显示过滤
 Display source|显示来源

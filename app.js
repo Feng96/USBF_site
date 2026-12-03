@@ -125,12 +125,21 @@
     saveView();
   }
   function setTool(next) {
+    if(next==='measure'){
+      if(window.PortalGISSelection?.active)PortalGISSelection.cancel();
+      if(window.PortalDraw?.active)PortalDraw.cancel();
+      window.PortalInterface?.revealPanel('measure');
+    }else if(tool==='measure')clearMeasure();
     tool=next;
     $$('[data-tool]').forEach(function(b){b.classList.toggle('active',b.dataset.tool===next);b.setAttribute('aria-pressed',String(b.dataset.tool===next));});
     if(map){map.getCanvas().style.cursor=next==='measure'?'crosshair':next==='identify'?'crosshair':'';if(next==='measure')map.doubleClickZoom.disable();else map.doubleClickZoom.enable();}
     $('#measure-card').hidden=next!=='measure';
+    if(next==='measure'){
+      for(const id of ['measure-area','measure-line','measure-points'])if(map?.getLayer(id))map.moveLayer(id);
+      renderMeasure();
+    }
     $('#tool-hint').textContent=next==='measure'?'Click to add measurement points · Escape to finish':next==='identify'?'Click a feature to inspect its attributes':'Drag to explore · Scroll to zoom · Click a building to inspect';
-    status(next==='measure'?'Measure distance · click the map':next==='identify'?'Identify · click a feature':'Map ready');
+    status(next==='measure'?'Map measurement · click the map':next==='identify'?'Identify · click a feature':'Map ready');
   }
   function selectFeature(id,pan) {
     var feature=featuresById.get(id);if(!feature)return;
@@ -160,14 +169,52 @@
     var blob=new Blob([JSON.stringify(out,null,2)],{type:'application/geo+json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download=selected?'synthetic-'+selected+'.geojson':'synthetic-demo-buildings.geojson';a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);toast('Exported '+out.features.length+' synthetic demo '+(out.features.length===1?'feature.':'features.'));
   }
-  function clearMeasure() {measurePoints=[];if(mapReady)map.getSource('measurement').setData({type:'FeatureCollection',features:[]});$('#measure-text').textContent='Click the map to start measuring';}
-  function addMeasure(latlng) {
-    measurePoints.push([latlng.lng,latlng.lat]);
-    var features=measurePoints.map(function(p){return {type:'Feature',properties:{},geometry:{type:'Point',coordinates:p}};});
-    if(measurePoints.length>1)features.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:measurePoints}});
-    map.getSource('measurement').setData({type:'FeatureCollection',features:features});
-    var distance=0;for(var i=1;i<measurePoints.length;i++)distance+=distanceMeters(measurePoints[i-1],measurePoints[i]);
-    $('#measure-text').textContent=measurePoints.length===1?'Start point set · click another point':(distance>=1000?(distance/1000).toFixed(2)+' km':distance.toFixed(1)+' m')+' · '+measurePoints.length+' points';
+  function measurementValue(value,area){
+    var us=$('#measure-units').value==='us',scaled=value,unit=area?'m²':'m',digits=1;
+    if(area&&us){
+      if(value>=2589988.110336){scaled=value/2589988.110336;unit='mi²';digits=2;}
+      else if(value>=4046.8564224){scaled=value/4046.8564224;unit='ac';digits=2;}
+      else{scaled=value/0.09290304;unit='ft²';}
+    }else if(area){
+      if(value>=1000000){scaled=value/1000000;unit='km²';digits=2;}
+      else if(value>=10000){scaled=value/10000;unit='ha';digits=2;}
+    }else if(us){
+      if(value>=1609.344){scaled=value/1609.344;unit='mi';digits=2;}
+      else{scaled=value/0.3048;unit='ft';}
+    }else if(value>=1000){scaled=value/1000;unit='km';digits=2;}
+    return scaled.toLocaleString(document.documentElement.lang||'en',{minimumFractionDigits:digits,maximumFractionDigits:digits})+' '+unit;
+  }
+  function renderMeasure(){
+    var areaMode=$('#measure-kind').value==='area',count=measurePoints.length,t=key=>window.PortalI18n?.t(key)||key;
+    var features=measurePoints.map(p=>({type:'Feature',properties:{},geometry:{type:'Point',coordinates:p}}));
+    var length=0;for(var i=1;i<count;i++)length+=distanceMeters(measurePoints[i-1],measurePoints[i]);
+    var message=t(areaMode?'Click three map corners to measure area.':'Click two map points to measure distance.');
+    if(count===1)message=t(areaMode?'Add two more corners.':'Add another point.');
+    if(count>=2){
+      var path=measurePoints;
+      message=areaMode?t('Add a third corner to measure area.'):t('Distance')+' · '+measurementValue(length,false);
+      if(areaMode&&count>=3){
+        path=[...measurePoints,measurePoints[0]];
+        var polygon=turf.polygon([path]),area=turf.area(polygon),crossed=turf.kinks(polygon).features.length>0;
+        if(crossed||area===0)message=t('Corners must form one outline without crossing. Undo or clear to try again.');
+        else{
+          features.push(polygon);
+          message=t('Area')+' · '+measurementValue(area,true)+'  /  '+t('Perimeter')+' · '+measurementValue(length+distanceMeters(measurePoints[count-1],measurePoints[0]),false);
+        }
+      }
+      features.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:path}});
+    }
+    map?.getSource('measurement')?.setData({type:'FeatureCollection',features:features});
+    $('#measure-text').textContent=message;$('#measure-card [data-action="undo-measure"]').disabled=!count;
+    $('#measure-card [data-action="clear-measure"]').disabled=!count;
+  }
+  function clearMeasure(){measurePoints=[];renderMeasure();}
+  function addMeasure(latlng){
+    var lng=latlng.lng,lat=latlng.lat,last=measurePoints.at(-1);
+    if(!Number.isFinite(lng)||!Number.isFinite(lat))return;
+    // Keep adjacent corners in the same world copy when a sketch crosses the date line.
+    if(last){lng-=360*Math.round((lng-last[0])/360);if(lng===last[0]&&lat===last[1])return;}
+    measurePoints.push([lng,lat]);renderMeasure();
   }
   function saveView() {
     if(!mapReady || !collection)return;
@@ -233,6 +280,7 @@
     if(name==='view-3d'){setViewMode(true,true);toast('3D view · only supplied heights or available roof models are shown.');}
     if(name==='clear-selection')clearSelection();
     if(name==='clear-measure')clearMeasure();
+    if(name==='undo-measure'){measurePoints.pop();renderMeasure();}
     if(name==='retry-basemap'){tileFailures=0;$('#tile-warning').hidden=true;if(window.PortalBasemaps?.ready)Promise.resolve(PortalBasemaps.retry()).catch(function(error){toast(error.message);});else if(basemaps[activeBasemap]?.url)map.getSource('base-'+activeBasemap)?.setTiles([basemaps[activeBasemap].url]);}
     if(name==='share') {
       saveView();
@@ -268,6 +316,16 @@
   $('#workspace-dialog').addEventListener('click',function(e){if(e.target===$('#workspace-dialog')){var r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
   $('#layer-filter').addEventListener('input',function(){var q=this.value.toLowerCase(),visible=0;$$('.layer-row').forEach(function(row){row.hidden=!row.textContent.toLowerCase().includes(q);if(!row.hidden){visible++;if(q&&row.closest('details'))row.closest('details').open=true;}});$('.layer-empty').hidden=visible>0;window.PortalLayers?.filterSections?.();});
   ['footprints','original','height','lod2'].forEach(function(k){$('#layer-'+k).addEventListener('change',syncLayers);});
+  $('#measure-kind').onchange=renderMeasure;$('#measure-units').onchange=renderMeasure;
+  document.addEventListener('portal-language-changed',()=>{if(tool==='measure')renderMeasure();});
+  document.addEventListener('portal-panel-dismissed',e=>{if(e.detail?.id==='measure'&&tool==='measure')setTool('explore');});
+  var measurementProjectId=null;
+  document.addEventListener('portal-project-state-changed',e=>{
+    const id=e.detail?.id;if(!id)return;
+    if(measurementProjectId&&id!==measurementProjectId&&tool==='measure')setTool('explore');
+    measurementProjectId=id;
+  });
+  document.addEventListener('portal-interface-changed',e=>{if(tool==='measure'&&e.detail?.panels?.measure==='hide')setTool('explore');});
   $('#opacity').addEventListener('input',syncLayers);$('#selected-only').addEventListener('change',renderTable);
   $('#place-search').addEventListener('input',search);
   $('#search-form').addEventListener('submit',function(e){e.preventDefault();submitSearch();});
@@ -307,6 +365,7 @@
     map.addLayer({id:'demo-coverage-fill',type:'fill',source:'coverage-demo',layout:{visibility:'none'},paint:{'fill-color':'#b4a0cb','fill-opacity':.1}});
     map.addLayer({id:'demo-coverage-line',type:'line',source:'coverage-demo',layout:{visibility:'none'},paint:{'line-color':'#9681ae','line-width':1.5,'line-dasharray':[7,5]}});
     map.addSource('measurement',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addLayer({id:'measure-area',type:'fill',source:'measurement',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':'#4b9075','fill-opacity':.22}});
     map.addLayer({id:'measure-line',type:'line',source:'measurement',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':'#315f50','line-width':2,'line-dasharray':[5,4]}});
     map.addLayer({id:'measure-points',type:'circle',source:'measurement',filter:['==',['geometry-type'],'Point'],paint:{'circle-radius':4,'circle-color':'#fff','circle-stroke-color':'#315f50','circle-stroke-width':2}});
   }

@@ -48,6 +48,72 @@ must partition the complete source without gaps. The national row-group index co
 than silently omitted. Pinned browser reads still verify complete shard SHA256;
 large pinned shards require the local engine instead of bypassing this check.
 
+## Refresh a published USBF spatial index
+
+The public original and PMTiles manifests advance independently. An original-only
+update belongs in `analysisIndexes` in `data/releases.json`. A new paired release
+also needs a display manifest that explicitly names the same original SHA-256.
+[Public USBF dataset](https://source.coop/opengeos/us-buildings).
+
+1. Download the original manifest as bytes and compare its SHA-256 with the
+   entries already in the registry. Record the publication time, building count
+   and number of shards. A changed digest is a new identity even if a filename
+   or timestamp happens to match.
+2. Use a read-only local copy of the new public publication on a data volume.
+   It must contain `manifest.json` and its named Parquet shards. Compare the
+   local manifest digest with the one just downloaded. Use Python 3.10+, NumPy,
+   DuckDB and the matching DuckDB spatial extension. Set `USBF_ORIGINAL` to the
+   publication directory, `USBF_INDEX_WORK` to a working directory on the data
+   volume and `DUCKDB_SPATIAL` to the extension file. Run from the repository root.
+
+   ```sh
+   mkdir -p "$USBF_INDEX_WORK"
+   curl -fsSL https://data.source.coop/opengeos/us-buildings/USBF_v1/manifest.json -o "$USBF_INDEX_WORK/upstream.json"
+   sha256sum "$USBF_INDEX_WORK/upstream.json" "$USBF_ORIGINAL/manifest.json"
+   python tools/build-release-spatial-index.py --root "$USBF_ORIGINAL" \
+     --reuse data/releases/usbf-v1-2fde03b97b2d-rowgroup-index.json \
+     --reuse-sha256 2fde03b97b2d9c40c2ed714632b5cabe961028b2ea0e9a4bc29f54bd4b549565 \
+     --extension "$DUCKDB_SPATIAL" --work "$USBF_INDEX_WORK" \
+     --output data/releases/spatial --coverage
+   ```
+
+   The existing certified row-group file can be reused across releases because
+   the generator matches individual file SHA-256 and row counts. Changed shards
+   are hashed and scanned for full geometry envelopes. Unknown bounds stay
+   eligible. The generator writes a checksum-named bounds file, demand-loaded
+   group files and a registry descriptor in
+   `$USBF_INDEX_WORK/published-index-entry.json`.
+3. Add that descriptor to the `analysisIndexes` array. Retain earlier entries and
+   hash-named assets for saved Projects. Validate every asset against its
+   checksum, then compare sampled geometry envelopes and occupied cells with an
+   independent PyArrow/Shapely read of the published files. Set
+   `USBF_MANIFEST_SHA` to the full digest from step 1. The optional
+   `--sample-at LONGITUDE LATITUDE` selects additional test locations when
+   repeated in place of the default nine US locations.
+
+   ```sh
+   python tools/verify-release-spatial-index.py --manifest-sha256 "$USBF_MANIFEST_SHA" --source-root "$USBF_ORIGINAL"
+   node tools/releases-sharing-qa.cjs
+   ```
+
+4. Deploy the registry and its referenced assets together through GitHub Pages.
+   Recheck the served bytes against the checkout, then open a known populated
+   block and an empty area. Compare the populated count and a complete source
+   geometry with the original Parquet. Check that the loading estimate shows the
+   correct original and preview publication dates.
+
+   ```sh
+   python tools/verify-release-spatial-index.py --manifest-sha256 "$USBF_MANIFEST_SHA" --site https://feng96.github.io/USBF_site/
+   ```
+
+5. Reopen a saved pinned Project and an earlier Project that follows latest.
+   A pinned Project checks the original file identity. Upstream flat paths can
+   be overwritten. When the old bytes are unavailable, the interface identifies
+   the affected source and offers the workset already saved in the Project.
+   A Project following latest resolves the current original digest. A browser
+   workset and its handoff to the local engine retain the observed release and
+   saved boundary.
+
 ## Projects and local operation
 
 Project ZIP64 packages stream native dependencies without loading them into

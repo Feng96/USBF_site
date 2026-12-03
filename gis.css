@@ -10,3 +10,14 @@
 .gis-dialog [data-gis-merge-list] label{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;padding:6px 2px;cursor:pointer}
 .gis-dialog [data-gis-merge-list] input{width:16px;height:16px;margin:0;padding:0;flex:none}
 .gis-dialog [data-gis-merge-list] span{min-width:0;overflow-wrap:anywhere}
+
+#measure-card{top:12px;right:60px;bottom:auto;left:auto;transform:none;width:260px;max-width:calc(100% - 25px);flex-direction:column;align-items:stretch;gap:9px;padding:12px;white-space:normal;font-size:12px;color:#29473a}
+#measure-card .measure-heading,#measure-card .measure-actions{display:flex;align-items:center;gap:8px}
+#measure-card .measure-heading strong{flex:1;font-size:13px}
+#measure-card button{display:inline-block;margin:0;padding:4px 7px;border:1px solid #d5e0d5;border-radius:4px;color:#305b46;line-height:1.25}
+#measure-card button:disabled{opacity:.45}
+.measure-options{display:flex;gap:8px}.measure-options label{display:grid;gap:3px;flex:1;min-width:0;font-size:11px}
+.measure-options select{min-width:0;width:100%;padding:4px;border:1px solid #ccd9cf;border-radius:4px;color:inherit;background:#fff}
+#measure-text{font-variant-numeric:tabular-nums;line-height:1.45}
+.measure-actions small{flex:1;color:#61766b}
+@media(max-width:700px){#measure-card{top:58px;right:auto;left:12px;width:225px;padding:9px;gap:6px}}

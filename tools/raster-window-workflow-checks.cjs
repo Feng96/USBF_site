@@ -4,11 +4,11 @@ module.exports=async qa=>{
  const p=qa.page,start=qa.checks.length,name='QA fixed GeoTIFF window';let initial;
  const ok=(value,label)=>{assert(value,label);qa.ok(true,label);},same=(a,b)=>['geographicExtent','sourcePixelWindow','overviewDimensions'].every(key=>JSON.stringify(a[key])===JSON.stringify(b[key]));
  try{
-  await qa.open();await p.waitForFunction(()=>window.PortalImport&&window.PortalProject&&window.GeoTIFF);
+  await qa.open();await p.waitForFunction(()=>window.PortalImport?.loadGeoTIFF&&window.PortalProject);
   initial=await p.evaluate(()=>({center:portal.map.getCenter().toArray(),zoom:portal.map.getZoom(),bearing:portal.map.getBearing(),pitch:portal.map.getPitch()}));
   const first=await p.evaluate(async name=>{
    portal.setViewMode(false,false);portal.map.jumpTo({center:[-77.072,38.912],zoom:18,pitch:0,bearing:0});
-   const data=Array.from({length:64*64},(_,i)=>i%251),buffer=GeoTIFF.writeArrayBuffer(data,{width:64,height:64,BitsPerSample:[8],SamplesPerPixel:1,ModelPixelScale:[.0003125,.0003125,0],ModelTiepoint:[0,0,0,-77.08,38.92,0],GeographicTypeGeoKey:4326,GTRasterTypeGeoKey:1,GDAL_NODATA:'255'}),file=new File([buffer],'fixed-window.tif',{type:'image/tiff'}),layer=await PortalImport.importData({type:'geotiff',file,name,bands:'1',crs:'auto',palette:'viridis',viewOnly:true});
+   const data=Array.from({length:64*64},(_,i)=>i%251),buffer=(await PortalImport.loadGeoTIFF()).writeArrayBuffer(data,{width:64,height:64,BitsPerSample:[8],SamplesPerPixel:1,ModelPixelScale:[.0003125,.0003125,0],ModelTiepoint:[0,0,0,-77.08,38.92,0],GeographicTypeGeoKey:4326,GTRasterTypeGeoKey:1,GDAL_NODATA:'255'}),file=new File([buffer],'fixed-window.tif',{type:'image/tiff'}),layer=await PortalImport.importData({type:'geotiff',file,name,bands:'1',crs:'auto',palette:'viridis',viewOnly:true});
    return {id:layer.id,metadata:layer.cfg.raster,fixed:layer.rasterResource.options.readExtentWGS84,bounds:layer.rasterResource.options.bounds};
   },name);
   ok(JSON.stringify(first.fixed)===JSON.stringify(first.metadata.geographicExtent)&&!first.bounds&&first.metadata.sourcePixelWindow[2]-first.metadata.sourcePixelWindow[0]<64,'Current-view GeoTIFF imports pin the actual source window without rewriting whole-image affine bounds');

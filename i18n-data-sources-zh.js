@@ -13,3 +13,4 @@ One saved area and one record scope apply to every source.|所有来源使用同
 Local task planning reads source metadata before execution.|本地任务会在执行前读取来源元数据以生成计划。
 `.trim().split('\n')){const index=line.indexOf('|');if(index>0)dictionary[line.slice(0,index)]=line.slice(index+1);}
 })();
+window.PortalTranslations['zh-CN']['The GeoTIFF reader could not load. Check your connection and try again.']='未能加载 GeoTIFF 读取器。请检查网络连接后重试。';

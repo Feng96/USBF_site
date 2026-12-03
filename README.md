@@ -2,6 +2,10 @@
 
 Open [the building workspace](https://feng96.github.io/USBF_site/) and choose **Start a task** for a guided workflow. **Add data** opens the source catalog and file importer. **GIS tools** expands the map, selection, analysis and Project menus. The **?** button opens workspace help, data attribution and issue reporting.
 
+For a first visit, choose **Start a task → Open an example Project**. The map opens at Dupont Circle with a study boundary and an attribute table containing 30 DC GIS building footprints. Select a table row to find its building, or open Statistics to count the records. You can save your copy and reopen it later. [Example data and attribution](data/examples/README.md)
+
+Use **GIS tools → Find a tool** to search the existing commands in English or Chinese. Under **Map**, use **Previous map view** to return after locating a feature, or **Project bookmarks** to keep a location, scale and angle in a saved Project.
+
 Choose **Save project** under the Project name to return to the same work later. The next time you visit in the same browser profile, **Continue recent Project** opens your latest saved Project.
 
 ## Native result handoff (1.21)
@@ -443,8 +447,8 @@ restore up to 64 text labels per layer and 128 across a saved map.
 
 The dataset entry is [opengeos/us-buildings](https://source.coop/opengeos/us-buildings).
 The viewer follows `USBF_display/manifest.json` for the display archive and
-`USBF_v1/manifest.json` for original analytical records. Neither national index
-nor source tile list is bundled in this repository.
+`USBF_v1/manifest.json` for original analytical records. The site hosts checksum-bound spatial indexes for
+known publications. These indexes load when an original-data tool needs them.
 
 - Opening USBF fetches the small display manifest and the requested PMTiles
   ranges. Map navigation uses MapLibre's tile cache and never starts a source
@@ -469,32 +473,29 @@ nor source tile list is bundled in this repository.
 Shared USBF links follow the current publication; they do not freeze a data
 snapshot. Record the publication date and selected tile checksums for citations.
 
-Future data updates need **no website push** when these publication URLs and
-schemas stay compatible. Publish accepted original files and their index first;
-publish an immutable display archive and update the display pointer after its
-verification. A new source publication does not automatically rebuild PMTiles.
-An older displayed release is recorded separately from newer analytical data.
-The website reader never modifies scientific outputs or source publication files.
+Compatible updates to the upstream manifests are detected automatically. A new
+original publication can become available before its PMTiles preview. The loading
+estimate shows both dates. Until its verified spatial index is available, the
+browser uses the file bounds supplied by the publisher and labels their
+coverage accordingly. See the maintenance procedure for adding the new index.
+[Refresh a published USBF spatial index](docs/five-updates-acceptance.md#refresh-a-published-usbf-spatial-index).
 
 Buildings appear at the display archive's declared zoom levels. Below that,
 search for a place or zoom into a city. When no display archive is available,
 the publication grid and an explicit **Load original buildings for this area**
 action remain available; panning still does not fetch source data.
 
-An analytical request selects original records whose published `cx`/`cy` lie in
-the fixed requested bounds plus a 0.002-degree buffer. Full polygons are retained.
-This is an ownership-view selection, not an exhaustive intersection query for
-very large buildings centered outside that buffer. Actual per-file bounds select
-candidate files, including grid-edge footprints. Requests are capped at nine
-files, 32 MiB of ranges and 12,000 records; use a smaller area when needed.
-Cancelling a tool or opening another map rejects pending metadata and data reads
-immediately. Late responses cannot update the replacement project.
+For an analytical request, the worker returns whole building polygons intersecting
+the selected boundary, including buildings whose center lies outside it. Verified
+file envelopes, row ranges and available occupancy grids narrow the Parquet reads.
+A worker request supports up to nine files, 32 MiB of ranges and 12,000 records.
+For larger saved areas the loading panel can carry the same boundary and release
+to the local engine. The user reviews the local task before starting it.
 
-The worker reads the core identity, source, state, inherited height, edit,
-coverage, snapshot and component-license fields. It does not download the large
-`original_geometry` column or every production diagnostic column; the full
-published schema and source downloads remain linked. Original-data actions
-recover full source features by `usbf_id`,
+The worker retains ordinary published attributes, including component-license
+and diagnostic fields. The secondary WKB column `original_geometry` remains
+available in the original GeoParquet. Individual source records can be retrieved
+by `usbf_id`,
 retaining original nulls. `modified = null` remains unknown, separately from
 `false`; the recorded-change color style uses a distinct unknown color.
 `height_m` accepts positive source `height` values only. Those heights are

@@ -1,5 +1,24 @@
 /* GIS interface only; raw field names, formats and place names stay unchanged. */
 Object.assign(window.PortalTranslations['zh-CN'], Object.fromEntries(`
+Measure on map|在地图上测量
+Map measurement|地图测量
+Map measurement · click the map|地图测量 · 点击地图添加测量点
+Map estimate|地图估算值
+Measurement type|测量类型
+Distance|距离
+Area|面积
+Perimeter|周长
+Units|单位
+Metric|公制
+US customary|美制
+Undo point|撤销上一点
+Done|完成
+Click two map points to measure distance.|点击地图上的两个点测量距离。
+Click three map corners to measure area.|点击地图上的三个顶点测量面积。
+Add another point.|再添加一个点。
+Add two more corners.|再添加两个顶点。
+Add a third corner to measure area.|添加第三个顶点即可测量面积。
+Corners must form one outline without crossing. Undo or clear to try again.|轮廓的边不能交叉，请撤销上一点或清空后重画。
 Focused map record|地图焦点记录
 This record is outside the current table input or filters.|此记录不在当前表格范围或筛选结果中。
 This record is outside the current table page or filters.|此记录不在当前表格页或筛选结果中。

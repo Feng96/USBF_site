@@ -1,0 +1,5 @@
+.map-file-drop{position:absolute;inset:6px;z-index:950;display:grid;place-items:center;border:2px dashed #287258;border-radius:7px;background:#e4f4e7b8;pointer-events:none}
+.map-file-drop[hidden]{display:none}
+.map-file-drop>div{display:grid;gap:5px;max-width:calc(100% - 32px);padding:15px 20px;text-align:center;border:1px solid #b5d4bf;border-radius:6px;background:#fff;color:#234b37;box-shadow:0 4px 14px #25453220;font-family:inherit;line-height:1.4}
+.map-file-drop strong{font-size:16px}.map-file-drop small{font-size:12px}
+.map-file-drop-choice{margin-top:6px}.map-file-drop-choice button{padding:3px 6px;border:1px solid #b7ccbe;border-radius:4px;color:#27533d}

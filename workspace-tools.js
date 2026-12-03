@@ -75,7 +75,7 @@
  document.addEventListener('input',e=>{if(e.target.matches('[data-added-opacity]'))syncLabels();});
  document.addEventListener('portal-ready',init);
  document.addEventListener('click',e=>{const b=e.target.closest('[data-workspace-tool]');if(b){closeMenus();const t=b.dataset.workspaceTool;if(['statistics','analysis','chart'].includes(t)){cancel();window.PortalAnalysis?.open(t==='statistics'?'stats':t);}else if(t==='draw')open();else if(t==='model-import')window.PortalLocalModels?.open();else if(t==='settings')window.PortalSettings?.open();else if(['map','download'].includes(t))window.PortalComposer?.open(t);}
-  if(!e.target.closest('.tools-menu'))closeMenus();else if(e.target.closest('.tools-popover button'))closeMenus();if(e.target.closest('[data-tool],[data-open-models]'))cancel();
+  if(!e.target.closest('.tools-menu'))closeMenus();else if(e.target.closest('.tools-popover button'))closeMenus();if(active&&e.target.closest('[data-tool],[data-open-models]'))cancel();
  });
  document.addEventListener('keydown',e=>{if(!active||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cancel();}if(e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();finish();}if(e.key==='Backspace'){e.preventDefault();points.pop();preview();}});
  window.PortalDraw={open,start,cancel,finish,click,openStudyArea,restoreLayerLabels,labelLimit,labelLayerIds:l=>(annotations.get(typeof l==='string'?l:l?.id)||[]).slice(),get active(){return active;},get points(){return points.map(p=>p.slice());}};init();

@@ -60,7 +60,7 @@ async function runExplorerWorkflowChecks(page,out){
     await page.setViewportSize({width:375,height:812});
     ok(await page.locator('#explorer-place-dialog').evaluate(d=>{const r=d.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&d.scrollWidth<=d.clientWidth;}),'The state and place controls fit a phone viewport without horizontal scrolling');
     ok((await page.locator('#explorer-place-help').innerText()).includes('reference point')&&(await page.locator('#explorer-place-help').innerText()).includes('not an individual building'),'The chooser explains the difference between a place reference point and a building');
-    if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'census-place-picker-mobile.png'),timeout:20000});fs.writeFileSync(path.join(out,'explorer-workflow.json'),JSON.stringify({passed:true,checks,localPlaceRequests:stateFiles().length,geocoderRequests:censusRequests().length},null,2));}
+    if(out){fs.mkdirSync(out,{recursive:true});await page.screenshot({path:path.join(out,'census-place-picker-mobile.png'),timeout:90000,animations:'disabled'});fs.writeFileSync(path.join(out,'explorer-workflow.json'),JSON.stringify({passed:true,checks,localPlaceRequests:stateFiles().length,geocoderRequests:censusRequests().length},null,2));}
     return {passed:true,checks,localPlaceRequests:stateFiles().length,geocoderRequests:censusRequests().length};
   }finally{
     slowGate?.();if(slowPattern&&slowHandler)await page.unroute(slowPattern,slowHandler).catch(()=>{});page.removeListener('request',watch);
@@ -75,5 +75,5 @@ async function runExplorerWorkflowChecks(page,out){
   }
 }
 
-module.exports=async qa=>{const result=await runExplorerWorkflowChecks(qa.page,qa.out);for(const label of result.checks)qa.ok(true,label);return result;};
+module.exports=async qa=>{if(!await qa.page.evaluate(()=>window.portal?.ready))await qa.open();const result=await runExplorerWorkflowChecks(qa.page,qa.out);for(const label of result.checks)qa.ok(true,label);return result;};
 module.exports.runExplorerWorkflowChecks=runExplorerWorkflowChecks;
