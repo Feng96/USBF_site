@@ -358,6 +358,12 @@ class ProvidersMixin:
         if provider == "dc-government":
             data = self._provider_json(_api_url(provider, {"returnIdsOnly": "true"}, box))
             ids = data.get("objectIds")
+            # DC's MapServer can represent an empty selection as a null ID list.
+            # Confirm the same envelope contains zero records before accepting it.
+            if "objectIds" in data and ids is None and isinstance(data.get("objectIdFieldName"), str) and not data.get("exceededTransferLimit"):
+                count = self._provider_json(_api_url(provider, {"returnCountOnly": "true"}, box)).get("count")
+                if type(count) is int and count == 0:
+                    ids = []
             if not isinstance(ids, list) or data.get("exceededTransferLimit") or not all(isinstance(i, int) and not isinstance(i, bool) for i in ids) or len(ids) != len(set(ids)):
                 raise ValueError("The official API did not list every matching source ID.")
             identity_field = data.get("objectIdFieldName") or revision["objectIdField"]

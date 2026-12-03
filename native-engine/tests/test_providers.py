@@ -312,4 +312,30 @@ class ProviderTests(unittest.TestCase):
         self.assertTrue(task["coverage"]["requestComplete"])
         self.assertIn({"name":"height","type":"DOUBLE"},self.engine.table(task["id"])["columns"])
 
+    def test_dc_null_ids_require_a_confirmed_empty_envelope(self):
+        self.api_fixture("dc-government")
+        base_ids = {"objectIds": None, "objectIdFieldName": "OBJECTID"}
+        queries = []
+        def respond(url):
+            query = parse_qs(urlparse(url).query)
+            queries.append(query)
+            return base_ids if "returnIdsOnly" in query else {"count": count}
+        self.engine._provider_json = respond
+        scope = {"scopeBounds": BOX}
+        count = 0
+        part, = self.engine._provider_api_plan("dc-government", None, scope, 0)
+        self.assertEqual(part["sourceIds"], [])
+        self.assertEqual(queries[0]["geometry"], queries[1]["geometry"])
+        self.assertEqual(queries[1]["returnCountOnly"], ["true"])
+        for count in (1, "0", None, False):
+            with self.subTest(count=count), self.assertRaisesRegex(ValueError, "every matching"):
+                self.engine._provider_api_plan("dc-government", None, scope, 0)
+        count = 0
+        for invalid in ({"objectIds": None}, {"objectIdFieldName": "OBJECTID"}, {**base_ids, "exceededTransferLimit": True}):
+            base_ids = invalid
+            queries.clear()
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "every matching"):
+                self.engine._provider_api_plan("dc-government", None, scope, 0)
+            self.assertEqual(len(queries), 1)
+
 if __name__=="__main__":unittest.main()
