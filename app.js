@@ -381,6 +381,17 @@
     maplibregl.setWorkerCount(2);
     map=new maplibregl.Map({container:'map',style:{version:8,glyphs:new URL('fonts/',document.baseURI).href+'{fontstack}/{range}.pbf',sources:sources,layers:baseLayers},center:[-98.5,39.5],zoom:4,minZoom:2,maxZoom:20,maxPitch:60,attributionControl:false,renderWorldCopies:false,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true}});
     var styleReady=new Promise(function(resolve){map.once('style.load',resolve);});
+    const graphicsStatus=$('#map-graphics-status');
+    map.on('webglcontextlost',function(){
+      $('#map').setAttribute('aria-busy','true');
+      graphicsStatus.hidden=false;
+      graphicsStatus.textContent=window.PortalReadOnlyMode?'Map drawing is paused while your browser restores graphics.':'Map drawing is paused. You can still use the attribute table and save your Project.';
+    });
+    map.on('webglcontextrestored',function(){
+      $('#map').removeAttribute('aria-busy');
+      graphicsStatus.hidden=true;
+      graphicsStatus.textContent='';
+    });
     map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
     map.addControl(new maplibregl.ScaleControl({maxWidth:80,unit:'metric'}),'bottom-left');
     map.dragRotate.disable();map.touchZoomRotate.disableRotation();

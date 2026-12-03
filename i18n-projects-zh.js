@@ -35,6 +35,15 @@ Saved projects in this browser|此浏览器中保存的项目
 No saved projects yet. Save your first project above.|尚无已保存项目。请在上方保存第一个项目。
 New project|新建项目
 Clear cache|清理缓存
+Clear temporary map cache|清理地图临时缓存
+Temporary map cache cleared. Your map, saved projects and local files were kept.|地图临时缓存已清理。当前地图、已保存的项目和本地文件均已保留。
+Temporary caches cleared except for sources still loading. Your map, saved projects and local files were kept.|已跳过正在读取的数据源，其他临时缓存已清理。当前地图、已保存的项目和本地文件均已保留。
+Wait for the current project operation to finish.|请等待当前项目操作完成。
+Clears temporary source data and 3D model caches. Your map, saved projects and local files are kept. Choose New project to start with an empty map.|清理数据读取和三维模型的临时缓存。当前地图、已保存的项目和本地文件都会保留。要从空白地图开始，请选择“新建项目”。
+Save or open a project|保存或打开项目
+Duplicate project|复制为新项目
+Download project file|下载项目文件
+Package project and results…|打包项目和本地结果…
 Open|打开
 Export file|导出文件
 Delete|删除
@@ -85,4 +94,11 @@ Object.assign(window.PortalTranslations['zh-CN'], {
   'Opening example Project…':'正在打开示例项目…',
   'The example file could not be loaded. Try again.':'示例文件未能加载，请重试。',
   'Example opened. Choose Attribute table on the building layer to see its records.':'示例已打开。可通过建筑图层的属性表查看记录。'
+});
+
+Object.assign(window.PortalTranslations['zh-CN'],{
+  'Sources':'来源',
+  'Imported models are shown in 3D view.':'导入的模型在 3D 视图中显示。',
+  'Embedded in this shared map':'已内嵌在此共享地图中',
+  'Open source website':'打开来源网站'
 });

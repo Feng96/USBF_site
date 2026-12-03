@@ -1,7 +1,7 @@
 """Write tiny synthetic USBF-shaped ZSTD GeoParquet files for parser QA.
 
 These invented records validate software behavior; they are not observations or
-an extract of the published USBF inventory. All generated files stay on Lustre.
+an extract of the published USBF inventory. The output directory is supplied by the caller.
 """
 import argparse
 import ast
@@ -104,6 +104,4 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     location = args.output.resolve()
-    if not location.is_relative_to("/lustre/isaac24/scratch/yfeng21"):
-        parser.error("Generated data fixtures must be written under the user's Lustre scratch root.")
     print(json.dumps(create(location), indent=2))

@@ -19,6 +19,18 @@
    for(const key of ['releaseRef'])if(entry[key])for(const name of ['snapshotUrl','displayManifestUrl'])if(entry[key][name])publicURL(entry[key][name]);
    if(entry.displayArchive?.url)publicURL(entry.displayArchive.url);
   }
+  // Imported meshes are embedded. A private origin is unnecessary for rendering them.
+  for(const model of p.models||[]){
+   model.placement=metadata(model.placement);
+   const placement=model.placement,asset=p.assets.find(a=>a.id===model.asset);
+   const filename=asset?.name||placement.originalName||placement.name;
+   let url=null;
+   for(const candidate of [placement.sourceURL,placement.source]){
+    if(typeof candidate!=='string'||!candidate.trim())continue;
+    try{url=publicURL(candidate);break;}catch{}
+   }
+   placement.sourceURL=url;placement.source=url||filename;
+  }
   if(p.view.customBasemap?.type==='xyz')publicURL(p.view.customBasemap.url.replace(/\{[zxy]\}/g,'0'));
   // User feature properties are intentionally never traversed by metadata
   // redaction: a building field named token/path is ordinary original data.

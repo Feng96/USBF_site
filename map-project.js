@@ -53,7 +53,7 @@
     }
     // Capture every record, setting and model location before asynchronous file reads.
     for(const m of root.PortalLocalModels?.serializeModelEntries({includeOriginal:true})||[]){if(options.visibleOnly&&(!p.view.view3d||!m.visible))continue;if(!m.originalFile)throw Error('The original file for '+m.name+' is unavailable.');p.models.push({asset:asset(m.originalFile),placement:clone(m.placement),visible:m.visible});}
-    if(options.visibleOnly&&p.research&&(!p.view.view3d||!p.research.visible))p.research=null;
+    if(options.visibleOnly&&p.research&&!p.research.visible)p.research=null;
     for(const rendered of portal.map.getStyle().layers){for(const l of rows){if(rendered.id.startsWith(l.id+'-')){const part=rendered.id.slice(l.id.length+1);if(['fill','line','circle','fill-extrusion','raster','publication-grid'].includes(part)||/^annotation(?:-\d+)?$/.test(part))p.order.push([layerKeys.get(l.id),part]);break;}}}
     for(const job of releaseJobs)await job();
     for(const job of previewJobs)await job();

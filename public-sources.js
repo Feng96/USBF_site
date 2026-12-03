@@ -210,7 +210,12 @@
     }
     const schedule=()=>{cancel();if(stopped)return;status('Loading buildings in this view…',true);timer=setTimeout(()=>load(),300);};
     map.on('moveend',schedule);l.reload=()=>load(true);
-    l.clearCache=()=>{const interrupted=l.viewLoading;cancel();cache.clear();cacheFeatures=0;worker?.terminate();worker=null;l.viewLoading=false;if(interrupted){l.error=true;l.viewLimited=true;status('Building coverage incomplete. Loading cancelled. Retry this view.');}else update();};
+    l.clearCache=({preserveActive=false}={})=>{
+      if(preserveActive&&l.viewLoading)return false;
+      const interrupted=l.viewLoading;cancel();cache.clear();cacheFeatures=0;worker?.terminate();worker=null;l.viewLoading=false;
+      if(interrupted){l.error=true;l.viewLimited=true;status('Building coverage incomplete. Loading cancelled. Retry this view.');}else update();
+      return true;
+    };
     l.stop=()=>{stopped=true;cancel();worker?.terminate();worker=null;cache.clear();map.off('moveend',schedule);};schedule();
   }
   window.PortalPublicSources={catalog,resources,attach,empty,query,limits};

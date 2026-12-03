@@ -48,7 +48,7 @@ function fixture({holdPublication=false,noDisplay=false}={}){
  const cancelRead=a.layer.ensureData({scope:'view',bounds:[-76.95,39,-76.94,39.01]});await tick();const cancelledJob=a.dataJobs().at(-1),previous=a.layer.data;
  const rejected=assert.rejects(cancelRead,error=>error.name==='AbortError');a.layer.cancelAnalysis();await rejected;a.complete(cancelledJob,[feature('cancelled')]);
  ok(a.layer.data===previous&&a.workerMessages.some(m=>m.type==='cancel'&&m.id===cancelledJob.id),'Cancellation rejects the caller and a late worker response cannot publish into the cache');
- const b=fixture({holdPublication:true});await b.attach();let metadataSettled=false;const pending=b.layer.ensureData({scope:'view',bounds:broad}).then(()=>{metadataSettled=true;},error=>{assert.strictEqual(error.name,'AbortError');metadataSettled=true;});await tick();b.layer.cancelAnalysis();await tick();
+ const b=fixture({holdPublication:true});await b.attach();let metadataSettled=false;const pending=b.layer.ensureData({scope:'view',bounds:broad}).then(()=>{metadataSettled=true;},error=>{assert.strictEqual(error.name,'AbortError');metadataSettled=true;});await tick();ok(b.layer.clearCache({preserveActive:true})===false,'User cleanup also preserves a requested original read that is waiting for release metadata');b.layer.cancelAnalysis();await tick();
  ok(metadataSettled&&b.workers.length===0,'Cancelling during a shared publication read settles immediately before any GeoParquet request starts');b.finishPublication();await pending;await tick();
  const c=fixture({holdPublication:true});await c.attach();const controller=new AbortController();let abortedCaller=false;const abortRead=c.layer.ensureData({scope:'view',bounds:broad,signal:controller.signal}).catch(error=>{assert.strictEqual(error.name,'AbortError');abortedCaller=true;});await tick();controller.abort();await tick();
  ok(abortedCaller&&c.workers.length===0,'An individual AbortSignal cancels its metadata waiter without waiting for the shared network read');c.finishPublication();await abortRead;
@@ -76,6 +76,10 @@ function fixture({holdPublication=false,noDisplay=false}={}){
  ok(cleared.layer.data===retained&&cleared.rawSetData===0&&cleared.layer.renderTiled,'Clear cache retains current original records and never rewrites the PMTiles display');
  ok(oldCacheWorker.terminated&&!cleared.layer.analysisState.cached,'Clear cache releases persistent worker ranges and decoded analytical cache');
  const fresh=cleared.layer.ensureData({scope:'view',bounds:broad});await tick();ok(cleared.workers.length===2,'An explicit read after cleanup starts a fresh original-data worker');cleared.complete(cleared.dataJobs().at(-1),[feature('fresh-original')]);await fresh;
+ const protectedRead=cleared.layer.ensureData({scope:'view',bounds:[-77.1,38.9,-77,39]});await tick();
+ ok(cleared.layer.clearCache({preserveActive:true})===false&&!cleared.workers.at(-1).terminated,'User cache cleanup keeps a worker reading original USBF features alive');
+ cleared.complete(cleared.dataJobs().at(-1),[feature('protected-read')]);const protectedResult=await protectedRead;
+ ok(protectedResult.data.features[0].properties.usbf_id==='protected-read'&&cleared.layer.clearCache({preserveActive:true})===true,'The in-flight result completes and its idle cache can then be cleared');
  const pendingAfterClear=cleared.layer.ensureData({scope:'view',bounds:[-77.1,38.9,-77,39]});await tick();const cancelled=assert.rejects(pendingAfterClear,error=>error.name==='AbortError');cleared.layer.clearCache();await cancelled;
  ok(!cleared.layer.analysisState.loading,'Clear cache cancels pending original-data work without deleting the map');
  console.log(JSON.stringify({passed:true,checks:checks.length}));

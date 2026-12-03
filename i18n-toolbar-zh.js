@@ -1,6 +1,8 @@
 /* Workspace labels only. Source records and field names are never translated. */
 Object.assign(window.PortalTranslations['zh-CN'],Object.fromEntries([
  'Approximate address location · U.S. Census Bureau|近似地址位置 · U.S. Census Bureau',
+ 'Map drawing is paused. You can still use the attribute table and save your Project.|地图绘制已暂停。你仍可使用属性表和保存项目。',
+ 'Map drawing is paused while your browser restores graphics.|地图绘制已暂停，正在等待浏览器恢复图形显示。',
  'Get map coordinates|获取地图坐标',
  'Choose a point on the map|在地图上选点',
  'Choose a point on the map · Escape to cancel|请在地图上选点，按 Esc 取消',

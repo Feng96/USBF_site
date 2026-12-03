@@ -178,7 +178,10 @@
       });
     };
     l.cancelAnalysis=()=>{generation++;for(const cancel of Array.from(metadataWaits))cancel();for(const [id,job] of jobs){worker?.postMessage({type:'cancel',id});job.cleanup();job.reject(aborted());}jobs.clear();l.analysisState.loading=false;update();};
-    l.clearCache=()=>{l.cancelAnalysis();worker?.terminate();worker=null;cache.clear();cacheSize=0;manifestAt=0;l.analysisState={...l.analysisState,loading:false,cached:false,error:null};status();};
+    l.clearCache=({preserveActive=false}={})=>{
+      if(preserveActive&&(jobs.size||metadataWaits.size))return false;
+      l.cancelAnalysis();worker?.terminate();worker=null;cache.clear();cacheSize=0;manifestAt=0;l.analysisState={...l.analysisState,loading:false,cached:false,error:null};status();return true;
+    };
     async function checkUpdates(){
       if(l.cfg.releaseRef?.policy==='pinned')return;
       if(stopped)return;if(checking)return checking;

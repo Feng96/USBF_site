@@ -263,8 +263,8 @@ The website follows a small stable display manifest; immutable archive versions
 carry their SHA256 and source release. Future accepted data and display releases
 can update these manifests without changing the website code. Project identity,
 local project storage, English/Chinese interface selection and Models sidebar
-controls remain independent of the display transport. Clear cache releases
-on-demand original-data caches while retaining current work and saved projects.
+controls remain independent of the display transport. **Clear temporary map cache**
+releases idle original-data caches and preserves current work and saved projects.
 
 [Open the workspace](https://feng96.github.io/USBF_site/).
 
@@ -608,6 +608,8 @@ Each toolbar button toggles its panel; switching panels keeps the sidebar open.
 Opening the Models panel does not fetch a sample, move the camera, or reset the
 selected model. Explicit research-sample links still load and locate the model.
 
+The GitHub Pages site loads the workspace styles and Chinese interface strings in two cacheable files. After editing a workspace stylesheet or translation source, run `python3 tools/build-web-assets.py`. The command also updates the content hashes in `index.html`. The WebGIS workflow checks that both published files match their sources.
+
 Validation: `node tools/i18n-qa.cjs` plus the browser workflow
 `tools/i18n-workflow-checks.cjs` through `tools/overnight-browser.cjs`.
 Set `PORTAL_I18N_LIVE_URL` to run the same acceptance against a deployed site
@@ -615,22 +617,24 @@ without intercepting public network responses.
 
 ### Project workspace (1.5)
 
-Open **Tools → Projects**, or click the project name in the desktop header.
+Click the project name in the header to save or open a project on desktop or phone.
 Projects have independent UUIDs, creation dates and saved revision numbers.
-Save stores the current document in this browser; Save a copy gives it a new
-identity and records its source project/revision. The local library survives
+**Save project** stores the current document in this browser and also writes to
+a connected workspace folder. **Duplicate project** gives the copy a new
+identity and records its source project and revision. The local library survives
 page reloads. Ctrl/Cmd+S saves, Ctrl/Cmd+Shift+S saves a copy, and Ctrl/Cmd+O
 opens the project manager. Unsaved changes are tracked for camera, layer order,
 styles and names, CRS, drawings, model selection/placement and map layout.
 Replacing changed work offers Save and continue, Discard changes, or Cancel.
 Closing a changed workspace also requests the browser's unsaved-work warning.
 
-Export for sharing downloads a portable `.usbf.json` snapshot. Opening that file
-creates a separate unsaved local copy with a source-project reference; it never
-overwrites another saved project. Files include local vector records, original
-model/raster attachments, attribution, source rights, view and paper layout.
-Catalog connections record available publication metadata and reconnect to the
-latest publication rather than pinning historical server bytes. Exports with
+**Download project file** downloads a portable `.usbf.json` snapshot. Use
+**Open project file** to restore it as a separate local copy. Saving the new copy
+keeps the original browser revision and the downloaded file. Files include local
+vector records, original model and raster attachments, attribution, source rights,
+view and paper layout. Projects with local engine results offer **Package project
+and results…** for sharing their dependencies. Supported catalog connections
+restore the chosen pinned or latest publication policy. Exports with
 unsaved edits have `projectInfo.draft: true`; a saved revision has `draft: false`.
 Keep exported backups: clearing browser site storage or changing browser/device
 can remove browser-local projects. Files are checked before replacing a map,
@@ -647,13 +651,12 @@ implementation; this release has no account system, remote project storage,
 permission roles, public project URLs or simultaneous team editing. Sharing
 currently means exchanging project files.
 
-**Clear cache** is available in Tools and Projects. It cancels pending USBF
-reads and clears decoded building neighborhoods and fetched model caches, while
-keeping current displayed records, drawings, language preference and saved
-projects. The next explicit original-data action can fetch fresh source bytes. It does not clear
-the browser-managed HTTP cache, other applications' storage, or the project
-database. **New project** starts an empty map with default view/CRS/layout,
-releases old layers/models and invalidates in-flight work. It keeps the library
+**Clear temporary map cache** in Projects clears idle building-reader and model
+caches. Sources that are still loading finish their requests and can be cleared
+afterward. The current map, unsaved edits, saved projects and local files stay
+available. A later original-data request can fetch fresh source bytes.
+**New project** starts an empty map with the default view, CRS and layout,
+releases old layers and models and invalidates in-flight work. It keeps the library
 and asks about unsaved changes before replacing the open map.
 
 Project workflow acceptance: `tools/projects-library-workflow-checks.cjs`.
@@ -715,8 +718,8 @@ GBA uses a persistent worker, explicit country/bbox statistics pruning and
 progressive row-group reads instead of stopping at 12,000 buildings. Bounded HTTP
 range caching survives camera changes and checks ETags before combining reads.
 Complete views have a small buffered extent and a five-minute bounded cache;
-zooming inside that extent reuses the completed data. Clear cache releases both
-view and worker caches while keeping the current project.
+zooming inside that extent reuses the completed data. **Clear temporary map
+cache** releases the view and worker caches of idle sources.
 
 API/GBA display reads stop at 50,000 records or 64 MiB per request. These limits,
 timeouts and incomplete responses show **partial coverage** or an error, never a

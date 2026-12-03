@@ -30,7 +30,12 @@
   function update() {
     if (!ready || muted) return;
     dirty = signature() !== baseline;
-    const label = $('#workspace-document'); if (label) { label.textContent = active.name; label.title = active.name; }
+    const label = $('#workspace-document'); if (label) {
+      label.textContent = active.name;label.title=ui('Save or open a project');
+      label.setAttribute('aria-label',active.name+' · '+label.title);label.setAttribute('aria-haspopup','dialog');
+    }
+    const exportButton=$('#project-export-button');
+    if(exportButton){const native=Array.from(PortalLayers.layers.values()).some(l=>l.cfg.nativeSource);exportButton.textContent=ui(native?'Package project and results…':'Download project file');}
     for (const el of document.querySelectorAll('[data-project-status]')) el.textContent = ui(busy ? 'Working…' : dirty ? 'Unsaved changes' : active.revision ? saveLocation?.kind==='folder'&&saveLocation.projectId===active.id?'Saved in this browser and Projects folder':'Saved in this browser' : 'New project');
     for(const el of document.querySelectorAll('[data-project-save-location]'))el.textContent=saveLocation?.projectId===active.id?saveLocation.path:'';renderSaveOutcome();
     renderResume();
@@ -42,6 +47,8 @@
   function setBusy(value) {
     busy = value;
     dialog?.querySelectorAll('button,input').forEach(el => { el.disabled = value; });
+    const folder=dialog?.querySelector('#project-save-folder');
+    if(folder&&!value)folder.disabled=!root.PortalLocalFiles?.status().connected;
     update();
   }
   function message(text, error = false) {
@@ -52,7 +59,7 @@
   function saveFile(name, json) {
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = (name.replace(/[^\p{L}\p{N}_.-]+/gu, '-') || 'building-project') + '.usbf.json'; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    setTimeout(() => URL.revokeObjectURL(url), 30000);return a.download;
   }
   function info(project = active, revision = project.revision) {
     return { id: project.id, revision, createdAt: project.createdAt, ...(project.origin ? { origin: copy(project.origin) } : {}) };
@@ -96,7 +103,7 @@
   async function exportCurrent() {
     if (root.PortalReadOnlyMode || busy || !ready) return false;
     setBusy(true); message('Preparing project file…');
-    try { update(); const result = await capture(active, active.revision, dirty || active.revision === 0); saveFile(active.name, result.json);setSaveOutcome(result.project,{kind:'download',path:active.name+'.usbf.json',projectId:active.id,revision:active.revision}); message('Project file downloaded. Send it to a teammate to open the same map.');document.dispatchEvent(new CustomEvent('portal-workflow-output',{detail:{kind:'project-file',phase:'downloaded',projectId:result.project.projectInfo?.id||active.id,revision:result.project.projectInfo?.revision||active.revision,name:active.name,project:result.project}})); return result; }
+    try { update(); const result = await capture(active, active.revision, dirty || active.revision === 0); const filename=saveFile(active.name, result.json);setSaveOutcome(result.project,{kind:'download',path:filename,projectId:active.id,revision:active.revision}); message('Project file downloaded. Send it to a teammate to open the same map.');document.dispatchEvent(new CustomEvent('portal-workflow-output',{detail:{kind:'project-file',phase:'downloaded',projectId:result.project.projectInfo?.id||active.id,revision:result.project.projectInfo?.revision||active.revision,name:active.name,project:result.project}})); return result; }
     catch (error) { message(error.message, true); return false; }
     finally { setBusy(false); }
   }
@@ -117,6 +124,7 @@
       d.onclick = event => { const button = event.target.closest('[data-project-answer]'); if (button) finish(button.dataset.projectAnswer); };
       d.oncancel = event => { event.preventDefault(); finish('cancel'); };
       d.showModal();
+      if(choices.some(([key])=>key==='delete'))d.querySelector('[data-project-answer="cancel"]').focus();
     });
   }
   async function guard() {
@@ -219,12 +227,16 @@
     } catch (error) { message(error.message, true); return false; }
     finally { muted--; setBusy(false); }
   }
-  function clearCache() {
+  function clearCache(options={}) {
     if (!ready || busy) return false;
-    for (const layer of PortalLayers.layers.values()) layer.clearCache?.();
+    let activeRead=false;
+    // Refreshing a source can reorder the live layer registry during cleanup.
+    for (const layer of Array.from(PortalLayers.layers.values())) {
+      if(layer.clearCache?.({preserveActive:true})===false)activeRead=true;
+    }
     root.PortalModels?.clearCache();
-    message('Temporary map cache cleared. Current work and saved projects are kept.');
-    portal.toast('Temporary map cache cleared. Current work and saved projects are kept.');
+    const report=typeof options.report==='function'?options.report:message;
+    report(activeRead?'Temporary caches cleared except for sources still loading. Your map, saved projects and local files were kept.':'Temporary map cache cleared. Your map, saved projects and local files were kept.');
     return true;
   }
   async function deleteSaved(id) {
@@ -267,12 +279,12 @@
     dialog = document.createElement('dialog'); dialog.id = 'map-project-dialog'; dialog.className = 'workspace-dialog project-dialog'; dialog.setAttribute('aria-labelledby', 'map-project-title');
     dialog.innerHTML = `<div class="workspace-dialog-heading"><div><h2 id="map-project-title" data-i18n>Projects</h2><p class="project-subheading" data-project-status data-i18n-system></p></div><button type="button" data-close-project aria-label="Close saved maps" data-i18n-aria-label>×</button></div>
       <div class="workspace-dialog-body"><button class="project-resume-entry" type="button" data-project-resume hidden></button><div class="project-current-heading"><h3 data-i18n>Current project</h3><span id="project-current-revision" data-i18n-system></span><button type="button" id="project-new" data-i18n>New project</button></div>
-      <form id="project-save-form" class="workspace-form"><label data-i18n>Project name<input id="project-name" maxlength="120" required></label><div class="project-actions"><button class="primary" id="project-save-button" type="submit" data-i18n>Save project</button><button type="button" id="project-save-copy" data-i18n>Save a copy</button><button type="button" id="project-export-button" data-i18n>Export for sharing</button></div><details class="project-advanced"><summary data-i18n>Advanced source settings</summary><label><span data-i18n>Online data policy</span><select id="project-data-policy"><option value="pinned" data-i18n>Keep this data version</option><option value="latest" data-i18n>Follow latest sources</option></select></label><p class="project-note" data-i18n>A saved version verifies its original checksums. Remote source files may become unavailable; package local results to keep a portable copy.</p></details></form>
+      <form id="project-save-form" class="workspace-form"><label data-i18n>Project name<input id="project-name" maxlength="120" required></label><div class="project-actions"><button class="primary" id="project-save-button" type="submit" data-i18n>Save project</button><button type="button" id="project-save-copy" data-i18n>Duplicate project</button><button type="button" id="project-export-button">Download project file</button><button type="button" id="project-file-picker" data-i18n>Open project file</button><input id="project-file" type="file" hidden accept=".usbf.json,.json,application/json"></div><details class="project-advanced"><summary data-i18n>Advanced source settings</summary><label><span data-i18n>Online data policy</span><select id="project-data-policy"><option value="pinned" data-i18n>Keep this data version</option><option value="latest" data-i18n>Follow latest sources</option></select></label><p class="project-note" data-i18n>A saved version verifies its original checksums. Remote source files may become unavailable; package local results to keep a portable copy.</p></details></form>
       <section class="project-save-outcome" data-project-save-outcome role="status" hidden></section><p class="project-note" data-i18n>Save before closing. You can reopen this Project in the same browser profile. A connected workspace also gets a .usbf.json file in Projects.</p><p id="project-folder-note" class="project-note" data-i18n-system></p><div class="project-actions"><button type="button" id="project-save-folder" data-i18n>Save project file to folder</button><button type="button" data-device-settings data-device-tab="files" data-i18n>Manage local files</button></div>
       <details class="project-advanced"><summary data-i18n>Moving to another computer</summary><p class="project-note" data-i18n>Team cloud sync is not connected. Opening a shared file creates a separate project copy.</p><div class="project-actions"><button type="button" data-project-dependencies data-i18n>Project dependencies</button></div><p class="project-note" data-i18n>Package full native results or verify and relink a missing file when moving to another computer.</p></details>
-      <div class="project-open-label"><strong data-i18n>Open project file</strong><input id="project-file" type="file" hidden accept=".usbf.json,.json,application/json"><button type="button" id="project-file-picker" data-i18n>Choose a file</button></div><p class="project-note" data-i18n>Layers, styles, view, drawings, models and map layout are included. Supported sources use the saved pinned or latest policy. Native previews require their original workspace for full analysis.</p>
+      <p class="project-note" data-i18n>Layers, styles, view, drawings, models and map layout are included. Supported sources use the saved pinned or latest policy. Native previews require their original workspace for full analysis.</p>
       <p id="project-message" role="status" aria-live="polite" data-i18n-system></p><hr><div class="project-library-heading"><h3 data-i18n>Saved projects in this browser</h3><button type="button" id="project-library-refresh" data-i18n>Refresh</button></div><div id="project-library-list" class="project-library-list"></div><div class="project-example-entry" data-example-entry><button type="button" data-example-project data-i18n>Open an example Project</button><span data-i18n>Explore 30 DC GIS building records with a study area and attribute table.</span><small data-example-status role="status" data-i18n-system></small></div><hr>
-      <div class="project-actions"><button type="button" id="project-clear-cache" data-i18n>Clear cache</button></div><p class="project-note" data-i18n>Clear cache keeps your current work and saved projects. New project starts with an empty map.</p></div>`;
+      <div class="project-actions"><button type="button" id="project-clear-cache" aria-describedby="project-cache-note" data-i18n>Clear temporary map cache</button></div><p id="project-cache-note" class="project-note" data-i18n>Clears temporary source data and 3D model caches. Your map, saved projects and local files are kept. Choose New project to start with an empty map.</p></div>`;
     document.body.append(dialog);
     dialog.querySelector('[data-close-project]').onclick = () => dialog.close();
     $('#project-data-policy').onchange=event=>PortalProject.setDataPolicy(event.target.value);

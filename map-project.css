@@ -35,3 +35,6 @@
 .project-example-entry button{font:inherit;font-weight:650;color:var(--deep);padding:5px 0;text-decoration:underline;text-underline-offset:3px;text-align:start}
 .project-example-entry span,.project-example-entry small{line-height:1.45;color:#52675a}
 .project-example-entry small:empty{display:none}
+
+#workspace-document[aria-haspopup=dialog]{position:relative;padding-inline-end:13px}
+#workspace-document[aria-haspopup=dialog]::after{content:'';position:absolute;inset-inline-end:3px;top:42%;width:5px;height:5px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(45deg)}

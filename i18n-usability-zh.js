@@ -3,17 +3,17 @@
  const dictionary=window.PortalTranslations['zh-CN'];
  for(const line of `
 Saved in this browser and Projects folder|已保存在此浏览器和 Projects 文件夹
-Browser project library|浏览器 Project 库
-Project file sent to browser downloads|Project 文件已交给浏览器下载
-Project saved to the workspace folder|Project 已保存到工作区文件夹
-Project saved in this browser|Project 已保存在此浏览器
+Browser project library|浏览器项目库
+Project file sent to browser downloads|项目文件已交给浏览器下载
+Project saved to the workspace folder|项目已保存到工作区文件夹
+Project saved in this browser|项目已保存在此浏览器
 Last successful save or download|最近一次成功保存或下载
 Included map layers|包含的地图图层
 Saved task guides|保存的任务引导
 Available result snapshots|可用的成果快照
 Full native result files remain separate. Use a complete package to move them to another computer.|完整本地结果文件需另行保存。请使用完整数据包将它们转移到另一台电脑。
 Map settings, input layers, guide progress and available result snapshots are included.|已包含地图设置、输入图层、引导进度和可用的成果快照。
-Files already downloaded by your browser remain in its Downloads location. Saving a Project does not move those files.|浏览器已下载的文件仍保留在下载位置。保存 Project 不会移动这些文件。
+Files already downloaded by your browser remain in its Downloads location. Saving a Project does not move those files.|浏览器已下载的文件仍保留在下载位置。保存项目不会移动这些文件。
 Advanced source settings|高级来源设置
 Moving to another computer|转移到另一台电脑
 Saved results could not be restored. Review the input again.|未能恢复保存的成果，请重新检查输入。

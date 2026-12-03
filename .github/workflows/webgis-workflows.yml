@@ -27,19 +27,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check the published styles and bilingual interface
+        run: python3 tools/build-web-assets.py --check
       - name: Verify spatial operations and viewport loading
         run: |
           node tools/gis-core-qa.cjs
           node tools/viewport-source-qa.cjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Generate the small GeoParquet fixtures
+        run: |
+          python -m pip install --disable-pip-version-check -c native-engine/requirements.txt pyarrow
+          python tools/usbf-analysis-fixtures.py "$RUNNER_TEMP/webgis-data"
+          echo "PORTAL_USBF_BROWSER_FIXTURE=$RUNNER_TEMP/webgis-data/single" >> "$GITHUB_ENV"
       - name: Install the test browser
         run: |
-          npm install --prefix "$RUNNER_TEMP/browser-driver" --no-audit --no-fund playwright@1.56.1
+          npm install --prefix "$RUNNER_TEMP/browser-driver" --no-audit --no-fund playwright@1.56.1 axe-core@4.10.3
           driver="$RUNNER_TEMP/browser-driver/node_modules/playwright"
           node "$driver/cli.js" install --with-deps chromium
           echo "PLAYWRIGHT_PATH=$driver" >> "$GITHUB_ENV"
+          echo "AXE_CORE_PATH=$RUNNER_TEMP/browser-driver/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
       - name: Exercise the workspace in Chromium
         run: |
-          for suite in example-project tool-finder layer-intent map-views deferred-import map-measurement map-coordinates map-pointer; do
+          for suite in example-project tool-finder layer-intent map-views deferred-import map-measurement map-coordinates map-pointer accessibility; do
             echo "::group::$suite"
             PORTAL_QA_RUN="tools/$suite-workflow-checks.cjs" \
               PORTAL_QA_OUTPUT="$RUNNER_TEMP/webgis-checks/$suite" \
@@ -53,5 +64,6 @@ jobs:
           path: |
             ${{ runner.temp }}/webgis-checks/*/failure.json
             ${{ runner.temp }}/webgis-checks/*/failure.png
+            ${{ runner.temp }}/webgis-checks/accessibility/accessibility*
           if-no-files-found: ignore
           retention-days: 7

@@ -42,4 +42,10 @@ async function runAnalysisWorkflowChecks(page,out){
   await page.evaluate(async({ids,before})=>{if(window.__analysisQAOriginal)PortalAnalysisData.valuesAsync=window.__analysisQAOriginal;window.__analysisQARelease?.();await PortalAnalysis.cancel({clear:true});document.querySelector('#analysis-workspace')?.close();for(const id of ids)if(PortalLayers.layers.has(id))PortalLayers.remove(id);if(before.layer&&PortalLayers.layers.has(before.layer))PortalLayers.selectLayer(before.layer);portal.map.jumpTo(before.camera);delete window.__analysisQAOriginal;delete window.__analysisQARelease;delete window.__analysisQAIntercepted;},{ids:created,before}).catch(e=>{if(!waiting)throw e;});
  }
 }
-module.exports={runAnalysisWorkflowChecks};
+module.exports=async qa=>{
+ if(!await qa.page.evaluate(()=>window.portal?.ready))await qa.open();
+ const result=await runAnalysisWorkflowChecks(qa.page,qa.out);
+ qa.checks.push(...result.checks);
+ return result;
+};
+module.exports.runAnalysisWorkflowChecks=runAnalysisWorkflowChecks;
