@@ -4,7 +4,7 @@ module.exports=async qa=>{
  await qa.open('?empty=1');
  const dataset=await p.evaluate(async()=>{
   const f=(id,x,h)=>({type:'Feature',id:'duplicate',properties:{usbf_id:id,height_m:h,flag:false,missing:null,long_id:'900719925474099312'+id},geometry:{type:'Polygon',coordinates:[[[x,38.912],[x+.00018,38.912],[x+.00018,38.91218],[x,38.91218],[x,38.912]]]}});
-  const features=[f('a',-77.072,10),f('b',-77.0716,20),f('c',-77.0712,30)];const l=await PortalLayers.addGeoJSON('GIS source buildings',{type:'FeatureCollection',features},{dataRole:'buildings',heightField:'height_m'});portal.map.jumpTo({center:[-77.0716,38.9121],zoom:18,pitch:0,bearing:0});return l.id;
+  const features=[f('a',-77.072,10),f('b',-77.0716,20),f('c',-77.0712,30)];features[0].bbox=[20,20,21,21];const l=await PortalLayers.addGeoJSON('GIS source buildings',{type:'FeatureCollection',features},{dataRole:'buildings',heightField:'height_m'});portal.map.jumpTo({center:[-77.0716,38.9121],zoom:18,pitch:0,bearing:0});return l.id;
  });
  await p.waitForFunction(id=>portal.map.isSourceLoaded(id),dataset);
  ok(await p.evaluate(()=>['data','map','select','analysis','layer','project','interface'].every(name=>document.getElementById('toolbar-'+name+'-menu'))),'The compact toolbar groups data, map, selection, analysis, layers, projects and interface into reachable menus');
@@ -18,12 +18,15 @@ module.exports=async qa=>{
  ok(await p.evaluate(()=>PortalGISSelection.count()===2&&PortalGISSelection.features().some(f=>f.properties.usbf_id==='c')),'Ctrl-click in the attribute table toggles original records without collapsing the batch');
  const selected=await p.evaluate(async()=>{const l=await PortalGIS.selectedLayer();return {id:l.id,count:l.data.features.length};});
  ok(selected.count===2&&await p.evaluate(()=>PortalAnalysisData.isBuildingLayer(PortalLayers.active)),'Add selected to new layer keeps full original building records and analysis eligibility');
+ await p.evaluate(id=>PortalLayers.selectLayer(id),dataset);
+ const remaining=await p.evaluate(async()=>{const output=await PortalGIS.selectedLayer(true);return {ids:output.data.features.map(f=>f.properties.usbf_id),input:output.data.provenance.lineage[0]};});
+ ok(remaining.ids.join(',')==='b'&&remaining.input.scope==='unselected-original-records'&&remaining.input.featureCount===1&&remaining.input.vertexCount===5&&remaining.input.inputContract.recordCount===1&&!remaining.input.inputContract.selectedSourceRows,'Extract unselected records saves the complement geometry count, vertex count and input scope in its lineage');
  await p.evaluate(id=>{PortalLayers.selectLayer(id);PortalGISSelection.clear();},dataset);
  // Use the actual map mouse handlers to select the first two buildings.
  const points=await p.evaluate(()=>{const a=portal.map.project([-77.0721,38.91225]),b=portal.map.project([-77.0713,38.91195]);return {a:{x:a.x,y:a.y},b:{x:b.x,y:b.y},rect:portal.map.getCanvas().getBoundingClientRect().toJSON()};});
  await p.evaluate(()=>PortalGISSelection.start('box'));await p.mouse.move(points.rect.left+points.a.x,points.rect.top+points.a.y);await p.mouse.down();await p.mouse.move(points.rect.left+points.b.x,points.rect.top+points.b.y,{steps:5});await p.mouse.up();
  await p.waitForFunction(()=>!PortalGISSelection.busy&&PortalGISSelection.count()===2);
- ok(await p.evaluate(()=>PortalGISSelection.features().every(f=>f.properties.usbf_id!=='c')),'Dragging a map box selects complete intersecting buildings');
+ ok(await p.evaluate(()=>PortalGISSelection.features().every(f=>f.properties.usbf_id!=='c')),'Dragging a map box selects complete intersecting buildings even when supplied bbox metadata is stale');
  await p.evaluate(()=>PortalGISSelection.cancel());
  await p.evaluate(()=>PortalGIS.open('extract-box'));
  await p.locator('[data-gis-range] [data-range-coordinates]').fill('-77.0721,38.9119,-77.0717,38.9123');
@@ -39,16 +42,37 @@ module.exports=async qa=>{
  ok(await p.evaluate(()=>PortalLayers.active.data.features.length===1&&PortalLayers.active.data.features[0].properties.usbf_id==='b'&&PortalLayers.active.data.provenance.range.crs==='EPSG:3857'),'Projected bbox extraction uses the working CRS and retains its boundary provenance');
  await p.locator('[data-gis-close]').click();
  await p.evaluate(()=>{PortalCRS.set('EPSG:4326');PortalGIS.open('merge');});
- await p.locator('[data-gis-inputs]').selectOption([dataset,selected.id]);await p.locator('[data-gis-output-name]').fill('Merged original records');await p.locator('[data-gis-run]').click();
+ const boxes=p.locator('[data-gis-merge-input]');
+ ok(await p.locator('[data-gis-run]').isDisabled()&&await boxes.count()>=2,'Merge shows its input checklist and requires two layers before running');
+ for(const box of await boxes.all())await box.uncheck();
+ await p.locator('[data-gis-merge-input][value="'+selected.id+'"]').check();await p.locator('[data-gis-merge-input][value="'+dataset+'"]').check();
+ await p.locator('[data-gis-input-scope]').selectOption('selection');
+ ok(await p.locator('[data-gis-run]').isDisabled()&&await p.locator('[data-gis-execution-note]').innerText().then(t=>t.includes('each checked layer')),'The merge form identifies a missing selection before creating a task');
+ await p.locator('[data-gis-input-scope]').selectOption('all');
+ await p.locator('[data-gis-output-name]').fill('Merged original records');await p.locator('[data-gis-run]').click();
  await p.waitForFunction(()=>!PortalGIS.busy&&PortalLayers.active.cfg.name==='Merged original records');
- ok(await p.evaluate(()=>PortalLayers.active.data.features.length===5&&PortalLayers.active.data.features.every(f=>f.properties.gis_source_layer)),'Merge appends both source layers, keeps duplicates and records their source names');
+ ok(await p.evaluate(()=>PortalLayers.active.data.features.length===5&&PortalLayers.active.data.features.every(f=>f.properties.gis_source_layer)&&PortalLayers.active.data.features.slice(0,3).every(f=>f.properties.gis_source_layer==='GIS source buildings')),'Merge appends both source layers, keeps duplicates and records their source names');
  await p.locator('[data-gis-close]').click();
  await p.evaluate(id=>{PortalLayers.selectLayer(id);PortalGIS.action('attribute-select');},dataset);
  await p.locator('[data-query-field]').selectOption('height_m');await p.locator('[data-query-op]').selectOption('ge');await p.locator('[data-query-value]').fill('20');await p.locator('#gis-attribute-selection button[type=submit]').click();
  ok(await p.evaluate(()=>PortalGISSelection.count()===2&&PortalGISSelection.features().every(f=>f.properties.height_m>=20)),'Attribute selection operates on original values and updates the batch');
  await p.locator('[data-query-close]').click();
- const exported=await qa.download(()=>p.evaluate(()=>PortalGIS.action('export-selected-geojson')),'gis-selected.geojson'),exportedData=JSON.parse(require('fs').readFileSync(exported,'utf8'));
- ok(exportedData.features.length===2&&exportedData.provenance.tableView.tableFilters.selectedOnly,'Selected GeoJSON export records its actual bulk-selection scope');
+ await p.evaluate(id=>PortalInventory.openTable(id,{scope:'loaded'}),dataset);
+ await p.locator('#table-search').fill('no-such-building');
+ await p.waitForFunction(()=>PortalInventory.filtered.length===0);
+ if(!await p.locator('#toolbar-select-trigger').isVisible())await p.locator('#workspace-tools-toggle').click();
+ const toolbar=async action=>{
+  await p.locator('#toolbar-select-trigger').click();
+  await p.locator('[data-gis-action="'+action+'"]').click();
+ };
+ const exported=await qa.download(()=>toolbar('export-selected-geojson'),'gis-selected.geojson');
+ const exportedData=JSON.parse(require('fs').readFileSync(exported,'utf8'));
+ ok(exportedData.features.map(f=>f.properties.usbf_id).join(',')==='b,c'&&exportedData.provenance.inputContract.selectedSourceRows.join(',')==='1,2'&&exportedData.provenance.tableView.tableFilters.search==='','Selected GeoJSON exports every selected original, regardless of the table search');
+ const csvFile=await qa.download(()=>toolbar('export-selected-csv'),'gis-selected.csv');
+ const csv=require('fs').readFileSync(csvFile,'utf8');
+ ok(csv.split('\r\n').length===3&&csv.includes('__map_selected_source_row')&&!csv.includes('selectedSourceRows')&&await p.locator('#table-search').inputValue()==='no-such-building','Selected CSV carries row provenance once per record and leaves the table search in place');
+ await toolbar('selection-table');
+ ok(await p.locator('#table-search').inputValue()===''&&await p.locator('[data-table-record]').count()===2&&await p.locator('#selected-only').isChecked(),'Selected records table starts with the complete selection even after a search that has no matches');
  await p.evaluate(()=>PortalGIS.open('select-location'));
  await p.locator('[data-gis-range] [data-range-kind]').selectOption('box');await p.locator('[data-gis-range] [data-range-coordinates]').fill('-77.0713,38.9119,-77.0709,38.9123');await p.locator('[data-gis-run]').click();
  await p.waitForFunction(()=>!PortalGIS.busy&&PortalGISSelection.count()===1);

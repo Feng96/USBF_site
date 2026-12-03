@@ -60,7 +60,7 @@ module.exports=async qa=>{
   await prepare('compare');await run.click();await p.locator('[data-comparison-right]').selectOption(inputs.right);
   await p.locator('[data-comparison-run]').click();await p.waitForFunction(()=>!PortalSourceComparison.busy&&PortalSourceComparison.result);await returned();
   ok(await next.isEnabled(),'Comparison uses the explicit pair of original sources and the saved area');
-  await prepare('merge');await run.click();await p.locator('[data-gis-inputs]').selectOption([inputs.left,inputs.right]);await p.locator('[data-gis-run]').click();
+  await prepare('merge');await run.click();await p.locator('[data-gis-merge-input][value="'+inputs.left+'"]').check();await p.locator('[data-gis-merge-input][value="'+inputs.right+'"]').check();await p.locator('[data-gis-run]').click();
   await p.waitForFunction(()=>PortalTasks.list().some(t=>t.operation==='merge'&&t.status==='completed'));await returned();
   await outputs.selectOption(await outputs.locator('option').nth(1).getAttribute('value'));ok(await next.isEnabled(),'Merge accepts the actual completed multi-input task from the Run step');
   await start('map');await button('adjust-map').click();

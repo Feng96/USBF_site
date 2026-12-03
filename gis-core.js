@@ -25,14 +25,34 @@
   if(input.type==='FeatureCollection'){if(input.features.length!==1)throw Error('Paste one polygon feature, or use a polygon layer.');input=input.features[0];}
   const transformed=root.PortalCRS.transformGeoJSON(input,crs,'EPSG:4326');return validateMask(transformed);
  }
+ function bareGeometry(value){
+  const geometry=value?.type==='Feature'?value.geometry:value;
+  // A supplied bbox can be stale after editing or transforming a source.
+  return geometry?.bbox?{...geometry,bbox:undefined}:geometry;
+ }
+ function spatialPredicate(mask,predicate){
+  const boundary=bareGeometry(mask),bounds=T().bbox(boundary);
+  return feature=>{
+   const geometry=bareGeometry(feature);if(!geometry)return false;
+   const b=T().bbox(geometry);
+   if(b[0]>bounds[2]||b[2]<bounds[0]||b[1]>bounds[3]||b[3]<bounds[1])return false;
+   if(predicate==='within')return T().booleanWithin(geometry,boundary);
+   if(predicate==='representative-point')return T().booleanPointInPolygon(T().pointOnFeature(geometry),boundary);
+   return T().booleanIntersects(geometry,boundary);
+  };
+ }
  function filter(features,mask,predicate='intersects'){
-  const b=T().bbox(mask),out=[];
-  for(const f of features){if(!f.geometry)continue;const a=T().bbox(f);if(a[0]>b[2]||a[2]<b[0]||a[1]>b[3]||a[3]<b[1])continue;
-   if(predicate==='within'?T().booleanWithin(f,mask):predicate==='representative-point'?T().booleanPointInPolygon(T().pointOnFeature(f),mask):T().booleanIntersects(f,mask))out.push(f);
-  }return out;
+  return features.filter(spatialPredicate(mask,predicate));
  }
  async function filterAsync(features,mask,predicate='intersects',signal){
-  const out=[];for(let i=0;i<features.length;i++){abort(signal);out.push(...filter([features[i]],mask,predicate));if(i%32===31)await new Promise(r=>setTimeout(r,0));}return out;
+  const matches=spatialPredicate(mask,predicate),out=[];let lastYield=Date.now();
+  for(let i=0;i<features.length;i++){
+   abort(signal);if(matches(features[i]))out.push(features[i]);
+   if(i%32===31&&Date.now()-lastYield>=12){
+    await new Promise(resolve=>setTimeout(resolve,0));lastYield=Date.now();
+   }
+  }
+  abort(signal);return out;
  }
  function result(features,inputs,operation,{changed=false,range=null,extra={}}={}){
   if(features.length>limits.records)throw Error('This operation exceeds 20,000 records. Choose a smaller input.');
@@ -96,7 +116,17 @@
   abort(signal);if(!inputs.length)throw Error('Choose an original input layer.');const first=inputs[0];let features=[];
   if(operation==='extract-box'||operation==='extract-mask'){if(!range)throw Error('Choose a loading or extraction range.');return result(await filterAsync(first.features,range.mask,'intersects',signal),inputs,operation,{range});}
   if(operation==='merge'){
-   for(const input of inputs)for(const f of input.features){const copy=clone(f),p=copy.properties||(copy.properties={});let name='gis_source_layer';while(Object.hasOwn(p,name))name+='_';p[name]=input.provenance.name;features.push(copy);}return result(features,inputs,operation);
+   if(inputs.reduce((total,input)=>total+input.features.length,0)>limits.records)throw Error('This operation exceeds 20,000 records. Choose a smaller input.');
+   const fields=new Set();
+   for(const input of inputs)for(const feature of input.features){
+    for(const key of Object.keys(feature.properties||{}))fields.add(key);
+   }
+   let sourceField='gis_source_layer';while(fields.has(sourceField))sourceField+='_';
+   for(const input of inputs)for(const feature of input.features){
+    if(features.length&&features.length%512===0){await new Promise(resolve=>setTimeout(resolve,0));abort(signal);}
+    features.push({...feature,properties:{...feature.properties,[sourceField]:input.provenance.name}});
+   }
+   return result(features,inputs,operation,{extra:{sourceLayerField:sourceField}});
   }
   if(operation==='deduplicate'){const seen=new Set();for(const f of first.features){if(!f.geometry){features.push(f);continue;}const key=JSON.stringify(f.geometry);if(!seen.has(key)){seen.add(key);features.push(f);}}return result(features,inputs,'remove-exact-geometry-duplicates');}
   if(operation==='singlepart'){

@@ -87,6 +87,11 @@ Click a building; Ctrl/Cmd toggles selection|点击建筑；Ctrl/Cmd 切换其�
 Vector processing|矢量数据处理
 Operation|操作
 Input layer / layers|输入图层（可多选）
+Input layer|输入图层
+Layers to merge|要合并的图层
+Select records in each checked layer, or choose all workset records.|请先在每个勾选图层中选择记录，也可将输入范围改为全部记录。
+Choose at least two layers to merge.|请至少勾选两个要合并的图层。
+Layers are appended in the order shown. Each record keeps its original fields and source layer name, including overlapping or duplicate buildings.|按列表顺序追加图层。每条记录保留原始字段和来源图层名称，重叠或重复的建筑也会保留。
 Input records|输入记录
 Selected records only|仅已选记录
 Records in a chosen range|所选范围内的记录

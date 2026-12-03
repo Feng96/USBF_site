@@ -49,7 +49,7 @@
   font-size:12px;
 }
 .workflow-dialog label{display:grid;gap:7px;margin:14px 0;font-size:12px;line-height:1.5}
-.workflow-dialog [data-workflow-intro]>p{margin:0 0 16px;color:#5d7366;line-height:1.7}
+.workflow-dialog [data-workflow-question]{margin:0 0 16px;color:#5d7366;line-height:1.7}
 .workflow-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .workflow-dialog .workflow-cards button{
   display:grid;
@@ -117,8 +117,8 @@
 .workflow-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 0;padding-top:16px;border-top:1px solid #e0e8e1}
 .workflow-navigation>button{min-width:105px}
 .workflow-finished{margin:16px 0;padding:16px 18px;border:1px solid #b6d4bf;border-radius:7px;background:#edf7ef;color:#245d3d;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
-.workflow-finished h3{margin:0 0 7px;font-size:18px}
-.workflow-finished p{margin:5px 0}
+.workflow-finished h4{margin:0 0 7px;font-size:18px}
+.workflow-dialog [tabindex="-1"]:focus-visible{outline:2px solid #287f76;outline-offset:3px;border-radius:2px}
 .workflow-resume{
   position:fixed;
   right:16px;
@@ -219,7 +219,7 @@
 .workflow-requirements{padding:12px;margin:12px 0;border:1px solid #d5e3da;border-radius:8px;background:#f6faf7;font-size:12px}.workflow-requirements ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}.workflow-requirements li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;line-height:1.5}.workflow-requirements li>span:nth-child(2){flex:1;min-width:180px}.workflow-requirements .needs-input{color:#775523}.workflow-requirements .is-ready{color:#2c6e51}.workflow-requirements button{margin-left:auto}.workflow-requirements[hidden]{display:none!important}
 
 .workflow-dialog {width:min(700px,calc(100vw - 24px))}
-.workflow-dialog [data-workflow-intro]>p{font-size:19px;font-weight:650;line-height:1.4;color:#244e39}
+.workflow-dialog [data-workflow-question]{font-size:19px;font-weight:650;line-height:1.4;color:#244e39}
 .workflow-dialog [data-project-resume]{margin:0 0 12px}
 .workflow-more,.workflow-outline,.workflow-explanation{margin-top:12px}
 .workflow-more summary,.workflow-outline summary,.workflow-context summary,.workflow-explanation summary,.workflow-coverage-details summary{cursor:pointer;padding:7px 0;font-size:12px;font-weight:600}

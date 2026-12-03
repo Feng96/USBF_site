@@ -44,6 +44,10 @@ Common tasks|常用任务
 More tasks|更多任务
 Return to task|返回任务引导
 What would you like to do?|你想完成什么任务？
+Choose an area or import a file|选择研究区域或导入文件
+Choose another task|选择其他任务
+Current step|当前步骤
+Count complete.|记录统计已完成。
 See all steps|查看所有步骤
 Task inputs|本任务使用的输入
 About this step|了解此步骤

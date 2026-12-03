@@ -110,7 +110,16 @@
   const missing=items.filter(item=>!item.ok),el=$('[data-workflow-requirements]');el.hidden=!missing.length;
   el.innerHTML=missing.length?'<strong>'+esc(ui('Complete these requirements'))+'</strong><ul>'+missing.map(item=>'<li class="needs-input"><span>'+esc(ui(item.label))+'</span>'+(item.action?buttons([[item.action,item.button]]):'')+'</li>').join('')+'</ul>':'';
  }
- function labels(){if(task==='handoff')return ['Choose the Project','Check dependencies','Export a handoff','Review the handoff','Save and finish'];if(task==='map')return ['Choose your map area','Choose map layers','Design and export','Review your map','Save and finish'];return [eligible(current())&&!root.PortalDataWorkspace.area()?'Use existing data or choose an area':'Choose your study area','Prepare building data',task==='filter'?'Select and save records':task==='merge'?'Choose files and merge':task==='zones'?'Choose zones and summarize':'Choose records and run','Review your result','Save and finish'];}
+ function labels(){
+  if(task==='handoff')return ['Choose the Project','Check dependencies','Export a handoff','Review the handoff','Save and finish'];
+  if(task==='map')return ['Choose your map area','Choose map layers','Design and export','Review your map','Save and finish'];
+  let firstStep='Choose your study area';
+  if(task!=='compare'&&!root.PortalDataWorkspace.area()){
+   firstStep=eligible(current())?'Use existing data or choose an area':'Choose an area or import a file';
+  }
+  const operationStep={filter:'Select and save records',merge:'Choose files and merge',zones:'Choose zones and summarize'};
+  return [firstStep,'Prepare building data',operationStep[task]||'Choose records and run','Review your result','Save and finish'];
+ }
  const goalInstructions={
   download:['Choose the records you want to download. Open the normal Download data tool, choose a format, and save the file.','Open the attribute table to verify the original fields and record count. Keep the download together with its coverage notes.'],
   filter:['Open Select by attribute, Box selection or Polygon selection. These normal tools search the complete fixed workset. Save matching records to a new layer or download the selection.','Inspect the selected records and their original attributes. Single-feature focus and batch selection remain separate.'],
@@ -150,15 +159,53 @@
   if(session)resume.textContent=ui('Return to task')+' · '+ui(labels()[session.step])+' ('+(session.step+1)+'/5)';
   for(const tool of tools){if(!guideTools.has(tool.id))continue;if(active&&session.handoff)toolRenderObserver?.observe(tool,{childList:true});const header=tool.querySelector(':scope > header, :scope > .workspace-dialog-heading, :scope > .data-dialog-header, :scope > .dialog-heading');if(!header)continue;let button=header.querySelector('[data-guide-return]');
    if(!active||!session.handoff){button?.remove();continue;}if(!button){button=document.createElement('button');button.type='button';button.dataset.guideReturn='';button.onclick=()=>open();header.insertBefore(button,header.querySelector(':scope > button, :scope > .composer-window-actions'));}
-   button.textContent=ui('Return to task');button.title=resume.textContent;
+   button.textContent=ui('Return to task');button.title=resume.textContent;button.setAttribute('aria-label',resume.textContent);
   }
  }
+ // Layer and language changes rebuild some buttons while the user is navigating them.
+ function restoreControl(previous){
+  if(!dialog.open||!previous||previous.isConnected)return;
+  const attr=['data-workflow-category','data-workflow','data-guide-action','data-workflow-step'].find(key=>previous.hasAttribute(key));
+  const selector=attr?'['+attr+'="'+CSS.escape(previous.getAttribute(attr))+'"]':previous.matches('.workflow-more > summary')?'.workflow-more > summary':null;
+  if(!selector)return;
+  const next=Array.from(dialog.querySelectorAll(selector)).find(el=>!el.disabled&&el.getClientRects().length);
+  if(next)next.focus({preventScroll:true});
+ }
+ function focusGuide(){
+  if(!dialog.open)return;
+  let target=session?'[data-workflow-step-title]':'[data-workflow-question]';
+  if(session?.finished&&session.step===4)target='[data-workflow-done-title]';
+  $(target).focus();
+ }
+ function goToStep(index){
+  if(index>2&&session.notice==='Result ready. Continue to review it.')session.notice='';
+  session.step=index;
+  render();
+  focusGuide();
+ }
+ function pickGoal(){
+  if(busy)return;
+  revision++;
+  session=null;
+  const more=$('.workflow-more');
+  if(more)more.open=false;
+  render();
+  dialog.querySelector('.workspace-dialog-body').scrollTop=0;
+  focusGuide();
+ }
  function render(){
-  if(!dialog)return;syncProject();if(session){if(session.handoff==='data'){const l=root.PortalDataWorkspace.current();if(eligible(l))bind(l);}if(!session.needsLayerChoice&&!session.layerId&&!displayGoal()&&eligible(root.PortalDataWorkspace.current()))bind(root.PortalDataWorkspace.current());invalidate();checkNativeInput(current());}
+  if(!dialog)return;
+  const previous=dialog.contains(document.activeElement)?document.activeElement:null;
+  syncProject();if(session){if(session.handoff==='data'){const l=root.PortalDataWorkspace.current();if(eligible(l))bind(l);}if(!session.needsLayerChoice&&!session.layerId&&!displayGoal()&&eligible(root.PortalDataWorkspace.current()))bind(root.PortalDataWorkspace.current());invalidate();checkNativeInput(current());}
   $('[data-workflow-intro]').hidden=!!session;$('[data-workflow-guide]').hidden=!session;
-  if(!session){renderGoals();updateResume();return;}
+  if(!session){renderGoals();updateResume();restoreControl(previous);return;}
   const l=current(),a=root.PortalDataWorkspace.area(),done=checks(),step=session.step,title=tasks.find(t=>t[0]===task)[1];
-  $('[data-workflow-title]').textContent=ui(title);dialog.querySelector('.workflow-context').hidden=session.step===2&&!displayGoal();$('[data-workflow-progress]').value=done.filter(Boolean).length;$('[data-workflow-progress-label]').textContent=ui('Step')+' '+(step+1)+' / 5';
+  $('[data-workflow-title]').textContent=ui(title);
+  dialog.querySelector('.workflow-context').hidden=step===2&&!displayGoal();
+  const position=ui('Step')+' '+(step+1)+' / 5',progress=$('[data-workflow-progress]');
+  progress.value=step+1;
+  progress.setAttribute('aria-valuetext',position);
+  $('[data-workflow-progress-label]').textContent=position;
   $('[data-workflow-stepper]').innerHTML=labels().map((label,i)=>'<li class="'+(done[i]?'is-complete':'')+'"><button type="button" data-workflow-step="'+i+'"'+(step===i?' aria-current="step"':'')+'><span class="workflow-step-number" aria-hidden="true">'+(done[i]?'✓':i+1)+'</span><span>'+esc(ui(label))+'</span></button></li>').join('');
   $('[data-workflow-step-title]').textContent=ui(labels()[step]);let [what,why]=instruction();
   if(!displayGoal()&&step===0&&task!=='compare')what=eligible(l)?'Use the existing dataset to continue, or define a study area to load different buildings.':'For online data, define a study area and choose Save study area in the editor. To use a file you already have, import it here.';
@@ -167,11 +214,11 @@
   if(task==='handoff'&&!hasNativeFiles()&&step===1)what='This Project has no local result files. Confirm the input layers below, then continue to download the editable Project.';
   if(task==='handoff'&&!hasNativeFiles()&&step===2)what='Download the .usbf.json file. Your teammate can open it from Projects.';
   if(task==='handoff'&&step===4)why='Saving keeps this guide and its input choices in the Project.';
-  $('[data-workflow-instruction]').textContent=ui(what);$('[data-workflow-why]').textContent=ui(why);
+  $('[data-workflow-instruction]').hidden=step===4&&session.finished;$('[data-workflow-instruction]').textContent=ui(what);$('[data-workflow-why]').textContent=ui(why);
   $('[data-workflow-area]').textContent=a?.cfg.name||ui(task==='handoff'&&session.areaChoice?'Current Project':task==='map'&&session.areaChoice?'Current map view':'No saved study area');
   $('[data-workflow-workset]').textContent=task==='handoff'?root.PortalProjects.current.name:displayGoal()?allLayers().filter(l=>l.visible&&!root.PortalDataWorkspace.isArea(l)).map(l=>l.cfg.name).join(' · ')||ui('Basemap only'):l?l.cfg.name+' · '+number(l.cfg.nativeSource?.recordCount??l.data.features.length)+' '+ui('records'):ui('No analysis workset');
   $('[data-workflow-execution]').textContent=ui(displayGoal()?'Browser · this computer':l?.cfg.nativeSource?'Local engine · this computer':'Browser · this computer');
-  $('[data-workflow-notice]').textContent=ui(session.notice);$('[data-workflow-message]').textContent=ui(session.message);$('[data-workflow-status]').textContent=ui(done[step]?'Step complete':'Not complete yet');$('[data-workflow-status]').classList.toggle('is-complete',done[step]);
+  $('[data-workflow-notice]').textContent=ui(session.notice);$('[data-workflow-message]').textContent=step===2?ui(session.message):'';$('[data-workflow-status]').textContent=ui(done[step]?'Step complete':'Not complete yet');$('[data-workflow-status]').classList.toggle('is-complete',done[step]);
   for(const node of dialog.querySelectorAll('[data-guide-panel]'))node.hidden=Number(node.dataset.guidePanel)!==step;
   const options=allLayers().filter(eligible);$('[data-workflow-layer]').innerHTML='<option value="">'+esc(ui('Choose an analysis workset'))+'</option>'+options.map(o=>'<option value="'+esc(o.id)+'"'+(l===o?' selected':'')+'>'+esc(o.cfg.name)+'</option>').join('');
   $('[data-workflow-layer-wrap]').hidden=displayGoal();$('[data-workflow-use-map]').hidden=!displayGoal();$('[data-workflow-use-map]').textContent=ui(task==='handoff'?'I have checked the dependencies':'Use current map layers');
@@ -197,7 +244,7 @@
   const runButton=$('[data-workflow-run]');runButton.textContent=ui(runLabel);runButton.disabled=busy||!readyInput()||!!(runCapability&&!runCapability.enabled);
   if(runAction){runButton.dataset.layerAction=runAction;runButton.dataset.layerActionOwned='guide';runButton.dataset.layerId=l?.id||'';}else delete runButton.dataset.layerAction;
   $('[data-workflow-step-tools]').innerHTML=stepTools();
-  $('[data-workflow-height-note]').hidden=task!=='height';renderCoverage(displayGoal()?null:l,$('[data-workflow-coverage]'));$('[data-workflow-coverage]').hidden=displayGoal();$('[data-workflow-coverage-details]').hidden=displayGoal();
+  $('[data-workflow-height-note]').hidden=task!=='height';renderCoverage(displayGoal()?null:l,$('[data-workflow-coverage]'));$('[data-workflow-coverage]').hidden=displayGoal();$('[data-workflow-coverage-details]').hidden=displayGoal()||!l||step===4;
   $('[data-workflow-result]').innerHTML=session.result?renderResult(session.result.value):session.output?'<p data-i18n-ignore>'+esc(outputLabel(session.output))+'</p>':'';
   $('[data-workflow-result-empty]').hidden=step!==2||resultReady()||!session.bufferStart;$('[data-workflow-result-empty]').textContent=ui('After running the tool, choose the completed result here.');
   $('[data-workflow-result]').hidden=![2,3].includes(step);
@@ -205,10 +252,10 @@
   $('[data-workflow-buffer-output]').hidden=!taskResultGoal()||!session.bufferStart||step!==2;$('[data-workflow-output-label]').textContent=ui(task==='filter'?'Saved selection result':task==='merge'?'Merge result':'Buffer result');if(step===2&&taskResultGoal())renderBufferChoices();
   const review=$('[data-workflow-reviewed]');review.checked=session.reviewed;review.disabled=!resultReady();
   $('[data-workflow-save-actions]').innerHTML=buttons([['save','Save Project',busy||!done[3]],['project-download','Download Project file',busy],...(session.result?[['summary-download','Download summary']]:[])]);
-  $('[data-workflow-finish]').disabled=!done[3]||busy;$('[data-workflow-finish]').textContent=ui(session.saved?'Finish task':'Finish without saving');
+  $('[data-workflow-finish]').hidden=session.finished;$('[data-workflow-finish]').disabled=!done[3]||busy;$('[data-workflow-finish]').textContent=ui(session.saved?'Finish task':'Finish without saving');
   $('[data-workflow-saved]').textContent=ui(session.saved?'Project saved in this browser.':'This workflow has not saved a Project yet.');
   $('[data-workflow-finished]').hidden=!session.finished;$('[data-workflow-back]').disabled=busy||step===0;$('[data-workflow-next]').hidden=step===4;$('[data-workflow-next]').disabled=busy||!done[step];$('[data-workflow-next]').textContent=step<4?ui('Next')+' · '+ui(labels()[step+1]):'';
-  updateResume();
+  updateResume();restoreControl(previous);
  }
  function outputLabel(out){if(task==='map')return ui('Map exported')+' · '+out.action;if(out.labelKey)return ui(out.labelKey)+(out.name?' · '+out.name:'');return out.name+' · '+number(out.rows)+' · '+ui(out.partial?'Partial request':'Request complete');}
  function renderResult(value){const facts=[['Input records',value.records]];if(task==='height'&&value.field)facts.push(['Field',value.field],['Valid values',value.valid],['Missing values',value.missing],['Minimum',value.min],['Maximum',value.max],['Mean',value.mean]);else if(task==='height')facts.push(['Height field','No height field available']);return '<dl>'+facts.map(([k,v])=>'<div><dt>'+esc(ui(k))+'</dt><dd data-i18n-ignore>'+esc(v===null||v===undefined?'—':typeof v==='number'?v.toLocaleString('en-US',{maximumFractionDigits:3}):k==='Height field'?ui(v):v)+'</dd></div>').join('')+'</dl><p>'+esc(ui('Counts describe input records, not certified coverage of every real-world building.'))+'</p>';}
@@ -256,20 +303,20 @@
   if(task==='filter')return handoff('filter',()=>root.PortalGIS.action('attribute-select'));
   if(externalActions[task]){session.pending={key:inputKey(),layerId:l.id,mode:session.mode,sourceData:l.data};return handoff(task,()=>layerTool(externalActions[task]));}
   busy=true;const own=++revision,s=session,key=inputKey(),kind=task;s.message='Calculating full input summary…';render();
-  try{const value=await summarize(l,s.mode,kind==='height'?s.field:null,kind==='height');if(own!==revision||s!==session||key!==inputKey())throw Error('The input changed. Calculate the summary again.');s.result={key,value,layerName:l.cfg.name,mode:s.mode};s.reviewed=false;s.saved=null;s.baseRevision=root.PortalProjects?.current?.revision||0;s.finished=false;s.message=kind==='height'&&!value.field?'No height field available':'Summary complete. Missing values remain missing.';root.PortalWorkspaceActivity?.recordSummary({layerId:l.id,mode:s.mode,summary:value,field:value.field,coverage:coverage(l)});notify();return value;}
+  try{const value=await summarize(l,s.mode,kind==='height'?s.field:null,kind==='height');if(own!==revision||s!==session||key!==inputKey())throw Error('The input changed. Calculate the summary again.');s.result={key,value,layerName:l.cfg.name,mode:s.mode};s.reviewed=false;s.saved=null;s.baseRevision=root.PortalProjects?.current?.revision||0;s.finished=false;s.message=kind==='count'?'Count complete.':value.field?'Summary complete. Missing values remain missing.':'No height field available';root.PortalWorkspaceActivity?.recordSummary({layerId:l.id,mode:s.mode,summary:value,field:value.field,coverage:coverage(l)});notify();return value;}
   catch(e){if(s===session)s.message=e.message;}finally{busy=false;render();}
  }
  function start(id,options={}){task=id;if(sessions.get(id)?.finished)sessions.delete(id);session=state(id);if(options.layerId){const l=root.PortalLayers.layers.get(options.layerId);if(eligible(l)){bind(l);root.PortalLayers.selectLayer(l.id);}}if(['all','selection','area'].includes(options.mode))session.mode=options.mode;if(!session.needsLayerChoice&&!session.layerId&&eligible(root.PortalDataWorkspace.current()))bind(root.PortalDataWorkspace.current());if(task==='filter')session.mode='all';if(options.direct)session.step=2;render();notify();}
  async function action(id){
   if(busy||!session)return;session.notice='';
-  if(id==='result-step'||id==='review-step'){session.step=id==='result-step'?2:3;render();return;}
+  if(id==='result-step'||id==='review-step')return goToStep(id==='result-step'?2:3);
   if(id==='choose-height'){session.step=2;render();$('[data-workflow-field]').focus();return;}
   if(id==='engine')return handoff('engine',()=>root.PortalDeviceSettings.open('engine'));
   if(id==='select-input')return handoff('selection',()=>{const l=activate();if(l?.cfg.nativeSource)return root.PortalLayerActions.run('table',l.id);root.PortalGISSelection.start('box');});
   if(id==='area')return handoff('area',()=>root.PortalDataWorkspace.open({focus:'area'}));
   if(id==='adjust-map')return handoff('map-view',()=>root.portal.map.getCanvas().focus());
-  if(id==='use-view'){session.areaChoice=true;return render();}
-  if(id==='use-file'){if(eligible(current()))session.step=1;return render();}
+  if(id==='use-view'){session.areaChoice=true;render();$('[data-workflow-next]').focus();return;}
+  if(id==='use-file'){if(eligible(current()))goToStep(1);return;}
   if(id==='data')return handoff('data',()=>displayGoal()?root.PortalLayers.open('catalog'):root.PortalDataWorkspace.open({focus:'source'}));
   if(id==='second-data')return handoff('second-data',()=>root.PortalDataWorkspace.open({focus:'source'}));
   if(id==='import'){session.importIds=new Set(allLayers().filter(eligible).map(l=>l.id));return handoff('import',()=>root.PortalLayers.open('file'));}
@@ -292,10 +339,10 @@
  function ensure(){if(dialog)return;dialog=document.createElement('dialog');dialog.id='task-guides-dialog';dialog.className='workspace-dialog workflow-dialog';dialog.setAttribute('aria-labelledby','workflow-heading');dialog.innerHTML=`
  <header class="workspace-dialog-heading"><h2 id="workflow-heading" data-i18n>Start a task</h2><button type="button" data-workflow-close aria-label="Close" data-i18n-aria-label>×</button></header>
  <div class="workspace-dialog-body">
-  <section data-workflow-intro><p data-i18n>What would you like to do?</p><button type="button" data-project-resume hidden></button><div class="workflow-goal-filters" data-workflow-categories role="group" aria-label="Goal categories" data-i18n-aria-label></div><div data-workflow-cards class="workflow-goal-groups"></div></section>
+  <section data-workflow-intro><h3 data-workflow-question tabindex="-1" data-i18n>What would you like to do?</h3><button type="button" data-project-resume hidden></button><div class="workflow-goal-filters" data-workflow-categories role="group" aria-label="Goal categories" data-i18n-aria-label></div><div data-workflow-cards class="workflow-goal-groups"></div></section>
   <section data-workflow-guide hidden>
    <div class="workflow-goal-heading"><h3 data-workflow-title></h3><button type="button" data-workflow-change data-i18n>Change goal</button></div>
-   <div class="workflow-progress"><progress data-workflow-progress max="5" value="0" aria-label="Completed steps" data-i18n-aria-label></progress><span data-workflow-progress-label></span></div>
+   <div class="workflow-progress"><progress data-workflow-progress max="5" value="0" aria-label="Current step" data-i18n-aria-label></progress><span data-workflow-progress-label></span></div>
    <details class="workflow-outline"><summary data-i18n>See all steps</summary><ol class="workflow-stepper" data-workflow-stepper aria-label="Workflow steps" data-i18n-aria-label></ol></details>
 
    <article class="workflow-step-panel"><header><h3 data-workflow-step-title tabindex="-1"></h3><span class="workflow-step-status" data-workflow-status role="status"></span></header><p class="workflow-step-description" data-workflow-instruction></p>
@@ -304,7 +351,7 @@
     <div data-guide-panel="2"><div data-workflow-record-controls><label><span data-i18n>Records to use</span><select data-workflow-scope><option value="all" data-i18n>All workset records</option><option value="selection" data-i18n>Selected workset records</option><option value="area" data-i18n>Workset records in saved study area</option></select></label><p data-workflow-selected-count></p><label data-workflow-field-wrap><span data-i18n>Height field</span><select data-workflow-field></select></label></div><div data-workflow-operation-context></div><p data-workflow-filter-count></p><button type="button" class="primary workflow-tool-entry" data-workflow-run>Calculate summary</button><div data-workflow-step-tools class="workflow-actions workflow-step-tools"></div><p data-workflow-height-note data-i18n>Height summaries use positive finite values only; zero, negative sentinels and missing values are counted as unavailable. Original attributes remain unchanged.</p></div>
     <div data-guide-panel="3"><div class="workflow-actions" data-workflow-review-actions></div><label class="workflow-review-check"><input type="checkbox" data-workflow-reviewed><span data-i18n>I have reviewed the result and coverage notes</span></label></div>
     <label data-workflow-buffer-output><span data-workflow-output-label>Buffer result</span><select data-workflow-output data-i18n-ignore></select></label><p data-workflow-result-empty></p><div class="workflow-result" data-workflow-result></div><details data-workflow-coverage-details class="workflow-coverage-details"><summary data-i18n>Data coverage details</summary><div data-workflow-coverage></div></details>
-    <div data-guide-panel="4"><div class="workflow-actions" data-workflow-save-actions></div><p data-workflow-saved></p><button type="button" data-workflow-finish data-i18n>Finish without saving</button><div class="workflow-finished" data-workflow-finished hidden><strong data-i18n>Workflow complete</strong><p data-i18n>You can return to your tools or choose another goal. Your map and data remain available.</p></div></div>
+    <div data-guide-panel="4"><div class="workflow-finished" data-workflow-finished hidden><h4 data-workflow-done-title tabindex="-1" data-i18n>Workflow complete</h4><div class="workflow-actions"><button type="button" data-workflow-map class="primary" data-i18n>Return to map</button><button type="button" data-workflow-another data-i18n>Choose another task</button></div></div><div class="workflow-actions" data-workflow-save-actions></div><p data-workflow-saved></p><button type="button" data-workflow-finish data-i18n>Finish without saving</button></div>
     <p data-workflow-message role="status"></p><p data-workflow-notice role="status"></p>
    </article><nav class="workflow-navigation" aria-label="Guide navigation" data-i18n-aria-label><button type="button" data-workflow-back data-i18n>Back</button><button type="button" class="primary" data-workflow-next>Continue</button></nav>
       <details class="workflow-context"><summary data-i18n>Task inputs</summary><p><span data-i18n>Study area</span>: <b data-workflow-area data-i18n-ignore></b></p><p><span data-i18n>Input data</span>: <b data-workflow-workset data-i18n-ignore></b></p><p><span data-i18n>Execution</span>: <b data-workflow-execution></b></p></details><details class="workflow-explanation"><summary data-i18n>About this step</summary><p class="workflow-step-why" data-workflow-why></p></details>
@@ -313,20 +360,31 @@
   resume=document.createElement('button');resume.type='button';resume.className='workflow-resume';resume.dataset.workflowResume='';resume.hidden=true;resume.onclick=()=>open();document.body.append(resume);
   toolRenderObserver=new MutationObserver(updateResume);new MutationObserver(updateResume).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
   $('[data-workflow-close]').onclick=()=>dialog.close();dialog.addEventListener('close',()=>{updateResume();notify();});
-  $('[data-workflow-change]').onclick=()=>{if(busy)return;revision++;session=null;const more=$('.workflow-more');if(more)more.open=false;render();dialog.querySelector('.workspace-dialog-body').scrollTop=0;};
+  $('[data-workflow-change]').onclick=pickGoal;
+  $('[data-workflow-another]').onclick=pickGoal;
+  $('[data-workflow-map]').onclick=()=>{dialog.close();root.portal.map.getCanvas().focus();};
   $('[data-workflow-run]').onclick=run;
-  $('[data-workflow-next]').onclick=()=>{if(!busy&&checks()[session.step]){session.step=Math.min(4,session.step+1);render();$('[data-workflow-step-title]').focus();}};
-  $('[data-workflow-back]').onclick=()=>{if(!busy){session.step=Math.max(0,session.step-1);render();$('[data-workflow-step-title]').focus();}};
+  $('[data-workflow-next]').onclick=()=>{if(!busy&&checks()[session.step])goToStep(Math.min(4,session.step+1));};
+  $('[data-workflow-back]').onclick=()=>{if(!busy)goToStep(Math.max(0,session.step-1));};
   $('[data-workflow-layer]').onchange=e=>{const l=root.PortalLayers.layers.get(e.target.value);if(eligible(l))bind(l);else{session.layerId=null;session.needsLayerChoice=true;}render();};
   $('[data-workflow-scope]').onchange=e=>{session.mode=e.target.value;render();};$('[data-workflow-field]').onchange=e=>{session.field=e.target.value;render();};
   $('[data-workflow-use-map]').onclick=()=>{session.displayReviewed=true;render();};$('[data-workflow-reviewed]').onchange=e=>{session.reviewed=e.target.checked;session.finished=false;render();};
   $('[data-workflow-output]').onchange=e=>void chooseBuffer(e.target.value);
-  $('[data-workflow-finish]').onclick=()=>{if(checks()[3]){session.finished=true;render();}};
+  $('[data-workflow-finish]').onclick=()=>{if(checks()[3]){session.finished=true;render();focusGuide();}};
   dialog.addEventListener('change',notify);dialog.addEventListener('click',()=>{queueMicrotask(notify);});
-  dialog.addEventListener('click',e=>{const categoryButton=e.target.closest('[data-workflow-category]');if(categoryButton){category=categoryButton.dataset.workflowCategory;renderGoals();return;}const goal=e.target.closest('[data-workflow]'),step=e.target.closest('[data-workflow-step]'),button=e.target.closest('[data-guide-action]');if(goal&&!busy)start(goal.dataset.workflow);if(step&&!busy){session.step=Number(step.dataset.workflowStep);render();$('[data-workflow-step-title]').focus();}if(button)void action(button.dataset.guideAction);});
+  dialog.addEventListener('click',e=>{
+   const categoryButton=e.target.closest('[data-workflow-category]');
+   if(categoryButton){category=categoryButton.dataset.workflowCategory;render();return;}
+   const goal=e.target.closest('[data-workflow]');
+   if(goal&&!busy){start(goal.dataset.workflow);focusGuide();return;}
+   const step=e.target.closest('[data-workflow-step]');
+   if(step&&!busy){$('.workflow-outline').open=false;goToStep(Number(step.dataset.workflowStep));return;}
+   const button=e.target.closest('[data-guide-action]');
+   if(button)void action(button.dataset.guideAction);
+  });
  }
- function open(intent,options={}){ensure();if(busy)return;syncProject();if(intent&&tasks.some(t=>t[0]===intent))start(intent,{...options,direct:true});if(session?.handoff==='data'){const l=root.PortalDataWorkspace.current();if(eligible(l))bind(l);}if(session?.handoff==='import'){const added=allLayers().filter(l=>eligible(l)&&!session.importIds?.has(l.id));if(added.length===1&&!displayGoal()&&task!=='zones'&&task!=='merge'&&task!=='compare')bind(added[0]);session.importIds=null;}
-  if(session?.handoff==='packages'&&current()?.cfg.nativeSource)nativeChecks.delete(nativeCheckKey(current()));if(session)session.handoff=null;document.querySelectorAll('dialog[open]').forEach(d=>{if(d!==dialog)d.close();});root.PortalDataWorkspace.hide();render();if(!dialog.open)dialog.showModal();updateResume();}
+ function open(intent,options={}){ensure();if(busy)return;syncProject();if(!intent&&!dialog.open&&session?.finished)session=null;if(intent&&tasks.some(t=>t[0]===intent))start(intent,{...options,direct:true});if(session?.handoff==='data'){const l=root.PortalDataWorkspace.current();if(eligible(l))bind(l);}if(session?.handoff==='import'){const added=allLayers().filter(l=>eligible(l)&&!session.importIds?.has(l.id));if(added.length===1&&!displayGoal()&&task!=='zones'&&task!=='merge'&&task!=='compare')bind(added[0]);session.importIds=null;}
+  if(session?.handoff==='packages'&&current()?.cfg.nativeSource)nativeChecks.delete(nativeCheckKey(current()));if(session)session.handoff=null;document.querySelectorAll('dialog[open]').forEach(d=>{if(d!==dialog)d.close();});root.PortalDataWorkspace.hide();render();if(!dialog.open)dialog.showModal();focusGuide();updateResume();}
  document.addEventListener('click',e=>{if(e.target.closest('[data-task-guides]'))open();});
  for(const name of ['portal-language-changed','portal-layers-changed','portal-bulk-selection-changed','portal-data-context-changed','portal-tasks-changed','portal-presentation-changed','portal-style-changed','portal-basemap-changed','portal-native-engine-changed'])document.addEventListener(name,()=>{if(dialog)render();});
  function acceptExternal(detail){

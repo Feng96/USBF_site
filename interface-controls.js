@@ -52,7 +52,7 @@
   const def=entry(id),node=def&&$(def[2]);if(!node)return;
   if(id==='sidebar'){root.PortalSidebar?.open(state.sidebarTab);return;}
   if(id==='attributes'){const layer=root.PortalLayers?.active;if(layer&&root.PortalLayerActions)void root.PortalLayerActions.run('table',layer.id).catch(error=>root.portal?.toast(t(error.message)));return;}
-  if(id==='properties'){if(root.PortalLayers?.selection)node.hidden=false;return;}
+  if(id==='properties'){if(root.PortalLayers?.selection||root.portal?.selected)node.hidden=false;return;}
   if(id==='dataWorkspace'){root.PortalDataWorkspace?.open();return;}
   if(id==='nativeResults'){if(root.PortalLayers?.active?.cfg.nativeSource)node.hidden=false;return;}
   if(id==='legend'){document.body.classList.add('legend-visible');node.hidden=false;return;}
@@ -105,7 +105,17 @@
  }
  function renderRows(){
   if(!panel)return;const list=panel.querySelector('[data-interface-list]');if(!list)return;
-  for(const [id,,,,contextual] of definitions){const row=list.querySelector('[data-interface-row="'+id+'"]');if(!row)continue;const checkbox=row.querySelector('input');checkbox.checked=contextual?!isHidden(id):visible(id);const hint=row.querySelector('small'),text=state.panels[id]==='hide'?'Hidden until reopened':contextual&&!visible(id)?'Appears when this tool has content':visible(id)?'Visible':'Currently closed';if(hint.textContent!==t(text))hint.textContent=t(text);}
+  for(const [id,,,,contextual] of definitions){
+   const row=list.querySelector('[data-interface-row="'+id+'"]');
+   if(!row)continue;
+   const shown=visible(id);
+   const hasContent=id==='properties'&&(root.PortalLayers?.selection||root.portal?.selected)||
+    id==='attributes'&&root.PortalLayers?.active||id==='nativeResults'&&root.PortalLayers?.active?.cfg.nativeSource;
+   const waiting=contextual&&!shown&&!hasContent&&!isHidden(id);
+   row.querySelector('input').checked=shown||waiting;
+   const hint=row.querySelector('small'),text=isHidden(id)?'Hidden until reopened':waiting?'Appears when this tool has content':shown?'Visible':'Currently closed';
+   if(hint.textContent!==t(text))hint.textContent=t(text);
+  }
   panel.querySelector('[data-interface-density]').value=state.density;panel.querySelector('[data-interface-width]').value=state.sidebarWidth;
  }
  function ensure(){
