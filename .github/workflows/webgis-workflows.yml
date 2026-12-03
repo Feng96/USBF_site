@@ -50,7 +50,7 @@ jobs:
           echo "AXE_CORE_PATH=$RUNNER_TEMP/browser-driver/node_modules/axe-core/axe.min.js" >> "$GITHUB_ENV"
       - name: Exercise the workspace in Chromium
         run: |
-          for suite in example-project tool-finder layer-intent map-views deferred-import map-measurement map-coordinates map-pointer accessibility; do
+          for suite in example-project tool-finder layer-intent map-views deferred-import map-measurement map-coordinates map-pointer project-cache-file table-matching map-graphics-recovery accessibility; do
             echo "::group::$suite"
             PORTAL_QA_RUN="tools/$suite-workflow-checks.cjs" \
               PORTAL_QA_OUTPUT="$RUNNER_TEMP/webgis-checks/$suite" \

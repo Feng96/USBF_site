@@ -95,11 +95,11 @@ module.exports = async qa => {
   ok((await panel()).open && (await panel()).tab === 'models', 'Models opens on mobile');
   await sidebarAction('.models-tool');
   ok(!(await panel()).open && (await panel()).expanded === 'false', 'Models collapses on mobile');
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => document.querySelector('#sidebar').getBoundingClientRect().right <= 1);
   ok(await page.locator('#sidebar').evaluate(el => el.getBoundingClientRect().right <= 1), 'The mobile panel actually leaves the visible map');
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Chinese mobile layout has no horizontal overflow');
   await sidebarAction('.models-tool');
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => Math.abs(document.querySelector('#sidebar').getBoundingClientRect().left) <= 1);
   await qa.screenshot('chinese-mobile.png');
   ok(!qa.errors.length, 'No uncaught application errors');
   fs.writeFileSync(qa.out + '/i18n-acceptance.json', JSON.stringify({ passed: true, base: qa.base, fixtureNetwork: qa.fixtures, checks: qa.checks, errors: qa.errors }, null, 2));

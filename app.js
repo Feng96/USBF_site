@@ -89,6 +89,52 @@
       ['step',['get','demo_height_m'],'#c5b68c',17,'#ad90a4',28,'#796486']:
       ['case',['get','demo_modified'],'#c1a15b','#5b9c7b'];
   }
+  function watchMapGraphics() {
+    const banner = $('#map-graphics-status'), canvas = $('#map');
+    let generation = 0, recovering;
+    function message(value) { banner.hidden=false; banner.textContent=value; }
+    function complete() { canvas.removeAttribute('aria-busy'); banner.hidden=true; banner.textContent=''; }
+    function failed() {
+      canvas.removeAttribute('aria-busy');
+      message(window.PortalReadOnlyMode ? 'Reload this shared map to restore its graphics.' : 'Map drawing could not resume. Save your Project, then reload the page.');
+    }
+    map.on('webglcontextlost', function() {
+      generation++;
+      canvas.setAttribute('aria-busy','true');
+      message(window.PortalReadOnlyMode ? 'Map drawing is paused while your browser restores graphics.' : 'Map drawing is paused. You can still use the attribute table and save your Project.');
+    });
+    map.on('webglcontextrestored', function() {
+      if (!mapReady) { complete(); return; }
+      const attempt = generation;
+      try {
+        // A restored WebGL context invalidates the style's GPU resources. Keep the
+        // live sources, runtime annotation images and optional model scenes in memory.
+        if (!recovering) {
+          const order = map.getLayersOrder();
+          const images = map.listImages().map(id => [id,map.getImage(id)]).filter(([,image])=>image?.data);
+          const sample = window.PortalModels?.captureGraphics?.(order);
+          const imported = window.PortalLocalModels?.captureGraphics?.(order);
+          recovering = {style:map.getStyle(),images,sample,imported};
+        }
+        const saved = recovering;
+        map.once('style.load', function() {
+          if (attempt !== generation) return;
+          try {
+            for (const [id,image] of saved.images) {
+              if (!map.hasImage(id)) map.addImage(id,image.data,{pixelRatio:image.pixelRatio,sdf:image.sdf,stretchX:image.stretchX,stretchY:image.stretchY,content:image.content});
+            }
+            window.PortalModels?.restoreGraphics?.(saved.sample);
+            window.PortalLocalModels?.restoreGraphics?.(saved.imported);
+            refreshSelection();
+            recovering = null;
+            map.once('render',function(){ if (generation===attempt) complete(); });
+            map.triggerRepaint();
+          } catch { recovering=null; failed(); }
+        });
+        map.setStyle(saved.style,{diff:false});
+      } catch { recovering=null; failed(); }
+    });
+  }
   function visibility(id,visible) { map.setLayoutProperty(id,'visibility',visible?'visible':'none'); }
   function refreshSelection(previous) {
     if(!mapReady)return;
@@ -381,17 +427,7 @@
     maplibregl.setWorkerCount(2);
     map=new maplibregl.Map({container:'map',style:{version:8,glyphs:new URL('fonts/',document.baseURI).href+'{fontstack}/{range}.pbf',sources:sources,layers:baseLayers},center:[-98.5,39.5],zoom:4,minZoom:2,maxZoom:20,maxPitch:60,attributionControl:false,renderWorldCopies:false,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true}});
     var styleReady=new Promise(function(resolve){map.once('style.load',resolve);});
-    const graphicsStatus=$('#map-graphics-status');
-    map.on('webglcontextlost',function(){
-      $('#map').setAttribute('aria-busy','true');
-      graphicsStatus.hidden=false;
-      graphicsStatus.textContent=window.PortalReadOnlyMode?'Map drawing is paused while your browser restores graphics.':'Map drawing is paused. You can still use the attribute table and save your Project.';
-    });
-    map.on('webglcontextrestored',function(){
-      $('#map').removeAttribute('aria-busy');
-      graphicsStatus.hidden=true;
-      graphicsStatus.textContent='';
-    });
+    watchMapGraphics();
     map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
     map.addControl(new maplibregl.ScaleControl({maxWidth:80,unit:'metric'}),'bottom-left');
     map.dragRotate.disable();map.touchZoomRotate.disableRotation();

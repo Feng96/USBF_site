@@ -1,5 +1,10 @@
 /* UI guidance only. Raw dataset names, field names and values remain unchanged. */
 (function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
+First {count} table records only|限表中前 {count} 条记录
+Replace layer selection with matches|用匹配记录替换此图层的选择
+Replace this input’s selection with matches|只替换此表范围内的选择
+Add matches to selection|将匹配记录加入已有选择
+A selection can hold 20,000 records. Narrow the search or use a smaller table input.|每次最多选择 20,000 条记录。请缩小搜索或属性表输入范围。
 Select by checkbox|逐条勾选记录
 Select up to 20,000 original records at a time.|每次最多可选择 20,000 条原始记录。
 The layer changed. Select the records again.|图层已更改，请重新选择记录。

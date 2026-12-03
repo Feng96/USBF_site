@@ -4,8 +4,11 @@
   const $ = selector => document.querySelector(selector),ui=s=>root.PortalI18n?.t(s)||s;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const copy = value => JSON.parse(JSON.stringify(value));
-  const identity = (name = 'Untitled project', origin) => ({ id: crypto.randomUUID(), name, revision: 0, createdAt: new Date().toISOString(), ...(origin ? { origin } : {}) });
+  const identity = (name = '', origin) => ({ id: crypto.randomUUID(), name, revision: 0, createdAt: new Date().toISOString(), ...(origin ? { origin } : {}) });
   let saveLocation=null,saveOutcome=null,active = identity(), baseline = '', ready = false, dirty = false, busy = false, switching = false, timer, muted = 0, dialog, library = [], libraryGeneration = 0, confirmation;
+  // A blank draft has no stored name until its first save. User-supplied titles stay opaque.
+  const projectTitle = (project = active) => project.name || ui('Untitled project');
+  const localTime = value => new Date(value).toLocaleString(root.PortalI18n?.locale);
   let examplePending = false;
   const objects = new WeakMap(); let objectSequence = 0;
   const objectID = value => { if (!objects.has(value)) objects.set(value, ++objectSequence); return objects.get(value); };
@@ -31,8 +34,8 @@
     if (!ready || muted) return;
     dirty = signature() !== baseline;
     const label = $('#workspace-document'); if (label) {
-      label.textContent = active.name;label.title=ui('Save or open a project');
-      label.setAttribute('aria-label',active.name+' · '+label.title);label.setAttribute('aria-haspopup','dialog');
+      label.textContent = projectTitle();label.title=ui('Save or open a project');
+      label.setAttribute('aria-label',label.textContent+' · '+label.title);label.setAttribute('aria-haspopup','dialog');
     }
     const exportButton=$('#project-export-button');
     if(exportButton){const native=Array.from(PortalLayers.layers.values()).some(l=>l.cfg.nativeSource);exportButton.textContent=ui(native?'Package project and results…':'Download project file');}
@@ -65,7 +68,7 @@
     return { id: project.id, revision, createdAt: project.createdAt, ...(project.origin ? { origin: copy(project.origin) } : {}) };
   }
   async function capture(project = active, revision = project.revision, draft = false) {
-    const result = await PortalProject.collect(project.name);
+    const result = await PortalProject.collect(projectTitle(project));
     result.project.projectInfo = { ...info(project, revision), draft };
     PortalProjectCore.validate(result.project, { validateVector: PortalLayers.validateGeoJSON });
     result.json = JSON.stringify(result.project);
@@ -74,14 +77,15 @@
   }
   async function saveCurrent(asCopy = false) {
     if (root.PortalReadOnlyMode || busy || !ready) return false;
-    const next = asCopy ? identity((active.name + ' copy').slice(0, 120), { id: active.id, revision: active.revision }) : { ...active };
+    const name = projectTitle();
+    const next = asCopy ? identity((name + ' copy').slice(0, 120), { id: active.id, revision: active.revision }) : { ...active, name };
     const before = signature(next.name);
     setBusy(true); message('Saving project…');
     try {
       const result = await capture(next, next.revision + 1), p = result.project;
       const metadata = await PortalProjectStore.put({ ...next, updatedAt: p.savedAt, layers: p.layers.length, models: p.models.length }, result.json, next.revision);
       active = { ...next, revision: metadata.revision };if(asCopy){root.PortalTaskGuides?.adoptProject?.(active.id);root.PortalWorkspaceActivity?.adoptProject?.(active.id);}baseline = before;
-      if ($('#project-name')) $('#project-name').value = active.name;
+      if ($('#project-name')) $('#project-name').value = projectTitle();
       saveLocation={kind:'browser',path:'Browser project library',projectId:active.id,revision:active.revision};
       if (root.PortalLocalFiles?.status().connected) {
         try { const saved = await PortalLocalFiles.saveProject({ id: active.id, name: active.name, json: result.json });saveLocation={kind:'folder',path:folderPath(saved),projectId:active.id,revision:active.revision};message('Project saved in this browser and Projects folder.'); }
@@ -96,14 +100,14 @@
     if (root.PortalReadOnlyMode || busy || !ready) return false;
     setBusy(true); message('Saving project file to Projects folder…');
     try { update(); const result = await capture(active, active.revision, dirty || active.revision === 0);
-      const saved = await PortalLocalFiles.saveProject({ id: active.id, name: active.name, json: result.json, snapshot: true });
+      const saved = await PortalLocalFiles.saveProject({ id: active.id, name: result.project.name, json: result.json, snapshot: true });
       saveLocation={kind:'folder',path:folderPath(saved),projectId:active.id,revision:active.revision};setSaveOutcome(result.project,saveLocation);message('Project file saved to ' + saved.path.join('/') + '. Browser project revision is unchanged.');return saved;
     } catch (error) { message(error.message, true); throw error; } finally { setBusy(false); }
   }
   async function exportCurrent() {
     if (root.PortalReadOnlyMode || busy || !ready) return false;
     setBusy(true); message('Preparing project file…');
-    try { update(); const result = await capture(active, active.revision, dirty || active.revision === 0); const filename=saveFile(active.name, result.json);setSaveOutcome(result.project,{kind:'download',path:filename,projectId:active.id,revision:active.revision}); message('Project file downloaded. Send it to a teammate to open the same map.');document.dispatchEvent(new CustomEvent('portal-workflow-output',{detail:{kind:'project-file',phase:'downloaded',projectId:result.project.projectInfo?.id||active.id,revision:result.project.projectInfo?.revision||active.revision,name:active.name,project:result.project}})); return result; }
+    try { update(); const result = await capture(active, active.revision, dirty || active.revision === 0); const filename=saveFile(result.project.name, result.json);setSaveOutcome(result.project,{kind:'download',path:filename,projectId:active.id,revision:active.revision}); message('Project file downloaded. Send it to a teammate to open the same map.');document.dispatchEvent(new CustomEvent('portal-workflow-output',{detail:{kind:'project-file',phase:'downloaded',projectId:result.project.projectInfo?.id||active.id,revision:result.project.projectInfo?.revision||active.revision,name:result.project.name,project:result.project}})); return result; }
     catch (error) { message(error.message, true); return false; }
     finally { setBusy(false); }
   }
@@ -111,7 +115,7 @@
   function setSaveOutcome(project,location){saveOutcome={location,savedAt:project.savedAt,projectId:active.id,layers:project.layers.length,guides:project.presentation?.guideState?.goals?.length||0,results:project.presentation?.outcomes?.items?.length||0,native:project.layers.filter(l=>l.meta?.nativeSource).length};renderSaveOutcome();}
   function renderSaveOutcome(){const el=$('[data-project-save-outcome]');if(!el)return;const value=saveOutcome?.projectId===active.id?saveOutcome:null;el.hidden=!value;if(!value)return;
     const location=value.location,title=location.kind==='download'?'Project file sent to browser downloads':location.kind==='folder'?'Project saved to the workspace folder':'Project saved in this browser';
-    el.innerHTML='<strong>'+esc(ui(title))+'</strong><small>'+esc(ui('Last successful save or download'))+' · '+esc(new Date(value.savedAt).toLocaleString())+'</small><p data-i18n-ignore>'+esc(location.path==='Browser project library'?ui(location.path):location.path)+'</p><dl><div><dt>'+esc(ui('Included map layers'))+'</dt><dd>'+value.layers+'</dd></div><div><dt>'+esc(ui('Saved task guides'))+'</dt><dd>'+value.guides+'</dd></div><div><dt>'+esc(ui('Available result snapshots'))+'</dt><dd>'+value.results+'</dd></div></dl><p>'+esc(ui(value.native?'Full native result files remain separate. Use a complete package to move them to another computer.':'Map settings, input layers, guide progress and available result snapshots are included.'))+'</p><p>'+esc(ui('Files already downloaded by your browser remain in its Downloads location. Saving a Project does not move those files.'))+'</p>';
+    el.innerHTML='<strong>'+esc(ui(title))+'</strong><small>'+esc(ui('Last successful save or download'))+' · '+esc(localTime(value.savedAt))+'</small><p data-i18n-ignore>'+esc(location.path==='Browser project library'?ui(location.path):location.path)+'</p><dl><div><dt>'+esc(ui('Included map layers'))+'</dt><dd>'+value.layers+'</dd></div><div><dt>'+esc(ui('Saved task guides'))+'</dt><dd>'+value.guides+'</dd></div><div><dt>'+esc(ui('Available result snapshots'))+'</dt><dd>'+value.results+'</dd></div></dl><p>'+esc(ui(value.native?'Full native result files remain separate. Use a complete package to move them to another computer.':'Map settings, input layers, guide progress and available result snapshots are included.'))+'</p><p>'+esc(ui('Files already downloaded by your browser remain in its Downloads location. Saving a Project does not move those files.'))+'</p>';
   }
   async function handoff(){if(root.PortalReadOnlyMode||busy)return false;if(Array.from(root.PortalLayers.layers.values()).some(l=>l.cfg.nativeSource)){root.PortalProjectPackages?.open();return false;}return exportCurrent();}
   function ask(title, body, choices) {
@@ -138,7 +142,7 @@
     try {
       const result = await PortalProject.restore(prepared,{deferWorkspaceState:true});
       active = next;saveLocation=active.revision?{kind:'browser',path:'Browser project library',projectId:active.id,revision:active.revision}:null;saveOutcome=null;const workspaceWarnings=await root.PortalProject.restoreWorkspaceState?.(result.workspaceState,{projectId:active.id})||[];result.warnings=[...(result.warnings||[]),...workspaceWarnings];baseline = signature();
-      if ($('#project-name')) $('#project-name').value = active.name;
+      if ($('#project-name')) $('#project-name').value = projectTitle();
       message(result.dependencies?.some(d=>!d.available)?'Project opened. Some native files are unavailable; saved previews remain display-only.':'Project opened. Pinned sources retain their saved release; latest sources reconnect explicitly.');
       return result;
     } finally { muted--; setBusy(false); }
@@ -220,7 +224,7 @@
       portal.resetWorkspace(); PortalCRS.set('EPSG:4326'); portal.setBasemap('light'); portal.setViewMode(false, false);
       portal.map.jumpTo({ center: [-98.5, 39.5], zoom: 3.8, pitch: 0, bearing: 0 });
       $('#map-place-name').textContent = 'United States'; active = identity();saveLocation=null;saveOutcome=null;await root.PortalProject.restoreWorkspaceState?.(null,{projectId:active.id});
-      if ($('#project-name')) $('#project-name').value = active.name;
+      if ($('#project-name')) $('#project-name').value = projectTitle();
       portal.saveView(); baseline = signature();
       message('New blank project ready. Your saved projects are kept.');
       return true;
@@ -262,7 +266,7 @@
       button.dataset.projectResume = recent.id;
       const label = ui('Continue recent Project') + ' · ' + recent.name;
       if (button.textContent !== label) button.textContent = label;
-      button.title = ui('Last saved in this browser') + ' · ' + new Date(recent.updatedAt).toLocaleString();
+      button.title = ui('Last saved in this browser') + ' · ' + localTime(recent.updatedAt);
     }
   }
   async function renderLibrary() {
@@ -271,7 +275,7 @@
       const rows = await PortalProjectStore.list(); if (generation !== libraryGeneration) return;
       library = rows; renderResume();
       if (!list) return;
-      list.innerHTML = rows.length ? rows.map(row => '<article class="project-card"><div><strong data-i18n-ignore>' + esc(row.name) + '</strong><p><time>' + esc(new Date(row.updatedAt).toLocaleString()) + '</time><span data-i18n-system>Revision ' + row.revision + '</span><span>' + (row.bytes < 1048576 ? (row.bytes / 1024).toFixed(1) + ' KB' : (row.bytes / 1048576).toFixed(2) + ' MB') + '</span></p></div><div class="project-card-actions"><button type="button" data-project-load="' + row.id + '" data-i18n>Open</button><button type="button" data-project-download="' + row.id + '" data-i18n>Export file</button><button type="button" data-project-delete="' + row.id + '" data-i18n>Delete</button></div></article>').join('') : '<p class="project-empty" data-i18n>No saved projects yet. Save your first project above.</p>';
+      list.innerHTML = rows.length ? rows.map(row => '<article class="project-card"><div><strong data-i18n-ignore>' + esc(row.name) + '</strong><p><time>' + esc(localTime(row.updatedAt)) + '</time><span data-i18n-system>Revision ' + row.revision + '</span><span>' + (row.bytes < 1048576 ? (row.bytes / 1024).toFixed(1) + ' KB' : (row.bytes / 1048576).toFixed(2) + ' MB') + '</span></p></div><div class="project-card-actions"><button type="button" data-project-load="' + row.id + '" data-i18n>Open</button><button type="button" data-project-download="' + row.id + '" data-i18n>Export file</button><button type="button" data-project-delete="' + row.id + '" data-i18n>Delete</button></div></article>').join('') : '<p class="project-empty" data-i18n>No saved projects yet. Save your first project above.</p>';
     } catch (error) { if (generation !== libraryGeneration) return; library = []; renderResume(); if (list) { list.textContent = error.message; list.setAttribute('data-i18n-system', ''); } }
   }
   function ensureDialog() {
@@ -288,7 +292,7 @@
     document.body.append(dialog);
     dialog.querySelector('[data-close-project]').onclick = () => dialog.close();
     $('#project-data-policy').onchange=event=>PortalProject.setDataPolicy(event.target.value);
-    $('#project-name').oninput = event => { active.name = event.target.value.trim().slice(0, 120) || 'Untitled project'; schedule(); };
+    $('#project-name').oninput = event => { active.name = event.target.value.trim().slice(0, 120); schedule(); };
     $('#project-save-form').onsubmit = event => { event.preventDefault(); saveCurrent(); };
     $('#project-save-copy').onclick = () => saveCurrent(true);
     $('#project-export-button').onclick = handoff;
@@ -305,7 +309,7 @@
     });
     return dialog;
   }
-  function open() { if (!ready) return; ensureDialog();const folder=root.PortalLocalFiles?.status();$('#project-folder-note').textContent=folder?.connected?folder.rootName+'/Projects':'No workspace folder connected. Choose one in Files & device.';$('#project-save-folder').disabled=!folder?.connected; $('#project-name').value = active.name;$('#project-data-policy').value=PortalProject.getDataPolicy(); update(); renderLibrary(); if (!dialog.open) dialog.showModal(); }
+  function open() { if (!ready) return; ensureDialog();const folder=root.PortalLocalFiles?.status();$('#project-folder-note').textContent=folder?.connected?folder.rootName+'/Projects':'No workspace folder connected. Choose one in Files & device.';$('#project-save-folder').disabled=!folder?.connected; $('#project-name').value = projectTitle();$('#project-data-policy').value=PortalProject.getDataPolicy(); update(); renderLibrary(); if (!dialog.open) dialog.showModal(); }
   function init() {
     if (root.PortalReadOnlyMode || ready || !root.portal?.ready) return;
     ready = true; baseline = signature(); update(); renderLibrary();
@@ -325,7 +329,12 @@
       }
       renderResume();
     });
-    document.addEventListener('portal-language-changed',()=>{update();renderSaveOutcome();});
+    document.addEventListener('portal-language-changed',()=>{
+      const input=$('#project-name');
+      if(input&&!active.name&&document.activeElement!==input)input.value=projectTitle();
+      update();
+      if(dialog?.open)renderLibrary();
+    });
     document.addEventListener('portal-project-library-changed', event => { renderLibrary(); if (event.detail?.id === active.id && event.detail.revision > active.revision && !busy) message('This project changed in another tab. Reopen it or save a copy.', true); });
     window.addEventListener('beforeunload', event => { update(); if (dirty) { event.preventDefault(); event.returnValue = ''; } });
     document.addEventListener('keydown', event => {
@@ -337,6 +346,6 @@
     Object.defineProperty(PortalProject, 'busy', { get: () => busy || serviceBusy() });
     Object.assign(PortalProject, { save: saveCurrent, openFile, saveLocal: saveCurrent, exportFile: exportCurrent, saveToFolder, newProject, openSaved, importFile: openFile, clearCache });
   }
-  root.PortalProjects = { open, renderResume, handoff, save: saveCurrent, exportFile: exportCurrent, saveToFolder, newProject, openSaved, openFile, clearCache, refresh: update, get current() { return { ...active }; }, get dirty() { update(); return dirty; }, get busy() { return busy; } };
+  root.PortalProjects = { open, renderResume, handoff, save: saveCurrent, exportFile: exportCurrent, saveToFolder, newProject, openSaved, openFile, clearCache, refresh: update, get current() { return { ...active, name:projectTitle() }; }, get dirty() { update(); return dirty; }, get busy() { return busy; } };
   document.addEventListener('portal-ready', init); init();
 })(globalThis);

@@ -251,7 +251,7 @@
  }
  async function setDraft(r){ensure();draft=clone(r);widget.setKind('drawn');panel.hidden=false;$('[data-dw-area-name]').value=r.label||'Study area';status('Boundary preview only. Save this study area to use it for loading.');showBoundary(draft);}
  function showBoundary(r){const m=root.portal.map,id='workspace-area-preview';if(!m.getSource(id)){m.addSource(id,{type:'geojson',data:r.mask});m.addLayer({id:id+'-line',type:'line',source:id,paint:{'line-color':'#cc8a32','line-width':3,'line-dasharray':[3,2]}});}else m.getSource(id).setData(r.mask);}
- function hide(){if(panel)panel.hidden=true;}
+ function hide(){if(!panel||panel.hidden)return;panel.hidden=true;document.dispatchEvent(new CustomEvent('portal-data-workspace-close'));}
  async function nativeScope(l,value='all',{signal}={}){
   if(signal?.aborted)throw new DOMException('Cancelled.','AbortError');
   const ref=l.cfg.nativeSource,engine=root.PortalNativeEngine.status().information,workspace=engine?.workspace?.id||engine?.workspaceId;if(!workspace||ref.workspaceId!==workspace)throw Error('Connect the workspace containing the full native result.');const checked=await root.PortalNativeEngine.fileInfo(ref);if(signal?.aborted)throw new DOMException('Cancelled.','AbortError');if(!checked.available)throw Error(checked.reason);const kind=normalize(value);if(kind==='all')return {selectionId:null,count:ref.recordCount,label:ui(recordLabel(kind))};

@@ -2,7 +2,7 @@
    Duplicate IDs stay distinct; changed viewport data invalidates stale sets. */
 (function(root){
  'use strict';
- const states=new WeakMap();let map,mode='',operation='replace',busy=false,origin=null,lastBox=null,vertices=[],overlay,strip,anchor=new WeakMap();
+ const maxRecords=20000,states=new WeakMap();let map,mode='',operation='replace',busy=false,origin=null,lastBox=null,vertices=[],overlay,strip,anchor=new WeakMap();
  const empty=()=>({type:'FeatureCollection',features:[]}),active=()=>root.PortalLayers?.active;
  function state(l){let s=states.get(l);if(!s||s.data!==l.data){s={data:l.data,set:new Set(),engaged:false};states.set(l,s);}return s;}
  function features(l=active()){if(l?.cfg.nativeSource)return [];return l?Array.from(state(l).set):[];}
@@ -20,7 +20,7 @@
   const pool=new Set(l.data.features);if(items.some(f=>!pool.has(f)))throw Error('The layer changed. Select the records again.');
   const s=state(l),incoming=new Set(items);let next=op==='replace'?incoming:new Set(s.set);
   if(op==='add')for(const f of incoming)next.add(f);if(op==='subtract')for(const f of incoming)next.delete(f);if(op==='intersect')next=new Set([...next].filter(f=>incoming.has(f)));
-  if(next.size>20000)throw Error('Select up to 20,000 original records at a time.');s.set=next;s.engaged=true;update();return next.size;
+  if(next.size>maxRecords)throw Error('Select up to 20,000 original records at a time.');s.set=next;s.engaged=true;update();return next.size;
  }
  function clear(l=active()){if(l?.cfg.nativeSource){root.PortalNativeResults.select(l,{mode:'clear'}).catch(notify);return;}if(l){state(l).set.clear();state(l).engaged=true;anchor.delete(l);if(root.PortalLayers.selection?.layer===l.id)root.PortalLayers.clearExternalSelection();}update();}
  function row(l,f,event,rows){
@@ -67,5 +67,5 @@
   document.addEventListener('portal-layers-changed',update);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))cancel();});
   document.addEventListener('click',e=>{if(mode&&e.target.closest('[data-tool],[data-workspace-tool=draw],[data-open-models]'))cancel();if(e.target.closest('[data-action=clear-selection]'))clear();});
  }
- root.PortalGISSelection={init,set,clear,features,count,engaged,has,row,start,cancel,click,selectMask,finish,get lastBox(){return lastBox;},get active(){return mode;},get busy(){return busy;}};document.addEventListener('portal-ready',init);if(root.portal?.ready)init();
+ root.PortalGISSelection={maxRecords,init,set,clear,features,count,engaged,has,row,start,cancel,click,selectMask,finish,get lastBox(){return lastBox;},get active(){return mode;},get busy(){return busy;}};document.addEventListener('portal-ready',init);if(root.portal?.ready)init();
 })(globalThis);

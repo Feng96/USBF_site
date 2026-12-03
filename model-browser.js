@@ -3,24 +3,45 @@ import './local-model-core.js?v=1.3';
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let api,map,manifest,current,method='initial',collection='us-experiment',enabled=false,token=0,renderer,renderCount=0,initialized=false,initializing=null;
 const cache=new Map();
-let THREE,scene,camera,root,mesh,lines;
-function prepareRenderer(){
+let THREE,scene,camera,root,mesh,lines,detaching=false,pendingGraphics;
+function prepareRenderer(beforeId){
  if(map.getLayer('inventory-roof-model'))return;
+ if(!scene)createScene();
+ try{map.addLayer(layer,beforeId);}catch(error){
+  if(map.getLayer(layer.id))map.removeLayer(layer.id);else disposeScene();
+  throw error;
+ }
+}
+function createScene(){
  scene=new THREE.Scene();camera=new THREE.Camera();root=new THREE.Group();
  const light=new THREE.DirectionalLight(0xffffff,1.5);light.position.set(-250,-200,800);
  scene.add(root,new THREE.AmbientLight(0xffffff,1.4),light);
  mesh=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1,metalness:0,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));root.add(mesh);
  lines=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#394740',transparent:true,opacity:.7,depthWrite:false}));root.add(lines);lines.renderOrder=2;
- try{map.addLayer(layer);}catch(error){
-  if(map.getLayer(layer.id))map.removeLayer(layer.id);else disposeScene();
-  throw error;
- }
 }
 function disposeScene(){
- renderer?.dispose();mesh?.geometry.dispose();mesh?.material.dispose();lines?.geometry.dispose();lines?.material.dispose();
- renderer=null;scene=null;camera=null;root=null;mesh=null;lines=null;
+ renderer?.dispose();renderer=null;
+ if(detaching)return;
+ mesh?.geometry.dispose();mesh?.material.dispose();lines?.geometry.dispose();lines?.material.dispose();
+ scene=null;camera=null;root=null;mesh=null;lines=null;
 }
 const layer={id:'inventory-roof-model',type:'custom',renderingMode:'3d',onAdd(m,gl){renderer=new THREE.WebGLRenderer({canvas:m.getCanvas(),context:gl});renderer.autoClear=false;renderer.outputColorSpace=THREE.SRGBColorSpace;},onRemove:disposeScene,render(gl,args){if(!enabled||!current)return;const origin=maplibregl.MercatorCoordinate.fromLngLat(current.anchor,0),s=origin.meterInMercatorCoordinateUnits();const projection=new THREE.Matrix4().fromArray(args.defaultProjectionData?.mainMatrix||args);camera.projectionMatrix=projection.multiply(new THREE.Matrix4().makeTranslation(origin.x,origin.y,0).scale(new THREE.Vector3(s,-s,s)));camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();renderer.resetState();renderer.setViewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);renderer.render(scene,camera);renderer.resetState();renderCount++;}};
+function captureGraphics(order){
+ if(!current)return null;
+ if(!map?.getLayer(layer.id))return pendingGraphics?.model===current&&pendingGraphics.request===token?pendingGraphics:null;
+ const ids=order||map.getLayersOrder();
+ pendingGraphics={model:current,request:token,following:ids.slice(ids.indexOf(layer.id)+1)};
+ detaching=true;
+ try{map.removeLayer(layer.id);}finally{detaching=false;}
+ return pendingGraphics;
+}
+function restoreGraphics(snapshot){
+ if(!snapshot||snapshot!==pendingGraphics)return false;
+ pendingGraphics=null;
+ if(snapshot.model!==current||snapshot.request!==token||!scene)return false;
+ prepareRenderer(snapshot.following.find(id=>map.getLayer(id)));
+ map.triggerRepaint();return true;
+}
 function message(s,error=false){$('#model-message').textContent=s;$('#model-message').classList.toggle('error',error);}
 function options(){if(!manifest)return;const rows=manifest.models.filter(m=>m.collection===collection);$('#model-building').innerHTML=rows.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===current?.id?'selected':'')+'>'+esc(m.label+' · '+m.city)+'</option>').join('');const c=manifest.collections.find(c=>c.id===collection);$('#model-collection').value=collection;$('#model-collection-note').textContent=c.description;$('#model-research-link').href=c.url;}
 async function getModel(item){if(cache.has(item.id))return cache.get(item.id);const p=(async()=>{const res=await fetch('./data/models/'+item.file);if(!res.ok)throw Error('Model file returned HTTP '+res.status);const bytes=await res.arrayBuffer();const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(hash!==item.sha256)throw Error('Model integrity check failed. Reload after deployment.');return JSON.parse(new TextDecoder().decode(bytes));})();cache.set(item.id,p);try{return await p;}catch(e){if(cache.get(item.id)===p)cache.delete(item.id);throw e;}}
@@ -39,7 +60,7 @@ async function open(id){if(!initialized&&!await init())return;PortalSidebar.open
 function hide(){enabled=false;token++;if(mesh)mesh.visible=false;if(lines)lines.visible=false;$('#model-map-caption').hidden=true;if(map){if(map.getLayer('model-selected-outline'))map.setFilter('model-selected-outline',['==',['get','model_id'],'']);map.triggerRepaint();api.saveView();document.dispatchEvent(new CustomEvent('portal-models-changed'));}}
 function setVisible(value){
  if(!current||!mesh)return false;
- if(value)enabled=true;
+ if(value){enabled=true;if(!map.getLayer(layer.id)&&!pendingGraphics)prepareRenderer();}
  $('#model-visible').checked=!!value;draw();return true;
 }
 function writeShare(q){if(enabled&&current){q.set('sample',current.id);q.set('method',method);if($('#model-roof-only').checked)q.set('roof','1');if(!$('#model-edges').checked)q.set('edges','0');if(!$('#model-visible').checked)q.set('model_visible','0');}}
@@ -72,4 +93,4 @@ document.addEventListener('click',event=>{
  else if(event.target.closest('#research-model-controls summary,[data-tab="models"],[data-open-models]'))void init();
 });
 document.addEventListener('click',e=>{const c=e.target.closest('[data-model-collection]');if(c&&manifest){$('#data-dialog').close();collection=c.dataset.modelCollection;open(manifest.models.find(m=>m.collection===collection)?.id);}else if(e.target.closest('[data-model-id]'))open(e.target.closest('[data-model-id]').dataset.modelId);});
-window.PortalModels={ensureReady:init,clearCache(options={}){cache.clear();if(options.reset){hide();current=null;method=null;if(map?.getLayer(layer.id))map.removeLayer(layer.id);$('#model-details').innerHTML='<p data-i18n>Select a sample to load its 3D geometry.</p>';$('#model-building').value='';$('#model-method').innerHTML='';}},open,hide,setVisible,writeShare,identify,get manifest(){return manifest;},get current(){return current;},get method(){return method;},get enabled(){return enabled;},get visible(){return enabled&&!!$('#model-visible')?.checked;},get ready(){return initialized;},get renderCount(){return renderCount;},get triangles(){return (mesh?.geometry.getAttribute('position')?.count||0)/3;},select,exportPackage};init();
+window.PortalModels={ensureReady:init,captureGraphics,restoreGraphics,clearCache(options={}){cache.clear();if(options.reset){hide();current=null;method=null;pendingGraphics=null;if(map?.getLayer(layer.id))map.removeLayer(layer.id);else disposeScene();$('#model-details').innerHTML='<p data-i18n>Select a sample to load its 3D geometry.</p>';$('#model-building').value='';$('#model-method').innerHTML='';}},open,hide,setVisible,writeShare,identify,get manifest(){return manifest;},get current(){return current;},get method(){return method;},get enabled(){return enabled;},get visible(){return enabled&&!!$('#model-visible')?.checked;},get ready(){return initialized;},get renderCount(){return renderCount;},get triangles(){return (mesh?.geometry.getAttribute('position')?.count||0)/3;},select,exportPackage};init();

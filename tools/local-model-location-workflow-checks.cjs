@@ -1,0 +1,38 @@
+/* Import from the normal file picker, then follow the visible card on desktop and phone. */
+module.exports=async qa=>{
+ const {page:p,ok}=qa;
+ await qa.open('?empty=1&case=local-model-location#base=blank');
+ await p.locator('#tab-models').click();
+ const view=()=>p.evaluate(()=>[...portal.map.getCenter().toArray(),portal.map.getZoom(),portal.map.getPitch(),portal.map.getBearing(),portal.view3d]);
+ const original=await view(),name='Survey 建筑.obj',placement=[-77.0733,38.9104];
+ await p.locator('#models-panel [data-workspace-tool=model-import]').click();
+ await p.locator('#local-model-file').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from('v 0 0 0\nv 12 0 0\nv 0 4 12\nf 1 2 3\n')});
+ await p.locator('#local-model-placement summary').click();
+ await p.locator('#local-model-lng').fill(String(placement[0]));await p.locator('#local-model-lat').fill(String(placement[1]));
+ await p.locator('#local-model-submit').click();
+ const card=p.locator('.local-model-card');await card.waitFor();
+ ok(JSON.stringify(await view())===JSON.stringify(original),'Importing an out-of-view OBJ through the file picker leaves the 2D camera unchanged');
+ ok((await p.locator('#toast').textContent()).includes('Locate in 3D')&&await card.getByText('This model appears in 3D view.').isVisible(),'The success message points to the existing Locate in 3D action and the card explains the current 2D view');
+ const hide=card.getByRole('button',{name:'Hide model'});await hide.focus();await p.keyboard.press('Enter');
+ ok(await card.getByText('Hidden from the map').isVisible()&&JSON.stringify(await view())===JSON.stringify(original),'Hiding a model identifies the hidden state without switching the map');
+ ok(await p.evaluate(()=>document.activeElement.matches('[data-local-model-toggle]')),'Keyboard focus stays on the model visibility control after toggling');
+ await p.locator('#interface-language').selectOption('zh-CN');
+ await card.getByRole('button',{name:'在 3D 地图中定位'}).waitFor();
+ ok((await card.locator('strong').textContent())===name&&await card.getByText('已在地图上隐藏').isVisible(),'Chinese translates the hidden state and action while preserving the original model filename');
+ await card.getByRole('button',{name:'显示模型'}).click();
+ ok(await card.getByText('切换到 3D 视图即可看到此模型。').isVisible()&&JSON.stringify(await view())===JSON.stringify(original),'Showing a model again in 2D preserves the camera and explains the remaining step');
+ await card.locator('summary').click();
+ ok(await card.getByRole('button',{name:'原始文件 · OBJ'}).isVisible()&&await card.getByRole('button',{name:'已定位的 OBJ 及位置信息'}).isVisible(),'The original OBJ and placed download remain independently labelled in Chinese');
+ await card.locator('summary').click();await card.getByRole('button',{name:'在 3D 地图中定位'}).focus();await p.keyboard.press('Enter');
+ await p.waitForFunction(()=>portal.view3d&&PortalLocalModels.renderCount>0);
+ ok(await p.evaluate(anchor=>portal.map.getBounds().contains(anchor),placement)&&await card.locator('.local-model-2d-note').isHidden(),'Explicit keyboard activation enters 3D, frames the actual placement and clears the 2D hint');
+ await p.setViewportSize({width:390,height:844});await p.evaluate(()=>PortalSidebar.open('models'));
+ await card.getByRole('button',{name:'隐藏模型'}).click();await card.getByRole('button',{name:'在 3D 地图中定位'}).click();
+ await p.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().right<=1);
+ ok(await p.evaluate(()=>[...PortalLocalModels.models.values()][0].visible&&!PortalSidebar.isOpen&&document.activeElement===portal.map.getCanvas()&&document.documentElement.scrollWidth===innerWidth),'On a phone Locate in 3D shows a hidden model, closes its panel and places focus on the full-width map');
+ await qa.screenshot('local-model-mobile-located.png');
+ await p.evaluate(()=>PortalSidebar.open('models'));await p.locator('#models-panel [data-workspace-tool=model-import]').click();
+ await p.getByLabel('OBJ 或 GLB 文件').waitFor();
+ ok(await p.locator('#local-model-units option:checked').textContent()==='米'&&await p.locator('#local-model-up').getByText('Z · OBJ 常用设置').count()===1&&await p.getByLabel('经度（Longitude）').count()===1,'The Chinese import form labels its accepted formats, placement coordinates, units and up axis while retaining OBJ/GLB terminology');
+ ok(!qa.errors.length,'The normal file import, bilingual card and mobile location produce no uncaught browser errors');
+};

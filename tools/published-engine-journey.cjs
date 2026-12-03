@@ -8,6 +8,40 @@ const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const results = {phase, checks:[]};
 let context;
 
+async function checkEmptyDCSource(page){
+  const bounds=[-40.001,33.999,-39.999,34.001], started=Date.now();
+  results.dcGovernment={provider:'dc-government',bounds};
+  try{
+    const result=await page.evaluate(async ([w,s,e,n])=>{
+      const api=window.PortalNativeEngine;
+      const scope={label:'DC source acceptance offshore',crs:'EPSG:4326',geometry:{type:'Polygon',coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]}};
+      let job=await api.create({schema:1,operation:'load',inputs:[{kind:'provider',providerId:'dc-government'}],scope},{timeout:45000});
+      const deadline=Date.now()+60000;
+      while(['queued','running','pending'].includes(job.status)&&Date.now()<deadline){
+        await new Promise(done=>setTimeout(done,500));
+        job=await api.job(job.id);
+      }
+      if(job.status!=='completed')throw Error('Local task '+job.status+': '+(job.error||job.phase||'no status detail'));
+      const table=await api.table(job.id,0,1);
+      return {rows:job.result?.rows,complete:job.coverage?.requestComplete,fields:table.columns.map(c=>c.name),tableRows:table.rows.length,sha256:job.result?.sha256};
+    },bounds);
+    Object.assign(results.dcGovernment,result,{ms:Date.now()-started});
+    assert.equal(result.rows,0);assert.equal(result.complete,true);assert.equal(result.tableRows,0);
+    assert.ok(result.fields.includes('OBJECTID'));assert.match(result.sha256,/^[a-f0-9]{64}$/);
+    results.checks.push('The installed Linux engine completed a real DC government offshore query with zero rows and the original typed schema.');
+  }catch(error){
+    results.dcGovernment.error=error.message;
+    const url=new URL('https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Facility_and_Structure/MapServer/1/query');
+    url.search=new URLSearchParams({where:'1=1',geometry:bounds.join(','),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',returnCountOnly:'true',f:'json'});
+    try{
+      const response=await fetch(url,{signal:AbortSignal.timeout(10000)});
+      const data=await response.json();
+      results.dcGovernment.officialProbe={status:response.status,count:data.count,error:data.error?.message};
+    }catch(cause){results.dcGovernment.officialProbe={error:cause.message};}
+    throw Error('Published engine DC source check failed. '+error.message+' Official probe '+JSON.stringify(results.dcGovernment.officialProbe));
+  }
+}
+
 async function browserOnlyJourney(page){
   await page.locator('[data-engine-browser-recovery] [data-ds-action=browser-guide]').click();
   await page.locator('#task-guides-dialog [data-workflow=count]').click();
@@ -170,6 +204,7 @@ async function run() {
   const version=await page.evaluate(()=>PortalNativeEngine.status().information?.build?.version);
   assert.equal(version,input.releaseVersion);
   results.checks.push('The browser paired with the installed executable and verified the released version.');
+  if(phase==='create'&&engine==='chromium'&&process.platform==='linux')await checkEmptyDCSource(page);
   if(phase==='create') {
     await page.locator('[data-ds-action=native-tasks]').click();
     await page.locator('[data-task-action=new-native]').click();

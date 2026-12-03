@@ -85,3 +85,10 @@
 .attribute-table .inventory-check-target input{width:17px;height:17px;margin:0;accent-color:#38674c;cursor:pointer}
 .attribute-table .inventory-check-target:focus-within{outline:2px solid #34896e;outline-offset:-3px}
 @media(pointer:coarse){.attribute-table .inventory-check-target{min-height:44px}}
+
+.table-selection-menu{width:225px;max-width:calc(100vw - 18px);max-height:55dvh;overflow:auto;overscroll-behavior:contain}
+.table-match-actions{display:grid;padding-bottom:4px;margin-bottom:3px;border-bottom:1px solid #dce4da}
+.table-match-actions p,.table-match-actions small{display:block;margin:0;padding:5px 10px;font-size:11px;line-height:1.45;color:#42564b}
+.table-match-actions button{white-space:normal}
+.table-match-actions[hidden],.table-match-actions [hidden]{display:none}
+@media(max-width:700px){.table-selection-menu{right:9px}}

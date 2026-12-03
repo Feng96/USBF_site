@@ -386,6 +386,21 @@ Map aligned to north.|地图已朝向北方。
 Map link copied. Use a saved map file to include local data and models.|地图链接已复制。使用保存的地图文件以包含本地数据与模型。
 Share this view|分享当前视图
 MAP LINK|地图链接
+OBJ or GLB file|OBJ 或 GLB 文件
+Metres|米
+Feet|英尺
+Longitude|经度（Longitude）
+Latitude|纬度（Latitude）
+Model scale|模型比例
+Y · GLB default|Y · GLB 默认设置
+Z · usual OBJ setting|Z · OBJ 常用设置
+Coordinates use longitude and latitude. Height is measured from the map’s zero-elevation plane.|坐标使用经纬度，高度从地图的零高程平面起算。
+Locate in 3D|在 3D 地图中定位
+This model appears in 3D view.|切换到 3D 视图即可看到此模型。
+Hidden from the map|已在地图上隐藏
+Hide model|隐藏模型
+Placed OBJ with location|已定位的 OBJ 及位置信息
+Model added. Choose “Locate in 3D” to see it on the map.|模型已添加。选择“在 3D 地图中定位”即可查看。
 Model added. Use Download to save it with its location.|模型已添加。使用“下载”保存模型及其位置。
 Using WGS84 longitude / latitude.|正在使用 WGS84 longitude / latitude。
 Loading buildings around this area…|正在加载此区域周边建筑…
@@ -707,6 +722,8 @@ Copy this link to reopen the map view and catalog layers. Use Tools → Save or 
 /* Project interface copy; project names, source records and document values stay opaque. */
 Object.assign(window.PortalTranslations['zh-CN'], Object.fromEntries(`
 Projects|项目
+Untitled project|未命名项目
+Manage local files|管理本地文件
 Continue recent Project|继续最近保存的项目
 Last saved in this browser|上次在此浏览器保存
 Save before closing. You can reopen this Project in the same browser profile. A connected workspace also gets a .usbf.json file in Projects.|关闭前请保存。再次使用同一浏览器配置时，可以重新打开项目。如果已连接工作区文件夹，Projects 目录也会保存一份 .usbf.json 文件。
@@ -2448,6 +2465,8 @@ Object.assign(window.PortalTranslations['zh-CN'],Object.fromEntries([
  'Approximate address location · U.S. Census Bureau|近似地址位置 · U.S. Census Bureau',
  'Map drawing is paused. You can still use the attribute table and save your Project.|地图绘制已暂停。你仍可使用属性表和保存项目。',
  'Map drawing is paused while your browser restores graphics.|地图绘制已暂停，正在等待浏览器恢复图形显示。',
+ 'Reload this shared map to restore its graphics.|请重新加载共享地图以恢复图形显示。',
+ 'Map drawing could not resume. Save your Project, then reload the page.|地图未能恢复绘制。请先保存项目，再重新加载页面。',
  'Get map coordinates|获取地图坐标',
  'Choose a point on the map|在地图上选点',
  'Choose a point on the map · Escape to cancel|请在地图上选点，按 Esc 取消',
@@ -2933,6 +2952,11 @@ Preview attributes are display records. Prepare original analysis data before ch
 /* i18n-preview-table-zh.js */
 /* UI guidance only. Raw dataset names, field names and values remain unchanged. */
 (function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
+First {count} table records only|限表中前 {count} 条记录
+Replace layer selection with matches|用匹配记录替换此图层的选择
+Replace this input’s selection with matches|只替换此表范围内的选择
+Add matches to selection|将匹配记录加入已有选择
+A selection can hold 20,000 records. Narrow the search or use a smaller table input.|每次最多选择 20,000 条记录。请缩小搜索或属性表输入范围。
 Select by checkbox|逐条勾选记录
 Select up to 20,000 original records at a time.|每次最多可选择 20,000 条原始记录。
 The layer changed. Select the records again.|图层已更改，请重新选择记录。

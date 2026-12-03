@@ -116,9 +116,26 @@ async function open(options={}){await ready();ensure();const requested=typeof op
 function showError(e){lastMessage=e.message||String(e);if($('#task-center-message'))$('#task-center-message').textContent=[storageWarning,lastMessage].filter(Boolean).map(t).join(' ');}
 const nativeTableStates=new Map();let nativeSelectionRefresh=null,nativeTableContext={layerId:null,visible:false,total:null,sourceTotal:null,shown:0,search:'',selectedOnly:false,fixedSelectionId:null,offset:0,limit:100};
 function emitTableContext(value){nativeTableContext={...nativeTableContext,...value};document.dispatchEvent(new CustomEvent('portal-table-context',{detail:{...nativeTableContext}}));}
-function positionNativeTable(){const panel=$('#native-result-table'),container=root.portal?.map?.getContainer?.();if(!panel?.open||!container)return;const b=container.getBoundingClientRect();panel.style.left=Math.max(8,b.left+8)+'px';panel.style.width=Math.max(180,b.width-16)+'px';panel.style.bottom=Math.max(8,innerHeight-b.bottom+8)+'px';panel.style.maxHeight=Math.max(170,Math.min(400,b.height*.48))+'px';}
+function positionNativeTable(preferred){
+ const panel=$('#native-result-table'),container=root.portal?.map?.getContainer?.();if(!panel?.open||!container)return;
+ const map=container.getBoundingClientRect(),left=Math.max(8,map.left+8),drawer=$('#data-workspace-panel');
+ let right=map.left+map.width;
+ if(drawer&&!drawer.hidden){
+  const edge=drawer.getBoundingClientRect();
+  if(edge.width&&edge.left<right&&edge.right>left){
+   if(edge.left-left-8>=360)right=edge.left;
+   else if(preferred==='scope'||preferred!=='table'&&drawer.contains(document.activeElement)){panel.close();return;}
+   else root.PortalDataWorkspace?.hide();
+  }
+ }
+ panel.style.left=left+'px';panel.style.width=Math.max(180,right-left-8)+'px';
+ panel.style.bottom=Math.max(8,innerHeight-map.bottom+8)+'px';panel.style.maxHeight=Math.max(170,Math.min(400,map.height*.48))+'px';
+}
 function followNativeTableFocus(event){const panel=$('#native-result-table');if(panel?.open)panel.nativeFollowFocus?.(event.detail);}
 document.addEventListener('portal-feature-focused',followNativeTableFocus);root.addEventListener?.('resize',positionNativeTable);
+document.addEventListener('portal-data-workspace-open',()=>positionNativeTable('scope'));
+document.addEventListener('portal-data-workspace-close',positionNativeTable);
+document.addEventListener('portal-interface-changed',positionNativeTable);
 document.addEventListener('portal-native-selection-changed',event=>{const panel=$('#native-result-table'),layerId=event.detail?.layerId;if(!panel?.open||!layerId||panel.nativeLayer?.id!==layerId)return;clearTimeout(nativeSelectionRefresh);nativeSelectionRefresh=setTimeout(()=>{nativeSelectionRefresh=null;if(panel.open&&panel.nativeLayer?.id===layerId)panel.nativeRefreshSelection?.();},150);});
 document.addEventListener('portal-ready',()=>root.portal?.map?.on('resize',positionNativeTable));
 
@@ -146,7 +163,7 @@ async function showTable(row,offset=0,limit=100,options={}){
   for(const control of panel.querySelectorAll('[data-native-selected-new],[data-native-selected-csv],[data-native-selected-geojson]'))control.disabled=true;
  }
  panel.nativeRefreshSelection=()=>{if(own===nativeTableRevision&&panel.open)return showTable(row,offset,limit,{selectionRefresh:true}).catch(failure);};
- panel.querySelector('[data-native-table-close]').onclick=()=>panel.close();panel.querySelector('[data-native-table-save]').onclick=run(()=>PortalNativeEngine.download(row.nativeId,'parquet',{selectionId:state.fixedSelectionId||null}));panel.querySelector('[data-native-table-size]').onchange=e=>showTable(row,0,Number(e.target.value)).catch(failure);if(dialog?.open)dialog.close();if(!panel.open)panel.show();positionNativeTable();emitTableContext({layerId:layer?.id||null,jobId:row.nativeId,workspaceId:row.workspaceId,visible:true,total:null,sourceTotal:row.result?.rows??null,shown:0,search:state.search,selectedOnly:state.selectedOnly,fixedSelectionId:state.fixedSelectionId||null,offset,limit,filters:clone(state.filters)});
+ panel.querySelector('[data-native-table-close]').onclick=()=>panel.close();panel.querySelector('[data-native-table-save]').onclick=run(()=>PortalNativeEngine.download(row.nativeId,'parquet',{selectionId:state.fixedSelectionId||null}));panel.querySelector('[data-native-table-size]').onchange=e=>showTable(row,0,Number(e.target.value)).catch(failure);if(dialog?.open)dialog.close();if(!panel.open){panel.show();positionNativeTable('table');}else positionNativeTable();emitTableContext({layerId:layer?.id||null,jobId:row.nativeId,workspaceId:row.workspaceId,visible:true,total:null,sourceTotal:row.result?.rows??null,shown:0,search:state.search,selectedOnly:state.selectedOnly,fixedSelectionId:state.fixedSelectionId||null,offset,limit,filters:clone(state.filters)});
  try{
   const query={offset,limit,filters:state.filters,search:state.search,...(state.sort?{sort:state.sort}:{}),...(selection?.selectionId?{highlightSelectionId:selection.selectionId}:{}),...(state.fixedSelectionId?{selectionId:state.fixedSelectionId}:state.selectedOnly&&selection?.selectionId?{selectionId:selection.selectionId}:{})},data=complete?await PortalNativeEngine.queryResult(row.nativeId,query):await PortalNativeEngine.table(row.nativeId,offset,limit);if(own!==nativeTableRevision||!panel.open)return;
   if(options.selectionRefresh&&offset>0&&offset>=data.total)return showTable(row,Math.floor(Math.max(0,data.total-1)/limit)*limit,limit,{selectionRefresh:true});

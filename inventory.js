@@ -128,9 +128,13 @@ function createTableControls(){
  const focus=document.createElement('section');focus.id='table-record-focus';focus.className='inventory-record-focus';focus.hidden=true;focus.setAttribute('aria-live','polite');$('#attribute-table .table-scroll').insertAdjacentElement('beforebegin',focus);focus.onclick=event=>{if(event.target.closest('[data-table-focus-clear]'))PortalLayers.clearExternalSelection();if(event.target.closest('[data-table-focus-open]')){const layer=PortalLayers.layers.get(PortalLayers.focus?.layerId);if(layer)openTable(layer.id,{scope:'view'});}};
 
  const actions=document.createElement('details');actions.id='table-selection-actions';actions.className='inventory-columns';actions.hidden=true;
- actions.innerHTML='<summary><span data-i18n>Selection</span> <b data-table-selection-count></b></summary><div class="table-selection-menu"><button type="button" data-table-check-mode aria-pressed="false" data-i18n>Select by checkbox</button><button type="button" data-table-selection-action="zoom-selection" data-i18n>Zoom to selection</button><button type="button" data-table-selection-action="selected-new" data-i18n>Add selected to new layer</button><button type="button" data-table-selection-action="export-selected-geojson" data-i18n>Export selected GeoJSON</button></div>';
+ actions.innerHTML='<summary><span data-i18n>Selection</span> <b data-table-selection-count></b></summary><div class="table-selection-menu"><section class="table-match-actions" data-table-matches hidden><p id="table-match-scope"></p><button type="button" data-table-match="replace" aria-describedby="table-match-scope table-match-limit"></button><button type="button" data-table-match="add" aria-describedby="table-match-scope table-match-limit"></button><small id="table-match-limit" role="status" hidden></small></section><button type="button" data-table-check-mode aria-pressed="false" data-i18n>Select by checkbox</button><button type="button" data-table-selection-action="zoom-selection" data-i18n>Zoom to selection</button><button type="button" data-table-selection-action="selected-new" data-i18n>Add selected to new layer</button><button type="button" data-table-selection-action="export-selected-geojson" data-i18n>Export selected GeoJSON</button></div>';
  $('#table-scope-note').insertAdjacentElement('beforebegin',actions);
+ actions.ontoggle=()=>{if(actions.open&&actions.querySelector('[data-table-matches]').hidden)matchingActions(tableLayer());};
  actions.onclick=event=>{
+  if(event.target.closest('summary')){if(!actions.open)matchingActions(tableLayer());return;}
+  const match=event.target.closest('[data-table-match]');
+  if(match){selectTableMatches(match.dataset.tableMatch);return;}
   if(event.target.closest('[data-table-check-mode]')){
    const layer=tableLayer();if(!supportsLoaded(layer))return;
    const enable=!checkModeLayers.has(layer);
@@ -217,13 +221,49 @@ function selectionControls(l){
  actions.querySelector('[data-table-selection-count]').textContent=selectionSize.toLocaleString('en-US');
  return checkMode;
 }
+function matchOptions(layer){
+ const scope=explicitInputs.get(layer),fixed=scope?.data===layer.data;
+ const current=PortalGISSelection.features(layer),limit=PortalGISSelection.maxRecords;
+ let retained=[];
+ if(fixed&&current.length){const input=new Set(scope.features);retained=current.filter(f=>!input.has(f));}
+ const replaceCount=filtered.length+retained.length;
+ const addTooMany=filtered.length>limit||current.length+filtered.length>limit&&current.length+filtered.reduce((n,f)=>n+Number(!PortalGISSelection.has(layer,f)),0)>limit;
+ return {fixed,retained,hasSelection:!!current.length,replaceTooMany:replaceCount>limit,addTooMany};
+}
+function matchingActions(layer){
+ const group=$('[data-table-matches]');if(!group)return;
+ const available=!!(layer&&layer===renderedRowsLayer&&layer.data===renderedRowsData&&!window.PortalReadOnlyMode&&supportsLoaded(layer));
+ group.hidden=!available;if(!available)return;
+ const options=matchOptions(layer),loaded=tableMode(layer)==='loaded',scope=options.fixed?'Fixed table input':loaded?'All loaded records':'Current map view';
+ const parts=[filtered.length.toLocaleString()+' '+tr('matching records'),tr(scope)];
+ if($('#selected-only').checked)parts.push(tr('Selected only'));
+ if(tableLimits.get(layer))parts.push(tr('First {count} table records only').replace('{count}',(loaded?loadedLimit:tableLimit).toLocaleString()));
+ $('#table-match-scope').textContent=parts.join(' · ');
+ const replace=group.querySelector('[data-table-match=replace]'),add=group.querySelector('[data-table-match=add]');
+ replace.textContent=tr(!options.hasSelection?'Select all matching records':options.fixed?'Replace this input’s selection with matches':'Replace layer selection with matches');
+ add.textContent=tr('Add matches to selection');add.hidden=!options.hasSelection;
+ replace.disabled=!filtered.length||options.replaceTooMany;add.disabled=!filtered.length||options.addTooMany;
+ const warning=$('#table-match-limit');warning.hidden=!options.replaceTooMany&&!options.addTooMany;
+ warning.textContent=warning.hidden?'':tr('A selection can hold 20,000 records. Narrow the search or use a smaller table input.');
+}
+function selectTableMatches(mode){
+ const layer=tableLayer();
+ if(window.PortalReadOnlyMode||!layer||layer!==renderedRowsLayer||layer.data!==renderedRowsData||!supportsLoaded(layer)||!filtered.length){schedule();return;}
+ const {retained,addTooMany,replaceTooMany}=matchOptions(layer);
+ if(mode==='add'?addTooMany:replaceTooMany){matchingActions(layer);return;}
+ const records=mode==='replace'&&retained.length?[...retained,...filtered]:filtered;
+ try{
+  PortalGISSelection.set(layer,records,mode);
+  const menu=$('#table-selection-actions');menu.open=false;menu.querySelector('summary').focus({preventScroll:true});
+ }catch(error){api.toast(tr(error.message));}
+}
 function refreshSelection(){
  if($('#attribute-table').hidden)return;
  const layer=tableLayer();
  if(!layer||renderedRowsLayer!==layer||renderedRowsData!==layer.data){schedule();return;}
  if(!supportsLoaded(layer))return;
  if($('#selected-only').checked){rows=tableRows(layer);render();return;}
- selectionControls(layer);paintFocus(true);
+ selectionControls(layer);paintFocus(true);if($('#table-selection-actions').open)matchingActions(layer);
 }
 function render(){
  const l=tableLayer(),checkMode=selectionControls(l);
@@ -242,6 +282,7 @@ function render(){
  // Keep native disclosures and keyboard focus on the page when only the map repaints.
  const sameRows=renderedRowsLayer===l&&renderedRowsData===l.data&&rowHTML===renderedRowsHTML;
  if(!sameRows){$('#attribute-rows').innerHTML=rowHTML;renderedRowsLayer=l;renderedRowsData=l.data;renderedRowsHTML=rowHTML;}
+ if($('#table-selection-actions').open)matchingActions(l);
  const download=$('#attribute-table [data-export-table="csv"]');if(download){download.disabled=!filtered.length;download.setAttribute('aria-label',tr(isPreview?'Download preview CSV':'Download table CSV'));download.title=(isPreview?tr('Download preview CSV'):metadata.tableLimited?'Download this table subset with all original attributes':'Download all original attributes, including hidden fields')+', with source and map scope';}
  $('#table-page').textContent=(filtered.length?p+1:0)+'–'+Math.min(p+size,filtered.length)+' of '+filtered.length.toLocaleString();$('#table-prev').disabled=page===0;$('#table-next').disabled=p+size>=filtered.length;paintFocus(true);renderFocus(l,focusIndex);if(follow){scrollFocused();revealFocusToken=null;}document.dispatchEvent(new CustomEvent('portal-table-context'));
 }

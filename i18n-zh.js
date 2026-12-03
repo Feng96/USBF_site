@@ -384,6 +384,21 @@ Map aligned to north.|地图已朝向北方。
 Map link copied. Use a saved map file to include local data and models.|地图链接已复制。使用保存的地图文件以包含本地数据与模型。
 Share this view|分享当前视图
 MAP LINK|地图链接
+OBJ or GLB file|OBJ 或 GLB 文件
+Metres|米
+Feet|英尺
+Longitude|经度（Longitude）
+Latitude|纬度（Latitude）
+Model scale|模型比例
+Y · GLB default|Y · GLB 默认设置
+Z · usual OBJ setting|Z · OBJ 常用设置
+Coordinates use longitude and latitude. Height is measured from the map’s zero-elevation plane.|坐标使用经纬度，高度从地图的零高程平面起算。
+Locate in 3D|在 3D 地图中定位
+This model appears in 3D view.|切换到 3D 视图即可看到此模型。
+Hidden from the map|已在地图上隐藏
+Hide model|隐藏模型
+Placed OBJ with location|已定位的 OBJ 及位置信息
+Model added. Choose “Locate in 3D” to see it on the map.|模型已添加。选择“在 3D 地图中定位”即可查看。
 Model added. Use Download to save it with its location.|模型已添加。使用“下载”保存模型及其位置。
 Using WGS84 longitude / latitude.|正在使用 WGS84 longitude / latitude。
 Loading buildings around this area…|正在加载此区域周边建筑…
