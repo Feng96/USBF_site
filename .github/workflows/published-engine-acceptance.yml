@@ -11,7 +11,7 @@ on:
         description: Platforms to verify
         type: choice
         default: all
-        options: [all, windows]
+        options: [all, windows, macos]
 permissions:
   contents: read
 jobs:
@@ -36,7 +36,7 @@ jobs:
           ]
           matrix = [dict(os=os_name, platform=target, browser=browser)
                     for os_name, target, browser in runs
-                    if os.environ["SUITE"] == "all" or target == "windows-x64"]
+                    if os.environ["SUITE"] == "all" or target.startswith(os.environ["SUITE"] + "-")]
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print("matrix=" + json.dumps({"include": matrix}), file=output)
   journey:
@@ -73,9 +73,11 @@ jobs:
         run: |
           choco install tesseract --yes --no-progress
           python -m pip install Pillow
-      - name: Install desktop code reader on macOS
+      - name: Build macOS desktop check with system Vision
         if: runner.os == 'macOS'
-        run: command -v tesseract || brew install tesseract
+        run: |
+          xcrun swiftc tools/engine-window-check.swift -o "$RUNNER_TEMP/engine-window-check"
+          echo "USBF_MAC_WINDOW_CHECK=$RUNNER_TEMP/engine-window-check" >> "$GITHUB_ENV"
       - name: Install released package and test two browser sessions
         shell: bash
         run: |

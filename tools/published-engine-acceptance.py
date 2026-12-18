@@ -99,18 +99,20 @@ def desktop_pixels():
 
 
 def desktop_code(process) -> str:
-    ocr = shutil.which('tesseract')
+    vision = os.environ.get('USBF_MAC_WINDOW_CHECK') if platform.system() == 'Darwin' else None
+    ocr = vision or shutil.which('tesseract')
     if not ocr and os.name == 'nt':
         candidate = Path(os.environ['ProgramFiles']) / 'Tesseract-OCR/tesseract.exe'
         if candidate.is_file():
             ocr = str(candidate)
     if not ocr:
         raise RuntimeError('The desktop display reader is unavailable.')
+    reader = [ocr] if vision else [ocr, 'stdin', 'stdout', '--psm', '11']
     deadline = time.monotonic() + 65
     while process.poll() is None and time.monotonic() < deadline:
         pixels = desktop_pixels()
         if pixels:
-            result = subprocess.run([ocr,'stdin','stdout','--psm','11'], input=pixels, capture_output=True, timeout=12)
+            result = subprocess.run(reader, input=pixels, capture_output=True, timeout=12)
             # Read only a standalone eight-digit line in the visible desktop application.
             codes = re.findall(r'^\s*(\d{8})\s*$', result.stdout.decode('utf-8',errors='replace'), re.M)
             if len(set(codes)) == 1:
