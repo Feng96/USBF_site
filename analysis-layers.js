@@ -6,12 +6,12 @@
  const linked=l=>!!(l&&root.PortalLayers?.layers.get(l.id)===l);
  const direct=l=>!!root.PortalAnalysisData?.capabilities(l).geometryAnalysis;
  function note(l,text,error=false,empty=null){messages.set(l,{text,error,empty});root.PortalLayers?.refresh();}
- async function load(l,{range=null,signal=null,parentTaskId=null,openTable=true}={}){
+ async function load(l,{range=null,signal=null,parentTaskId=null,openTable=true,onRead}={}){
   if(!linked(l)||!direct(l)||jobs.has(l))return;if(!range)throw Error('Choose an area to load original records.');
   const controller=new AbortController(),stop=()=>controller.abort();signal?.addEventListener('abort',stop,{once:true});if(signal?.aborted)controller.abort();jobs.set(l,controller);note(l,'Loading original records for this area…');let taskId=null;
   try{
    if(root.PortalTasks)taskId=await PortalTasks.startBrowser({name:l.cfg.name+' · '+range.label,source:l,range,parentId:parentTaskId,cancel:()=>controller.abort()});
-   const snapshot=root.PortalGISCore?await root.PortalGISCore.capture(l,{range:range||await root.PortalGISRange.view(),signal:controller.signal,allowEmpty:true,onProgress:(n,t)=>{note(l,'Loading area parts… '+n+' / '+t);if(taskId)void root.PortalTasks.progress(taskId,n,t);}}):await root.PortalAnalysisData.capture(l,{scope:'view',map:root.portal.map,signal:controller.signal,allowEmpty:true});
+   const snapshot=root.PortalGISCore?await root.PortalGISCore.capture(l,{range:range||await root.PortalGISRange.view(),signal:controller.signal,allowEmpty:true,onRead,onProgress:(n,t)=>{note(l,'Loading area parts… '+n+' / '+t);if(taskId)void root.PortalTasks.progress(taskId,n,t);}}):await root.PortalAnalysisData.capture(l,{scope:'view',map:root.portal.map,signal:controller.signal,allowEmpty:true});
    if(!linked(l)||controller.signal.aborted)throw new DOMException('Loading cancelled.','AbortError');
    if(!snapshot.features.length){
     const provenance=snapshot.provenance||{},partial=!!provenance.limited||provenance.loadingCoverage?.completePlan===false;

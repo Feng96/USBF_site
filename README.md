@@ -499,7 +499,11 @@ action remain available; panning still does not fetch source data.
 For an analytical request, the worker returns whole building polygons intersecting
 the selected boundary, including buildings whose center lies outside it. Verified
 file envelopes, row ranges and available occupancy grids narrow the Parquet reads.
-A worker request supports up to nine files, 32 MiB of ranges and 12,000 records.
+A worker request supports up to nine files and 12,000 records. The usual read
+limit is 32 MiB. For a single current shard with verified row ranges and a
+physical coverage grid, the worker reads groups sequentially and retains only
+matching features. These requests can read up to 64 MiB in total, with a 32 MiB
+limit per group. Whole-file verification for pinned projects stays at 32 MiB.
 For larger saved areas the loading panel can carry the same boundary and release
 to the local engine. The user reviews the local task before starting it.
 

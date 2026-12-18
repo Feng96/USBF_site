@@ -32,7 +32,7 @@ function occupied(entry,bounds){
  for(let y=bottom;y<=top;y++)for(let x=left;x<=right;x++){const bit=y*128+x;if(bits.charCodeAt(bit>>3)&(1<<(bit&7)))return true;}
  return false;
 }
-async function readLargeTile({file,metadata,tile,ranges,request,mask,columns,features,seen,signal}){
+async function readLargeTile({file,metadata,tile,ranges,request,mask,columns,features,seen,signal,startGroup}){
  const read=(rowStart,rowEnd,names)=>parquetReadObjects({file,metadata,rowStart,rowEnd,geoparquet:false,utf8:false,columns:names,compressors:{ZSTD:(input,length)=>decompress(input,new Uint8Array(length))}});
  const byId=request.featureId!==undefined;
  let start=0;
@@ -43,6 +43,7 @@ async function readLargeTile({file,metadata,tile,ranges,request,mask,columns,fea
   if(tile.groupCoverage&&(!grid||grid[0]!==end))throw Error('The geometry coverage grid no longer matches the original row groups.');
   const chosen=ranges.filter(r=>r.rowStart<end&&r.rowEnd>offset);
   if(!chosen.length||!byId&&!occupied(grid,request.bounds))continue;
+  startGroup();
   // Decode geometry (or IDs) once per physical group. Only groups containing an
   // exact match need an attribute read. The result keeps original row order.
   const first=Math.max(offset,chosen[0].rowStart),last=Math.min(end,chosen[chosen.length-1].rowEnd);
@@ -92,13 +93,22 @@ self.onmessage=async event=>{
   const signal=controller.signal,charged=new Set();let bytes=0,networkBytes=0,cacheHits=0;
   try{
     if(!api.validBox(request.bounds)||!Array.isArray(request.tiles)||request.tiles.length>9)throw Error('Choose a smaller area to load original buildings.');
+    // An indexed urban shard may spread one block over many physical row groups.
+    // Process each group separately, retaining only matches between groups.
+    const shard=request.tiles[0];
+    const sequential=request.tiles.length===1&&!request.verifyHashes&&request.featureId===undefined&&
+      shard?.rowGroupsVerified===true&&Array.isArray(shard.groupCoverage)&&shard.groupCoverage.length>1;
+    const remaining=Number.isSafeInteger(request.remainingBytes)?Math.max(0,request.remainingBytes):Infinity;
+    const readLimit=Math.min(sequential?64*1024*1024:budget,remaining);
+    let groupStart=0,reported=0;
+    const startGroup=()=>{groupStart=bytes;};
     const mask=turf.bboxPolygon(request.bounds),features=[],seen=new Set();let limited=false;
     for(let index=0;index<request.tiles.length;index++){
       aborted(signal);const tile=request.tiles[index],ranges=rangesFor(tile,request.bounds,request.featureId),url=api.tileURL(tile);let etag=null,verifiedBuffer=null;
       if(!ranges.length){self.postMessage({id,progress:{done:index+1,total:request.tiles.length,groupsRead:0}});continue;}
       if(request.verifyHashes){
         const unavailable=()=>{const e=Error('The provider replaced a file required by this pinned Project. Open its saved analysis layer, or use a new map to load current records.');e.code='RELEASE_CHANGED';return e;};
-        if(bytes+tile.bytes>budget){
+        if(bytes+tile.bytes>readLimit){
           // A large mutable file may already have been replaced. Compare its
           // published length before offering to run a full checksum locally.
           const head=await fetch(url,{method:'HEAD',credentials:'omit',signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])});
@@ -121,7 +131,10 @@ self.onmessage=async event=>{
         if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end>tile.bytes||end<=start)throw Error('Invalid USBF byte range.');
         if(verifiedBuffer)return verifiedBuffer.slice(start,end);
         const key=url+'|'+start+'|'+end;
-        if(!charged.has(key)){bytes+=end-start;charged.add(key);}if(bytes>budget)throw Error('Reading full geometries exceeds the 32 MB browser budget. Use the local engine for this study area.');
+        if(!charged.has(key)){bytes+=end-start;charged.add(key);}
+        if(bytes-groupStart>budget||bytes>readLimit){
+          throw Error('This area needs more original data than the browser can read. Use the local engine for this area.');
+        }
         if(cache.has(key)){const result=cache.get(key);if(etag&&result.etag&&etag!==result.etag){const error=Error('Original data changed between cached ranges. Refresh the layer and retry.');error.code='RELEASE_CHANGED';throw error;}if(result.etag)etag=result.etag;cache.delete(key);cache.set(key,result);cacheHits++;return result.buffer;}
         const timeout=AbortSignal.timeout(45000),combined=AbortSignal.any([signal,timeout]);
         const response=await fetch(url,{headers:{Range:'bytes='+start+'-'+(end-1)},credentials:'omit',signal:combined});
@@ -132,7 +145,12 @@ self.onmessage=async event=>{
         if(response.status!==206){await response.body?.cancel();throw Error('The source could not read this part of the original data (HTTP '+response.status+').');}
         if(tag)etag=tag;const buffer=await response.arrayBuffer();aborted(signal);
         if(buffer.byteLength!==end-start)throw Error('The original building data arrived incomplete. Try again.');
-        networkBytes+=buffer.byteLength;remember(key,buffer,tag);return buffer;
+        networkBytes+=buffer.byteLength;remember(key,buffer,tag);
+        if(request.reportBytes&&networkBytes-reported>=1024*1024){
+          reported=networkBytes;
+          self.postMessage({id,progress:{networkBytes}});
+        }
+        return buffer;
       }};
       const metadata=await parquetMetadataAsync(file,{geoparquet:false});aborted(signal);
       if(Number(metadata.num_rows)!==tile.rows){const error=Error('The original file row count no longer matches its source manifest.');error.code='RELEASE_CHANGED';throw error;}
@@ -142,8 +160,9 @@ self.onmessage=async event=>{
       // Keep every ordinary published attribute. Secondary WKB geometry remains
       // in the original GeoParquet file rather than becoming an opaque JS blob.
       const columns=metadata.schema.slice(1).map(field=>field.name).filter(name=>name!=='original_geometry');
+      if(tile.groupCoverage&&tile.groupCoverage.length!==metadata.row_groups.length)throw Error('The geometry coverage grid no longer matches the original row groups.');
       if(tile.groupCoverage||tile.bytes>8*1024*1024){
-        limited=await readLargeTile({file,metadata,tile,ranges,request,mask,columns,features,seen,signal});
+        limited=await readLargeTile({file,metadata,tile,ranges,request,mask,columns,features,seen,signal,startGroup});
         self.postMessage({id,progress:{done:index+1,total:request.tiles.length}});
         if(limited||request.featureId!==undefined&&features.length)break;
         continue;

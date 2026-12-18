@@ -1241,6 +1241,10 @@ Object.assign(window.PortalTranslations['zh-CN'],{
  'Draw the area again.':'请重新绘制范围。',
  'Map extent {number}':'地图范围 {number}',
  'Choose an area, then load records with the local engine on a desktop computer.':'选定范围后，使用电脑上的本地引擎加载原始记录。',
+ 'Bounding box':'矩形范围',
+ 'Reading original records… {amount} MiB received':'正在读取原始记录，已接收 {amount} MiB',
+ 'This area needs more original data than the browser can read. Use the local engine for this area.':'此范围所需的原始数据超出浏览器读取上限。可直接使用本地引擎继续加载。',
+ 'USBF can read up to 12,000 records per request. An indexed file can use up to 64 MiB in batches. Other requests allow 32 MiB.':'USBF 单次请求最多读取 12,000 条记录。支持分批读取的索引文件最多可读 64 MiB，其他请求最多可读 32 MiB。',
  'Analysis layer':'分析图层'
 });
 ;

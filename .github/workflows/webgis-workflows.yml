@@ -33,6 +33,7 @@ jobs:
         run: |
           node tools/gis-core-qa.cjs
           node tools/viewport-source-qa.cjs
+          node tools/usbf-lazy-worker-qa.cjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -40,6 +41,7 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check -c native-engine/requirements.txt pyarrow
           python tools/usbf-analysis-fixtures.py "$RUNNER_TEMP/webgis-data"
+          node tools/usbf-analysis-worker-qa.mjs "$RUNNER_TEMP/webgis-data"
           echo "PORTAL_USBF_BROWSER_FIXTURE=$RUNNER_TEMP/webgis-data/single" >> "$GITHUB_ENV"
       - name: Install the test browser
         run: |

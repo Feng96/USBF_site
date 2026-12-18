@@ -104,10 +104,14 @@
     }
     function startWorker(){
       if(worker)return worker;
-      worker=new Worker(new URL('./usbf-analysis-worker.js?v=20261203-footprint-bounds',document.baseURI),{type:'module'});
+      worker=new Worker(new URL('./usbf-analysis-worker.js?v=1.30.1',document.baseURI),{type:'module'});
       worker.onmessage=event=>{
         const data=event.data,job=jobs.get(data.id);if(!job)return;
-        if(data.progress){job.progress?.(data.progress.done,data.progress.total);return;}
+        if(data.progress){
+          if(data.progress.networkBytes!=null)job.onRead?.(data.progress.networkBytes);
+          else job.progress?.(data.progress.done,data.progress.total);
+          return;
+        }
         jobs.delete(data.id);job.cleanup();
         l.analysisState.loading=jobs.size>0;
         if(data.error){if(data.code==='RELEASE_CHANGED'){manifestAt=0;cache.clear();cacheSize=0;worker?.postMessage({type:'clear-cache'});}const error=Error(data.error);error.name=data.name||'Error';error.code=data.code;l.analysisState.error=error.message;job.reject(error);update();return;}
@@ -171,10 +175,10 @@
         const cancel=()=>{const job=jobs.get(id);if(!job)return;jobs.delete(id);worker?.postMessage({type:'cancel',id});job.cleanup();l.analysisState.loading=jobs.size>0;reject(aborted());update();};
         const timer=setTimeout(()=>{const job=jobs.get(id);if(!job)return;jobs.delete(id);worker?.postMessage({type:'cancel',id});job.cleanup();l.analysisState.loading=jobs.size>0;reject(Error('Original data is taking too long. Choose a smaller area or try again.'));update();},90000);
         const cleanup=()=>{clearTimeout(timer);signal?.removeEventListener('abort',cancel);};
-        jobs.set(id,{resolve,reject,cleanup,bounds,key,release:{...releaseOf(current),releaseRef:activeRef,files:tiles.map(tile=>({path:tile.path,sha256:tile.sha256,bytes:tile.bytes,rows:tile.rows}))},generation:ownGeneration,featureId,signature:current.signature,candidateIndex:current.geometryIndexSha256?'verified-full-geometry-bbox':'published-file-bbox',geometryBoundsGuaranteed:current.geometryBoundsGuaranteed,verified,progress:options.onProgress});
+        jobs.set(id,{resolve,reject,cleanup,bounds,key,release:{...releaseOf(current),releaseRef:activeRef,files:tiles.map(tile=>({path:tile.path,sha256:tile.sha256,bytes:tile.bytes,rows:tile.rows}))},generation:ownGeneration,featureId,signature:current.signature,candidateIndex:current.geometryIndexSha256?'verified-full-geometry-bbox':'published-file-bbox',geometryBoundsGuaranteed:current.geometryBoundsGuaranteed,verified,progress:options.onProgress,onRead:options.onRead});
         l.analysisState={...l.analysisState,loading:true,error:null};signal?.addEventListener('abort',cancel,{once:true});
         if(signal?.aborted){cancel();return;}
-        try{startWorker().postMessage({id,bounds,tiles,verifyHashes:l.cfg.releaseRef?.policy==='pinned',...(featureId===undefined?{}:{featureId})});update();}catch(error){jobs.delete(id);cleanup();l.analysisState.loading=jobs.size>0;reject(error);}
+        try{startWorker().postMessage({id,bounds,tiles,remainingBytes:options.remainingBytes,reportBytes:!!options.onRead,verifyHashes:l.cfg.releaseRef?.policy==='pinned',...(featureId===undefined?{}:{featureId})});update();}catch(error){jobs.delete(id);cleanup();l.analysisState.loading=jobs.size>0;reject(error);}
       });
     };
     l.cancelAnalysis=()=>{generation++;for(const cancel of Array.from(metadataWaits))cancel();for(const [id,job] of jobs){worker?.postMessage({type:'cancel',id});job.cleanup();job.reject(aborted());}jobs.clear();l.analysisState.loading=false;update();};

@@ -71,7 +71,7 @@
    return {data:result.data,fields:Array.from(new Set(result.data.features.flatMap(f=>Object.keys(f.properties||{})))),loaded:true,viewLimited:result.limited,viewBounds:bounds,viewBytes:result.bytes,viewLoadedAt:new Date().toISOString(),release:null};
   }return {read,close};
  }
- async function capture(layer,{range=null,selected=null,signal,onProgress,allowEmpty=false}={}){
+ async function capture(layer,{range=null,selected=null,signal,onProgress,onRead,allowEmpty=false}={}){
   const A=root.PortalAnalysisData,c=A.capabilities(layer);if(!c.geometryAnalysis)throw Error('Load original vector data before GIS operations.');
   if(selected){
    if(c.kind==='on-demand')throw Error('Load a separate analysis layer before selecting records.');
@@ -99,7 +99,7 @@
   const reader=c.kind==='on-demand'?null:rangeReader(layer);
   try{for(const cell of cells){
    abort(signal);if(done>=limits.cells||bytes>=limits.bytes||features.length>=limits.records){limited=true;break;}
-   const loaded=reader?await reader.read(cell,signal):await layer.ensureData({scope:'view',bounds:cell,signal});abort(signal);bytes+=loaded.viewBytes||0;
+   const loaded=reader?await reader.read(cell,signal):await layer.ensureData({scope:'view',bounds:cell,signal,remainingBytes:limits.bytes-bytes,onRead:onRead?count=>onRead(bytes+count):undefined});abort(signal);bytes+=loaded.viewBytes||0;
    if(loaded.release){
     const release=loaded.release;
     if(observedRelease&&(release.updated!==observedRelease.updated||release.releaseRef?.manifestSha256!==observedRelease.releaseRef?.manifestSha256))throw Error('The source publication changed during loading. Retry the range.');

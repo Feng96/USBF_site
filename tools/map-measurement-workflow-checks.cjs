@@ -7,6 +7,13 @@ module.exports=async qa=>{
   if(!await p.locator('#toolbar-map-trigger').isVisible())await p.locator('#workspace-tools-toggle').click();
   await p.locator('#toolbar-map-trigger').click();await p.locator('[data-tool=measure]').click();
  };
+ // MapLibre can publish the preceding setData result between two quick interactions.
+ const waitSketch=(count,polygon,caption='')=>p.waitForFunction(({count,polygon,caption})=>{
+  const features=portal.map.getSource('measurement').serialize().data.features;
+  return features.filter(f=>f.geometry.type==='Point').length===count&&
+   features.some(f=>f.geometry.type==='Polygon')===polygon&&
+   document.querySelector('#measure-text').textContent.includes(caption);
+ },{count,polygon,caption},{timeout:6000});
  const count=()=>p.evaluate(()=>portal.map.getSource('measurement').serialize().data.features.filter(f=>f.geometry.type==='Point').length);
  const shape=()=>p.evaluate(()=>portal.map.getSource('measurement').serialize().data.features.some(f=>f.geometry.type==='Polygon'));
  const text=()=>p.locator('#measure-text').innerText(),numbers=async()=>(await text()).replace(/,/g,'').match(/\d+(?:\.\d+)?/g)?.map(Number)||[];
@@ -25,8 +32,8 @@ module.exports=async qa=>{
  await click(0);ok(await count()===1&&(await text()).includes('another point'),'One click identifies the starting point and explains the next step');
  await click(1);ok(await count()===2&&Math.abs((await numbers())[0]-hav(a,b))<.15&&(await text()).includes(' m'),'Two actual map clicks report the spherical distance in metres');
  await units.selectOption('us');ok(Math.abs((await numbers())[0]-hav(a,b)/.3048)<.3&&(await text()).includes(' ft'),'Changing to US customary units converts the same measured distance to feet');
- await kind.selectOption('area');ok(await count()===2&&!await shape()&&(await text()).includes('third corner'),'Switching to Area reuses both corners and waits for a third point');
- await click(2);ok(await shape()&&Math.abs((await numbers())[0]-referenceArea/2/.09290304)<2&&(await text()).includes('ft²'),'Three corners form a triangle with the expected area in square feet');
+ await kind.selectOption('area');await waitSketch(2,false,'third corner');ok(await count()===2&&!await shape()&&(await text()).includes('third corner'),'Switching to Area reuses both corners and waits for a third point');
+ await click(2);await waitSketch(3,true,'ft²');ok(await shape()&&Math.abs((await numbers())[0]-referenceArea/2/.09290304)<2&&(await text()).includes('ft²'),'Three corners form a triangle with the expected area in square feet');
  await click(3);await units.selectOption('metric');const metric=await numbers(),perimeter=hav(a,b)+hav(b,c)+hav(c,d)+hav(d,a);
  ok(Math.abs(metric[0]-referenceArea)<.2&&Math.abs(metric[1]-perimeter)<.2,'A fourth corner updates square metres and the complete closed perimeter');
  await p.locator('[data-action=undo-measure]').click();ok(await count()===3&&Math.abs((await numbers())[0]-referenceArea/2)<.2,'Undo returns to the exact three-corner measurement');
@@ -41,7 +48,7 @@ module.exports=async qa=>{
  await p.locator('[data-action=clear-measure]').click();await p.evaluate(()=>portal.map.resize());
  const phoneCorners=await p.evaluate(()=>{const rect=portal.map.getCanvas().getBoundingClientRect();return [[.23,.54],[.72,.54],[.68,.76],[.26,.77]].map(([x,y])=>[rect.left+rect.width*x,rect.top+rect.height*y]);});
  for(const point of phoneCorners)await p.mouse.click(...point);
- await p.waitForFunction(()=>portal.map.getSource('measurement').serialize().data.features.filter(f=>f.geometry.type==='Point').length===4);
+ await waitSketch(4,true,'ft²');
  ok(await shape()&&(await text()).includes('ft²'),'Four map clicks draw a visible outline around the phone-sized measurement card');
  ok((await p.locator('label:has(#measure-kind)>span').innerText()).includes('测量类型'),'The Chinese type control names the choice between distance and area');
  await qa.screenshot('measure-phone-zh.png');

@@ -4,4 +4,4 @@
 
 #data-scope-bar:has(.empty-operation-context){align-items:center;min-height:40px}
 #data-scope-bar .empty-operation-context{font-size:12px;line-height:1.4;padding:0;overflow-wrap:anywhere}
-#data-scope-bar .operation-context-area{margin-inline-start:12px}
+#data-scope-bar .operation-context-area{padding-inline-start:12px}

@@ -12,7 +12,7 @@
  let resolving=null,drawingArea=false,pendingNative=null;
  let localAlternative=null,estimatedRelease=null,emptyAreaResult=null;
  const browserSizeErrors=new Set([
-  'Reading full geometries exceeds the 32 MB browser budget. Use the local engine for this study area.',
+  'This area needs more original data than the browser can read. Use the local engine for this area.',
   'This pinned release needs a full checksum-verified shard read. Use the local engine for this area.',
   'Zoom into a neighborhood or choose a smaller study area before loading original buildings.',
   'Choose a smaller area to load original buildings.',
@@ -384,7 +384,9 @@
     return;
    }
    status('Loading original records for this area…');
-   const result=await root.PortalAnalysisLayers.load(s,{range:a,signal:controller.signal,openTable:false});
+   const result=await root.PortalAnalysisLayers.load(s,{range:a,signal:controller.signal,openTable:false,onRead:bytes=>{
+    if(!handoffChanged()&&!controller?.signal.aborted)status(ui('Reading original records… {amount} MiB received',{amount:Math.floor(bytes/1048576)}));
+   }});
    if(!result){
     if(handoffChanged())return;
     const message=root.PortalAnalysisLayers.message(s);
@@ -495,6 +497,7 @@
     <summary data-i18n>Source estimate and loading limits</summary>
     <p data-dw-estimate class="dw-estimate" data-i18n-system></p>
     <p class="dw-hint" data-i18n>Browser loading limits: 20,000 records, 64 parts and 96 MiB. Spatial overlays: up to 1,500 input records.</p>
+    <p class="dw-hint" data-i18n>USBF can read up to 12,000 records per request. An indexed file can use up to 64 MiB in batches. Other requests allow 32 MiB.</p>
    </details>
   </section>
  </div>
