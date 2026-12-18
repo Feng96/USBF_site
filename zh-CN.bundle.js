@@ -1028,6 +1028,16 @@ Layer extent|图层范围
 Polygon layer boundary|多边形图层边界
 Last map box|上一次地图框选范围
 Choose a state|选择州
+Choose a county|选择县或等同区域
+Choose an administrative area.|请选择州或县。
+Choose a smaller boundary file.|请选择不超过 12 MiB 的边界文件。
+Reading boundary file…|正在读取边界文件…
+Wait for the boundary file to finish loading.|请等待边界文件读取完成。
+The boundary file could not be read. Choose another file.|读取边界文件失败，请另选文件。
+Load original records for this area to select buildings.|加载此范围的原始记录后即可选择建筑。
+Draw a simple polygon without crossing the edges.|请重画一个边线不交叉的多边形。
+Add at least three polygon corners.|请至少添加三个多边形顶点。
+Choose a reference layer.|请选择参考图层。
 County|县／等同区域
 xmin, ymin, xmax, ymax|xmin, ymin, xmax, ymax
 Use current view coordinates|填入当前视野坐标
@@ -1134,7 +1144,6 @@ Choose Original-data format|原始数据格式
 Live cache loading or unavailable|实时缓存正在加载或不可用
 Partial live cache|实时缓存覆盖不完整
 Loading limits: 20,000 records, 64 parts and 96 MiB. Spatial overlays: up to 1,500 input records.|加载上限为 20,000 条记录、64 个分块及 96 MiB；空间叠加最多处理 1,500 条输入记录。
-input records|选择输入记录
 Display styling and map filters do not filter analysis records. Use the explicit record scope.|地图样式和显示筛选不影响分析记录，请通过记录范围明确设置输入。
 No original-data adapter is available for this connection. Import a regional original file or choose another source.|此连接尚无原始数据适配器，请导入区域原始文件或选择其他来源。
 Partial source coverage|源数据覆盖不完整
@@ -1142,15 +1151,15 @@ Loading request complete; provider coverage applies|加载请求已完成；实�
 Loaded records; geographic completeness is not asserted|已加载记录；未声明地理覆盖完整
 Boundary preview only. Save this study area to use it for loading.|当前仅预览边界；保存研究区后才能用于加载。
 Study area saved. The map view can now move independently.|研究区已保存，地图视图现在可以独立移动。
-Loading original records for the saved boundary…|正在为已保存的边界加载原始记录…
+Loading original records for this area…|正在加载此范围内的原始记录…
 Analysis workset created. Review the record count and coverage before running a tool.|分析数据集已建立，请检查记录数和覆盖状态后再运行工具。
-Save a study area before using area-filtered records.|使用研究区筛选前，请先保存研究区。
+Choose an area to filter these records.|请选择用于筛选记录的范围。
 Create a fixed analysis workset before using analytical tools.|使用分析工具前，请先建立固定分析数据集。
 Create a fixed analysis workset in Data & scope first.|请先在“数据与范围”中建立固定分析数据集。
 No selected records. Select buildings or choose all workset records.|尚未选择记录，请选择建筑或改用分析数据集全部记录。
-Map view is a display extent. Save it as a study area before analysis.|地图视图是显示范围，分析前请将其保存为研究区。
+The map view is a display extent. Choose an area and load its records for analysis.|地图视图只决定显示范围。分析前，请选定范围并加载记录。
 No workset records match this input scope.|分析数据集中没有符合该输入范围的记录。
-Save and choose a study area before loading original records.|加载原始记录前，请先保存并选择研究区。
+Choose an area to load original records.|请选择要加载原始记录的范围。
 Saved boundary · not building records|已保存边界 · 并非建筑记录
 Loading area|加载研究区
 Display scope follows the map; no fixed analytical input.|显示范围随地图移动，尚无固定分析输入。
@@ -1175,7 +1184,6 @@ Explicit Original-data format|原始数据格式
 Live cache loading or unavailable|实时缓存正在加载或不可用
 Partial live cache|实时缓存覆盖不完整
 Loading limits: 20,000 records, 64 parts and 96 MiB. Spatial overlays: up to 1,500 input records.|加载上限为 20,000 条记录、64 个分块及 96 MiB；空间叠加最多处理 1,500 条输入记录。
-input records|明确指定的输入记录
 Save the study area and load an analysis workset before selecting original buildings.|选择原始建筑前，请先保存研究区并加载分析数据集。
 This input exceeds the browser calculation limit. Choose fewer records in this dataset or use the original file in a local task.|当前输入超出浏览器计算上限。请在此数据集中缩小处理范围，或在本地任务中使用原始文件。
 This dataset has no records in the chosen scope. Choose a different saved area or select records from this dataset.|此数据集在所选范围内没有记录。请选择另一个已保存的研究区，或从此数据集中选择记录。
@@ -1191,6 +1199,50 @@ Return to analysis with selected records|使用已选记录返回分析
 Choose an original file for a local task|为本地任务选择原始文件
 Drag a box to define the boundary|拖动矩形以定义边界
 `.trim().split('\n').map(row=>{const i=row.indexOf('|');return [row.slice(0,i),row.slice(i+1)];})));
+
+Object.assign(window.PortalTranslations['zh-CN'],{
+ 'Browse the map freely. Load records for an area to count, analyze or download buildings.':'浏览地图时可自由缩放。要统计、分析或下载建筑，请先加载范围内的记录。',
+ 'Choose a data source':'选择数据源',
+ 'Choose your study area':'选择研究区',
+ 'Load original records':'加载原始记录',
+ 'Load records':'加载记录',
+ 'Use loaded data':'使用已加载的数据',
+ 'Use analysis data':'使用分析数据',
+ 'Load analysis data':'加载分析数据',
+ 'Geometry and attributes':'建筑轮廓与属性',
+ 'map preview':'地图预览',
+ 'Area name (optional)':'范围名称（可选）',
+ 'Keep area only':'仅保留研究区',
+ 'Draw a rectangle':'画矩形',
+ 'Draw a polygon':'画多边形',
+ 'Drawn boundary':'已绘制的范围',
+ 'Adjust map':'调整地图范围',
+ 'Back to area options':'返回范围设置',
+ 'Use this area':'使用此范围',
+ 'Change area':'更改范围',
+ 'Load records in this view':'加载当前视图内的记录',
+ 'Load records for this area':'加载此范围内的记录',
+ 'Load complete records that intersect this area. Moving the map keeps them fixed.':'加载与范围相交的完整建筑。之后移动地图，已加载的记录保持固定。',
+ 'Checking the boundary…':'正在检查范围…',
+ 'Use this boundary to continue.':'确认范围后继续当前任务。',
+ 'Review the local task before it starts.':'下一步核对本地任务，再决定是否运行。',
+ 'Review the task, then start it. When it finishes, choose Add to analysis layers.':'核对后开始任务。完成后点击“添加到分析图层”。',
+ 'Review local loading task':'核对本地加载任务',
+ 'Best for small areas. For large areas, use the local engine.':'浏览器适合小范围。范围较大时，建议使用本地引擎。',
+ 'Source estimate and loading limits':'数据量估算与加载上限',
+ 'An estimate is available once the area is fixed.':'确定范围后可查看数据量估算。',
+ 'All loaded records':'全部已加载记录',
+ 'Selected records only':'仅选中的记录',
+ 'Drawn box':'手绘矩形',
+ 'Drawn polygon':'手绘多边形',
+ 'Coverage details':'覆盖范围详情',
+ 'Intersecting a study area':'与研究区相交的记录',
+ 'Moving the map keeps these records fixed.':'平移或缩放地图不会改变这些记录。',
+ 'Draw the area again.':'请重新绘制范围。',
+ 'Map extent {number}':'地图范围 {number}',
+ 'Choose an area, then load records with the local engine on a desktop computer.':'选定范围后，使用电脑上的本地引擎加载原始记录。',
+ 'Analysis layer':'分析图层'
+});
 ;
 /* i18n-device-zh.js */
 /* Device/files interface only. Filenames, data values and format names remain opaque. */
@@ -1657,7 +1709,7 @@ The full native input is processed outside the browser. Review estimates in Task
 This processing task runs in the browser with explicit input budgets.|此处理任务在浏览器中运行，并采用明确的输入容量限制。
 The bounded preview cannot be a browser processing input. Choose the local engine.|限量预览不能作为浏览器处理输入，请选择本地引擎。
 For native inputs, use the saved study area as the operation boundary, or extract that input area first as a separate native task.|本地输入请使用已保存区域作为操作边界，或先单独创建本地提取任务以得到该区域的输入数据。
-Save a study area before using a map view as an analysis input.|将地图视野用于分析输入前，请先保存研究区域。
+Choose the current map view as the study area to analyze it.|如需分析当前视图，请在研究区中选择当前地图视图。
 The map contains a bounded native preview. Use a saved study area instead of treating its preview extent as the full result extent.|地图仅包含限量本地预览，请使用已保存区域；预览范围不能代表完整结果范围。
 The native table is paged. Save the complete GeoParquet result from the native table or Task center.|本地属性表采用分页读取。可在本地属性表或任务中心保存完整 GeoParquet 结果。
 Save full result file|保存完整结果文件
@@ -1772,7 +1824,7 @@ source records|条来源记录
 Metadata estimate before spatial filtering|空间筛选前的元数据估计
 Exact in-area records are known after reading.|读取后才能确定区域内的实际记录数。
 A native result keeps its complete data in the local Results folder. The browser holds a bounded preview only.|本地引擎结果的完整数据保存在本地 Results 文件夹，浏览器仅保存限量预览。
-Save and choose a study area before planning a task.|请先保存并选择研究区域，再制定任务计划。
+Choose an area for the local task.|请选择本地任务的处理范围。
 Versioned USBF source planning is still loading.|USBF 数据版本计划功能仍在加载。
 Use the original file in the local Files folder for a large native task.|大规模本地任务请使用本地 Files 文件夹内的原始文件。
 This source currently uses its browser pagination adapter. Load a browser workset or import its original regional file into the local Files folder.|此来源目前使用浏览器分页读取器。请加载浏览器分析数据集，或将原始区域文件导入本地 Files 文件夹。
@@ -2800,7 +2852,7 @@ Connect local engine|连接本地引擎
 Choose original records that support analysis.|选择支持分析的原始记录。
 Choose analysis data|选择分析数据
 Connect the workspace containing this full local result.|连接包含此完整本地结果的工作区。
-Save one area to compare both sources.|保存同一个区域，用于比较两个来源。
+Choose one area for both sources.|为两个数据源选择同一研究区。
 Load two original polygon worksets for comparison.|加载两份原始 Polygon 分析数据，以便比较。
 Add a second dataset|添加第二份数据
 Load at least two original inputs to merge.|至少加载两份原始输入数据，再执行 Merge。
@@ -2810,7 +2862,7 @@ Choose or import boundaries|选择或导入边界
 Choose the original height field, or use another dataset.|选择原始高度字段，或使用另一份数据。
 Choose height field|选择高度字段
 Select records, or explicitly choose all workset records.|先选择记录，或明确改用分析数据集的全部记录。
-Save a study area for the chosen record scope.|先保存研究区域，再使用此记录范围。
+Choose an area to filter these records.|选择研究区，筛选范围内的记录。
 Complete these requirements|请先补齐这些条件
 Ready for this step|此步骤所需条件已具备
 Use existing data or choose an area|使用已有数据或选择区域
@@ -2846,7 +2898,27 @@ The local engine returned an invalid record count.|本地引擎返回的记录�
 See all steps|查看所有步骤
 Task inputs|本任务使用的输入
 About this step|了解此步骤
-Define a study area|设定研究区域
+Choose source and area|选择数据源和范围
+Choose an analysis layer|选择分析图层
+All records in this layer|此图层的全部记录
+Selected records in this layer|此图层中选中的记录
+Count all records loaded into this layer. To narrow the count, change Records to use.|可直接统计此图层已加载的全部记录。如需缩小范围，请调整下方的记录范围。
+Check the record scope below, then click Count records.|确认下方的记录范围，点击“计算记录数”。
+Check the records below, then open Download data to choose a format and save the file.|确认下方的记录范围，点击“下载数据”，选择格式并保存文件。
+Open Compare sources. Check both layers and the shared area, then run the comparison.|打开“比较数据源”，确认两个图层和共同研究区后开始比较。
+Records in a study area|研究区内的记录
+Change study area|更改研究区
+Choose a shared study area|选择共同研究区
+Choose a data source and an area, then download the buildings there.|选择数据源和范围，下载范围内的建筑记录。
+Count the buildings you load for an area or select from a file.|统计研究区内加载的建筑，或文件中选中的建筑。
+Compare two original datasets for the same area.|比较同一研究区内的两份原始数据。
+Choose one boundary for both data sources. Load the first source here or use an existing layer.|为两个数据源选择同一范围。可以先加载第一个数据源，也可以使用已有图层。
+Choose an online source and an area to load original records, or import your own file.|选择在线数据源和范围，加载原始记录，也可以导入自己的文件。
+Map previews are for browsing. Downloading and calculating use original records. Panning or zooming keeps those records fixed.|地图预览用于浏览。下载和计算使用原始记录，平移或缩放地图后，这批记录保持不变。
+Load original records|加载原始记录
+Choose a source and an area. After loading, this task continues with the new records.|选好数据源和范围。加载完成后，任务会自动使用这批记录继续。
+Use the records already loaded, or choose a different data source and area.|使用已加载的记录，或重新选择数据源和范围。
+Map previews are for browsing. To count, analyze or download buildings, load original records for an area or import a file.|地图预览用于浏览。要统计、分析或下载建筑，请按范围加载原始记录，也可以导入文件。
 Adjust the map view|到地图上调整范围
 Choose online data|选择在线数据源
 Package full Project|创建含本地文件的 Project 数据包
@@ -2858,10 +2930,7 @@ This Project has no local result files. Confirm the input layers below, then con
 Download the .usbf.json file. Your teammate can open it from Projects.|下载 .usbf.json 文件。团队成员可以从 Project 面板打开此文件。
 Saving keeps this guide and its input choices in the Project.|保存后，Project 会保留本任务引导及其已选输入。
 Next|下一步
-Use the existing dataset to continue, or define a study area to load different buildings.|可以使用已有数据集继续，也可以设定研究区域，加载其他建筑。
-For online data, define a study area and choose Save study area in the editor. To use a file you already have, import it here.|使用在线数据时，先设定研究区域，并在编辑器中点击“保存研究区域”。如果已有建筑文件，可以直接导入。
 Select the dataset you want to use below and continue. You can also load another source or import a file.|在下方选好要使用的数据集，然后继续。也可以加载其他来源或导入文件。
-Choose online data, pick a source, then select Load analysis workset. For a local task, start it and choose Add to analysis layers when it finishes.|点击“选择在线数据源”，选好来源，再点击“加载分析数据集”。使用本地引擎时，启动任务，完成后点击“添加到分析图层”。
 Result ready. Continue to review it.|结果已生成，点击下一步检查结果。
 `.trim().split('\n')){const i=line.indexOf('|');if(i>0)d[line.slice(0,i)]=line.slice(i+1);}
 })();
@@ -2884,6 +2953,8 @@ Jump to a layer group|跳转到图层分组
 Jump to|跳转到
 Map previews|地图预览
 Analysis records|分析记录
+Pan and zoom to see buildings on the map.|平移或缩放地图，浏览建筑分布。
+Choose an area to load records for tables, statistics and downloads.|选择范围并加载记录，即可查看属性表、统计和下载。
 Where are the buildings? Pan and zoom to explore a place.|想看建筑分布在哪里？拖动或缩放地图，就能浏览感兴趣的地方。
 How many buildings are in this area? Open a table or count the records you loaded. Moving the map keeps that set of records fixed.|想知道这片区域有多少栋建筑？可以打开属性表，或统计已加载的记录。移动地图不会改变这批记录。
 Add a map layer to start exploring.|先添加一个想看的地图图层。
@@ -3008,6 +3079,11 @@ Prepare original records before exporting analytical geometry. Preview tables pr
 /* Boundary editing instructions only; names and source attributes stay raw. */
 (function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
 Choose a fixed original polygon layer with up to 100 polygons.|请选择包含不超过 100 个多边形的固定原始数据图层。
+Choose a source in the next step|下一步选择数据源
+Load buildings in this area|加载此范围内的建筑
+Load another source for this area|在此范围加载其他来源
+Use the loaded building records that touch your boundary.|将使用已加载记录中与此范围相交的建筑。
+Your boundary is ready. Choose a source and load the original records.|已选定范围。接下来选择数据源并加载原始记录。
 Original source|原始来源
 Current study area selected.|已设为当前研究范围。
 Study area created from original polygons.|已从原始多边形创建研究范围。
@@ -3092,6 +3168,9 @@ Native plan ready. Start the task in Task center, then choose Add to analysis la
 /* i18n-catalog-intent-zh.js */
 /* Add Data interface. Dataset titles, source metadata and format names remain verbatim. */
 Object.assign(window.PortalTranslations['zh-CN'], {
+  'Add a map preview to browse. For a table, statistics or downloads, choose an area and load original records.': '添加地图预览即可浏览。需要查看属性表、统计或下载时，选定范围并加载原始记录。',
+  'Choose an area to load records for statistics or download.': '选定范围后，即可加载原始记录用于统计或下载。',
+  'Choose an area to load records with the desktop engine.': '选定范围后，使用电脑上的本地引擎加载原始记录。',
   'Our USBF data': 'USBF 数据',
   'Independent footprints': '独立建筑轮廓数据',
   'VIDA combined & subsets': 'VIDA 合并数据与子集',

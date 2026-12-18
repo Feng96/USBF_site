@@ -90,6 +90,16 @@ Layer extent|图层范围
 Polygon layer boundary|多边形图层边界
 Last map box|上一次地图框选范围
 Choose a state|选择州
+Choose a county|选择县或等同区域
+Choose an administrative area.|请选择州或县。
+Choose a smaller boundary file.|请选择不超过 12 MiB 的边界文件。
+Reading boundary file…|正在读取边界文件…
+Wait for the boundary file to finish loading.|请等待边界文件读取完成。
+The boundary file could not be read. Choose another file.|读取边界文件失败，请另选文件。
+Load original records for this area to select buildings.|加载此范围的原始记录后即可选择建筑。
+Draw a simple polygon without crossing the edges.|请重画一个边线不交叉的多边形。
+Add at least three polygon corners.|请至少添加三个多边形顶点。
+Choose a reference layer.|请选择参考图层。
 County|县／等同区域
 xmin, ymin, xmax, ymax|xmin, ymin, xmax, ymax
 Use current view coordinates|填入当前视野坐标

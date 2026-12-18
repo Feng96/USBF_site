@@ -8,7 +8,7 @@ Connect local engine|连接本地引擎
 Choose original records that support analysis.|选择支持分析的原始记录。
 Choose analysis data|选择分析数据
 Connect the workspace containing this full local result.|连接包含此完整本地结果的工作区。
-Save one area to compare both sources.|保存同一个区域，用于比较两个来源。
+Choose one area for both sources.|为两个数据源选择同一研究区。
 Load two original polygon worksets for comparison.|加载两份原始 Polygon 分析数据，以便比较。
 Add a second dataset|添加第二份数据
 Load at least two original inputs to merge.|至少加载两份原始输入数据，再执行 Merge。
@@ -18,7 +18,7 @@ Choose or import boundaries|选择或导入边界
 Choose the original height field, or use another dataset.|选择原始高度字段，或使用另一份数据。
 Choose height field|选择高度字段
 Select records, or explicitly choose all workset records.|先选择记录，或明确改用分析数据集的全部记录。
-Save a study area for the chosen record scope.|先保存研究区域，再使用此记录范围。
+Choose an area to filter these records.|选择研究区，筛选范围内的记录。
 Complete these requirements|请先补齐这些条件
 Ready for this step|此步骤所需条件已具备
 Use existing data or choose an area|使用已有数据或选择区域
@@ -54,7 +54,27 @@ The local engine returned an invalid record count.|本地引擎返回的记录�
 See all steps|查看所有步骤
 Task inputs|本任务使用的输入
 About this step|了解此步骤
-Define a study area|设定研究区域
+Choose source and area|选择数据源和范围
+Choose an analysis layer|选择分析图层
+All records in this layer|此图层的全部记录
+Selected records in this layer|此图层中选中的记录
+Count all records loaded into this layer. To narrow the count, change Records to use.|可直接统计此图层已加载的全部记录。如需缩小范围，请调整下方的记录范围。
+Check the record scope below, then click Count records.|确认下方的记录范围，点击“计算记录数”。
+Check the records below, then open Download data to choose a format and save the file.|确认下方的记录范围，点击“下载数据”，选择格式并保存文件。
+Open Compare sources. Check both layers and the shared area, then run the comparison.|打开“比较数据源”，确认两个图层和共同研究区后开始比较。
+Records in a study area|研究区内的记录
+Change study area|更改研究区
+Choose a shared study area|选择共同研究区
+Choose a data source and an area, then download the buildings there.|选择数据源和范围，下载范围内的建筑记录。
+Count the buildings you load for an area or select from a file.|统计研究区内加载的建筑，或文件中选中的建筑。
+Compare two original datasets for the same area.|比较同一研究区内的两份原始数据。
+Choose one boundary for both data sources. Load the first source here or use an existing layer.|为两个数据源选择同一范围。可以先加载第一个数据源，也可以使用已有图层。
+Choose an online source and an area to load original records, or import your own file.|选择在线数据源和范围，加载原始记录，也可以导入自己的文件。
+Map previews are for browsing. Downloading and calculating use original records. Panning or zooming keeps those records fixed.|地图预览用于浏览。下载和计算使用原始记录，平移或缩放地图后，这批记录保持不变。
+Load original records|加载原始记录
+Choose a source and an area. After loading, this task continues with the new records.|选好数据源和范围。加载完成后，任务会自动使用这批记录继续。
+Use the records already loaded, or choose a different data source and area.|使用已加载的记录，或重新选择数据源和范围。
+Map previews are for browsing. To count, analyze or download buildings, load original records for an area or import a file.|地图预览用于浏览。要统计、分析或下载建筑，请按范围加载原始记录，也可以导入文件。
 Adjust the map view|到地图上调整范围
 Choose online data|选择在线数据源
 Package full Project|创建含本地文件的 Project 数据包
@@ -66,10 +86,7 @@ This Project has no local result files. Confirm the input layers below, then con
 Download the .usbf.json file. Your teammate can open it from Projects.|下载 .usbf.json 文件。团队成员可以从 Project 面板打开此文件。
 Saving keeps this guide and its input choices in the Project.|保存后，Project 会保留本任务引导及其已选输入。
 Next|下一步
-Use the existing dataset to continue, or define a study area to load different buildings.|可以使用已有数据集继续，也可以设定研究区域，加载其他建筑。
-For online data, define a study area and choose Save study area in the editor. To use a file you already have, import it here.|使用在线数据时，先设定研究区域，并在编辑器中点击“保存研究区域”。如果已有建筑文件，可以直接导入。
 Select the dataset you want to use below and continue. You can also load another source or import a file.|在下方选好要使用的数据集，然后继续。也可以加载其他来源或导入文件。
-Choose online data, pick a source, then select Load analysis workset. For a local task, start it and choose Add to analysis layers when it finishes.|点击“选择在线数据源”，选好来源，再点击“加载分析数据集”。使用本地引擎时，启动任务，完成后点击“添加到分析图层”。
 Result ready. Continue to review it.|结果已生成，点击下一步检查结果。
 `.trim().split('\n')){const i=line.indexOf('|');if(i>0)d[line.slice(0,i)]=line.slice(i+1);}
 })();

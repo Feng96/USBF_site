@@ -42,7 +42,9 @@ module.exports=async qa=>{
     PortalDataWorkspace.chooseWorkset(left.id);return {left:left.id,right:right.id,area:area.id};
   },qa.buildings);
   async function prepare(id){
-    await start(id);await next.click();await p.locator('[data-workflow-layer]').selectOption(inputs.left);await next.click();
+    await start(id);
+    if(id==='compare')await next.click();else await button('use-file').click();
+    await p.locator('[data-workflow-layer]').selectOption(inputs.left);await next.click();
   }
   await prepare('height');await p.locator('[data-workflow-field]').selectOption('height_m');await run.click();
   await p.waitForFunction(()=>document.querySelector('[data-workflow-result]').textContent.includes('Missing values'));

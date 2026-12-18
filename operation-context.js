@@ -20,10 +20,10 @@
   else if(!analytical)reason='This layer is for display. Load original records before analysis.';
   else if(native&&(!engine?.connected||workspace!==l.cfg.nativeSource.workspaceId)){ready=false;reason='Connect the workspace containing the full native result.';}
   else if(nativeExecution&&!engine?.connected){ready=false;reason='Connect the local engine before preparing this processing task.';}
-  if(!['all','selection','area'].includes(mode)){ready=false;reason='Map view is a display extent. Save it as a study area before analysis.';}
+  if(!['all','selection','area'].includes(mode)){ready=false;reason='The map view is a display extent. Choose an area and load its records for analysis.';}
   if(mode==='all')count=total;
   if(mode==='selection'){count=analytical?selected:null;if(!selected){ready=false;reason='Select records or choose all records.';}}
-  if(mode==='area'&&!a){ready=false;reason='Save a study area before using area-filtered records.';}
+  if(mode==='area'&&!a){ready=false;reason='Choose an area to filter these records.';}
   const focus=root.PortalLayers?.focus,table=tableState(l),p=l?.data?.provenance||{},request=native?(p.nativeJobStatus==='partial'?'Partial source coverage':p.nativeJobStatus==='completed'||p.coverage?.requestComplete===true?'Request complete':'Coverage unknown'):p.limited||l?.viewLimited?'Partial source coverage':p.workspaceWorkset?.coverage==='request-complete'?'Request complete':'Coverage unknown';
   return {layerId:l?.id||null,layerName:l?.cfg.name||'',mode,scopeLabel:d?.recordLabel(mode)||'Choose input records',areaName:mode==='area'?a?.cfg.name||'':source?.area||'',format:l?root.PortalLayerPurpose?.format(l)||source?.format||l.cfg.type:'—',purpose:analytical?'Original records for analysis':'Display only',coverage:request,providerCoverage:'Real-world completeness unknown',execution:nativeExecution?'Local engine · this computer':'Browser · this computer',ready,reason,recordCount:count,totalRecords:total,focusCount:focus?.feature?1:0,focusOtherLayer:!!focus?.feature&&focus.layerId!==l?.id,focusLayerName:root.PortalLayers?.layers.get(focus?.layerId)?.cfg.name||null,selectedCount:selected,table,activeLayerName:active&&active!==l?active.cfg.name:null,operation:options.action||'',output:options.output||'',signature:signature(l,mode),countStatus:count===null?'unknown':'known'};
  }
@@ -47,7 +47,7 @@
  function markup(v,options={}){
   if(options.workspaceBar&&!v.layerId&&!v.inputs&&!openTool()){
    const area=root.PortalDataWorkspace?.area();
-   const hint=area?ui('Study area')+' · '+area.cfg.name:ui('Choose a study area when you want to analyze buildings.');
+   const hint=area?ui('Study area')+' · '+area.cfg.name:ui('Browse the map freely. Load records for an area to count, analyze or download buildings.');
    return '<div class="operation-context is-compact empty-operation-context" data-operation-context data-i18n-ignore>'+esc(hint)+'</div>';
   }
   const compact=!!options.compact,count=v.countStatus==='counting'?ui('Counting input records…'):fmt(v.recordCount),fact=(label,value,raw=false,rawLabel=false)=>'<div><dt>'+esc(rawLabel?label:ui(label))+'</dt><dd'+(raw?' data-i18n-ignore':'')+'>'+esc(raw?value:ui(value))+'</dd></div>';

@@ -5,29 +5,53 @@
  const labelLimit=64;
  let map,active=false,kind='Polygon',points=[],settings={},annotations=new Map(),lastBuildingLayer=null,studyAreaId=null;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function buildingLayers(){return Array.from(window.PortalLayers?.layers.values()||[]).filter(l=>window.PortalAnalysisData?.isBuildingLayer(l));}
+ function buildingLayers(){
+  return Array.from(window.PortalLayers?.layers.values()||[]).filter(l=>{
+   if(window.PortalAnalysisData?.isBuildingLayer(l))return true;
+   const source=window.PortalDataSources?.describe(l);
+   return source?.kind==='provider'&&source.originalAvailable;
+  });
+ }
  function fillBuildings(select,preferred){
   if(!select)return;const choices=buildingLayers(),value=preferred||select.value||lastBuildingLayer||PortalLayers.active?.id;
-  select.innerHTML=choices.length?choices.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.cfg.name)+'</option>').join(''):'<option value="" data-i18n>Add building footprints first</option>';
+  select.innerHTML=choices.length?choices.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.cfg.name)+'</option>').join(''):'<option value="" data-i18n>Choose a source in the next step</option>';
   select.value=choices.some(l=>l.id===value)?value:choices[0]?.id||'';
  }
  function studyStatus(){
   if(!$('#study-area-dialog'))return;
-  const l=PortalLayers.layers.get($('#study-buildings').value),area=PortalLayers.layers.get(studyAreaId),live=l?.cfg.type==='viewport',unavailable=live&&(l.viewLoading||!l.loaded||l.error),b=l?.viewBounds,a=area?.bounds,outside=live&&b&&a&&(a[0][0]<b[0]||a[0][1]<b[1]||a[1][0]>b[2]||a[1][1]>b[3]);
-  $('#study-summarize').disabled=!l||!area||unavailable;$('#study-download').disabled=!l||!area||unavailable;
+  const layer=PortalLayers.layers.get($('#study-buildings').value);
+  const area=PortalLayers.layers.get(studyAreaId);
+  const loaded=!!layer&&PortalDataWorkspace.ready(layer);
+  $('#study-summarize').hidden=!loaded;
+  $('#study-download').hidden=!loaded;
+  $('#study-summarize').disabled=!area;
+  $('#study-download').disabled=!area;
+  $('#study-add-data').classList.toggle('primary',!loaded);
+  $('#study-add-data').textContent=loaded?'Load another source for this area':'Load buildings in this area';
+  $('#study-add-data').disabled=!area;
+  $('#study-buildings').closest('label').hidden=!layer;
   $('#study-area-name').textContent=area?.cfg.name||'Study area';
-  $('#study-message').textContent=!area?'This study area was removed. Draw another area to continue.':!l?'Add USBF or another original building footprint layer, then choose your study area in Statistics.':live&&!l.visible?'Show this dataset and area on the map to load buildings.':l.error?'Buildings could not be loaded here. Show the area on the map to retry.':live&&l.viewLoading?'Loading buildings around this area…':live&&!l.loaded?'Show your study area on the map to load its buildings.':outside?'Part of your area is outside the loaded neighborhood. Show the area on the map to load it.':live?'Results use the buildings loaded around this area.':'Results use the complete building layer you selected.';
-  $('#study-view-area').hidden=!area||!live||l.visible&&!outside&&(l.viewLoading||l.loaded)&&!l.error;
+  $('#study-message').textContent=!area?'This study area was removed. Draw another area to continue.':loaded?'Use the loaded building records that touch your boundary.':'Your boundary is ready. Choose a source and load the original records.';
+ }
+ function loadDrawnArea(){
+  const layer=PortalLayers.layers.get($('#study-buildings').value);
+  const area=PortalLayers.layers.get(studyAreaId);
+  if(!area)return;
+  const mask=area.data.features.length===1?area.data.features[0]:turf.union(area.data);
+  const range=PortalGISRange.value(PortalGISCore.validateMask(mask),area.cfg.name,{kind:'layer-mask',layer:area.cfg.name,crs:'EPSG:4326'});
+  const selected=layer&&!PortalDataWorkspace.ready(layer);
+  const options=selected?{layer,focus:'area'}:{sourceId:'catalog:usbf-live',focus:'source'};
+  $('#study-area-dialog').close();
+  PortalDataWorkspace.open({...options,range});
  }
  function openStudyArea(id,options={}){
   const area=PortalLayers.layers.get(id);if(!area)return;studyAreaId=id;
   if(!$('#study-area-dialog')){
    const d=document.createElement('dialog');d.id='study-area-dialog';d.className='workspace-dialog analysis-study-dialog';d.setAttribute('aria-labelledby','study-area-title');
-   d.innerHTML='<div class="workspace-dialog-heading"><h2 id="study-area-title" data-i18n>Use your study area</h2><button data-close-study aria-label="Close" data-i18n-aria-label>×</button></div><div class="workspace-dialog-body"><p id="study-area-name" class="analysis-study-name"></p><p data-i18n>Include each building that touches or overlaps this area. Its full outline and height are kept.</p><label data-i18n>Building dataset<select id="study-buildings"></select></label><p id="study-message" class="workspace-message" role="status" data-i18n-system></p><div class="workspace-actions"><button type="button" class="primary" id="study-summarize" data-i18n>Summarize buildings</button><button type="button" id="study-download" data-i18n>Download buildings</button><button type="button" id="study-view-area" hidden data-i18n>Show area on map</button></div><button type="button" id="study-add-data" class="analysis-text-button" data-i18n>Add building data</button></div>';
+   d.innerHTML='<div class="workspace-dialog-heading"><h2 id="study-area-title" data-i18n>Use your study area</h2><button data-close-study aria-label="Close" data-i18n-aria-label>×</button></div><div class="workspace-dialog-body"><p id="study-area-name" class="analysis-study-name"></p><p data-i18n>Include each building that touches or overlaps this area. Its full outline and height are kept.</p><label data-i18n>Building dataset<select id="study-buildings"></select></label><p id="study-message" class="workspace-message" role="status" data-i18n-system></p><div class="workspace-actions"><button type="button" class="primary" id="study-summarize" data-i18n>Summarize buildings</button><button type="button" id="study-download" data-i18n>Download buildings</button><button type="button" id="study-add-data" data-i18n-system></button></div></div>';
    document.body.append(d);d.querySelector('[data-close-study]').onclick=()=>d.close();$('#study-buildings').onchange=()=>{lastBuildingLayer=$('#study-buildings').value;studyStatus();};
    for(const [button,action] of [['study-summarize','stats'],['study-download','download']])$('#'+button).onclick=()=>{const buildingId=$('#study-buildings').value;lastBuildingLayer=buildingId;d.close();PortalAnalysis.openStudyArea(buildingId,studyAreaId,{action}).catch(e=>notify(e.message));};
-   $('#study-add-data').onclick=()=>{d.close();PortalLayers.open('catalog');};
-   $('#study-view-area').onclick=()=>{const area=PortalLayers.layers.get(studyAreaId),l=PortalLayers.layers.get($('#study-buildings').value);if(!area?.bounds||!l)return;PortalLayers.setStyle(l.id,{visible:true});map.fitBounds(area.bounds,{padding:55,maxZoom:17,duration:0});l.reload?.();PortalLayers.refresh();};
+   $('#study-add-data').onclick=()=>{try{loadDrawnArea();}catch(error){$('#study-message').textContent=error.message;}};
   }
   fillBuildings($('#study-buildings'),options.buildingLayerId||lastBuildingLayer);studyStatus();if(!$('#study-area-dialog').open)$('#study-area-dialog').showModal();
  }
@@ -36,7 +60,7 @@
  function createDialog(){
   if($('#drawing-dialog'))return;
   const d=document.createElement('dialog');d.id='drawing-dialog';d.className='workspace-dialog';d.innerHTML='<div class="workspace-dialog-heading"><h2 data-i18n>Draw on the map</h2><button data-close-drawing aria-label="Close" data-i18n-aria-label>×</button></div><div class="workspace-dialog-body"><p data-i18n>Draw a study area, a line or a point. Finished drawings become map layers you can keep and download.</p><form id="drawing-form" class="workspace-form"><label data-i18n>Geometry<select id="draw-kind"><option value="Polygon" data-i18n>Polygon / study area</option><option value="LineString">Line</option><option value="Point" data-i18n>Point / annotation</option></select></label><label id="draw-buildings-wrap" data-i18n>Building dataset<select id="draw-buildings"></select></label><label data-i18n>Layer name<input id="draw-name" value="Area of interest" maxlength="80" required></label><div class="form-row"><label data-i18n>Label (optional)<input id="draw-label" maxlength="64" placeholder="Study area" data-i18n-placeholder></label><label data-i18n>Color<input id="draw-color" type="color" value="#377c64"></label></div><div class="workspace-actions"><button class="primary" type="submit" data-i18n>Start drawing</button></div><p class="workspace-message" id="draw-message" role="status" data-i18n-system></p></form></div>';document.body.append(d);
-  d.querySelector('[data-close-drawing]').onclick=()=>d.close();$('#draw-kind').onchange=()=>$('#draw-buildings-wrap').hidden=$('#draw-kind').value!=='Polygon';$('#drawing-form').onsubmit=e=>{e.preventDefault();settings={name:$('#draw-name').value.trim()||'Drawing',label:$('#draw-label').value.trim(),color:$('#draw-color').value,buildingLayerId:$('#draw-buildings').value};kind=$('#draw-kind').value;lastBuildingLayer=settings.buildingLayerId||lastBuildingLayer;d.close();start();};
+  d.querySelector('[data-close-drawing]').onclick=()=>d.close();$('#draw-kind').onchange=()=>$('#draw-buildings-wrap').hidden=$('#draw-kind').value!=='Polygon'||!$('#draw-buildings').value;$('#drawing-form').onsubmit=e=>{e.preventDefault();settings={name:$('#draw-name').value.trim()||'Drawing',label:$('#draw-label').value.trim(),color:$('#draw-color').value,buildingLayerId:$('#draw-buildings').value};kind=$('#draw-kind').value;lastBuildingLayer=settings.buildingLayerId||lastBuildingLayer;d.close();start();};
  }
  function open(){if(!map){notify('The map is still loading.');return;}createDialog();fillBuildings($('#draw-buildings'),PortalAnalysisData.isBuildingLayer(PortalLayers.active)?PortalLayers.active.id:lastBuildingLayer);$('#draw-kind').onchange();$('#draw-message').textContent='';$('#drawing-dialog').showModal();}
  function preview(){const fs=points.map(p=>({type:'Feature',properties:{},geometry:{type:'Point',coordinates:p}}));if(points.length>1)fs.push({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:points}});map.getSource('workspace-drawing')?.setData({type:'FeatureCollection',features:fs});$('#draw-progress').textContent=kind==='Point'?'Click a location':points.length+' points · click to add';}

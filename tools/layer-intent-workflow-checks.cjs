@@ -78,8 +78,8 @@ module.exports = async qa => {
     await action(source, 'load-data').click();
     await handoff.waitFor();
     ok(await page.locator('[data-dw-area-editor] [data-range-kind]').isVisible() &&
-      await page.locator('[data-dw-load]').isDisabled() && await page.locator('[data-dw-source]').inputValue() === source,
-      'A new user starts at area selection for the exact preview and cannot load until an area is saved');
+      await page.locator('[data-dw-load]').isEnabled() && await page.locator('[data-dw-source]').inputValue() === source,
+      'A new user starts at area selection for the exact preview and can use the current view without a separate save');
     ok(routes.geoRequests.length === 0 && !await page.evaluate(() => PortalDataWorkspace.area()),
       'Opening the preparation step does not save the current extent or fetch original records');
     await page.locator('[data-dw-range] [data-range-kind]').selectOption('view');

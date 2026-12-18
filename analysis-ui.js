@@ -86,14 +86,17 @@
   function startHandoff(mode){
     const l=layer();if(!l)return;
     clearHandoff();dialog.close();
-    let mount;
     if(mode==='area'){
-      root.PortalDataWorkspace.open({layer:l,focus:'area'});
-      mount=document.querySelector('[data-dw-area-editor]').closest('section');
-    }else{
-      root.PortalLayers.selectLayer(l.id);root.PortalGISSelection.start('box');
-      mount=document.querySelector('.gis-selection-strip');
+      const data=l.data,project=root.PortalProjects.current.id,returnTab=tab;
+      root.PortalDataWorkspace.open({layer:l,focus:'area',areaOnly:true,onArea:()=>{
+        if(root.PortalProjects.current.id!==project||root.PortalLayers.layers.get(l.id)!==l||l.data!==data)return;
+        open(returnTab,{layerId:l.id,scope:'area',auto:false});
+        $('input-review').setAttribute('tabindex','-1');$('input-review').focus();
+      }});
+      return;
     }
+    root.PortalLayers.selectLayer(l.id);root.PortalGISSelection.start('box');
+    const mount=document.querySelector('.gis-selection-strip');
     const button=document.createElement('button');button.type='button';button.className='analysis-repair-return';button.dataset.analysisScopeReturn=mode;
     scopeHandoff={mode,button,layer:l,data:l.data,projectId:root.PortalProjects?.current?.id,tab};
     button.onclick=()=>{
@@ -485,6 +488,7 @@
   async function openStudyArea(buildingLayerId,studyAreaId,options={}){
     const l=root.PortalLayers.layers.get(buildingLayerId),a=root.PortalLayers.layers.get(studyAreaId);if(!l||!a)throw Error('Choose a source and study area first.');
     const mask=a.data.features.length===1?a.data.features[0]:root.turf.union(a.data),r=root.PortalGISRange.value(mask,a.cfg.name,{kind:'layer-mask',layer:a.cfg.name,crs:'EPSG:4326'});await root.PortalDataWorkspace.saveArea(r,a.cfg.name);
+    if(options.action==='download'&&(l.cfg.nativeSource||root.PortalDataWorkspace.ready(l)))return root.PortalLayerActions.run('export',l.id,{mode:'area'});
     if(l.cfg.nativeSource)return root.PortalTasks.openProcessing(l,'measure',{mode:'area'});
     if(!root.PortalDataWorkspace.ready(l)){root.PortalDataWorkspace.open({layer:l,intent:options.action==='download'?'download':'stats'});return;}
     return open('stats',{layerId:l.id,scope:'area',auto:false});

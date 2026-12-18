@@ -14,7 +14,7 @@ module.exports=async qa=>{
  await p.locator('#close-data-dialog').click();
  const action=(id,name)=>row(id).locator('.layer-purpose-actions [data-layer-action="'+name+'"]:visible');
  await action(id,'load-data').click();
- ok(await p.locator('[data-dw-source]').inputValue()===id&&await p.locator('[data-dw-load]').isDisabled()&&!route.geoRequests.length,'The preview opens the chosen data source and waits for an explicit study area');
+ ok(await p.locator('[data-dw-source]').inputValue()===id&&await p.locator('[data-dw-load]').isEnabled()&&!route.geoRequests.length,'The preview opens the chosen data source and waits for an explicit study area');
  await p.locator('[data-dw-range] [data-range-kind]').selectOption('view');
  await p.locator('[data-dw-area-name]').fill('Courtyard inspection');
  await p.locator('[data-dw-save-area]').click();

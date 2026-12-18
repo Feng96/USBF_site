@@ -389,20 +389,29 @@ separately when the source publication advances before a new display archive.
 
 ## Working with data
 
-1. Choose **Add data** → Catalog, From URL or Local File. Declare the source CRS
-   when the file does not embed it. CSV requires valid x/y columns; images need
-   bounds or a world file. ZIPs need matching `.prj` files or a declared CRS.
-2. Open **Data & scope**. Choose a connection and save a named study area. A
-   current-view boundary is sampled when saved; later map movement does not change
-   it. Explicitly load original records to create a fixed analysis workset, or
-   choose an imported original vector layer.
-3. Select **All workset records**, **Selected workset records**, or **Workset
-   records in saved study area**. Review the exact input count, format and coverage.
-   Statistics, charts, processing, LoD1 and data downloads use this same contract.
-   An operation's mask/reference boundary remains separate from its input subset.
-4. Use **Create map** for images and **Download** for vector data/original files.
-   PNG and metadata are complementary: the metadata records source dates,
-   styles, limits, camera and local model placements.
+1. Open **Add data**. To browse, choose **Add map preview** and move around the
+   map. To inspect, count or download buildings, choose **Choose area & load
+   records** on a supported source. You can start here without adding a preview.
+2. Check the source and choose the study area in the same panel. Use the current
+   view, draw a rectangle or polygon, or choose another boundary method. A
+   previously used area appears by name and can be replaced. **Preview boundary**
+   and **Keep area only** are optional.
+3. Choose **Load records in this view** or **Load records for this area**. The
+   app keeps the boundary in the current Project and loads whole records that
+   intersect it. Panning later leaves those records unchanged. Local engine
+   jobs have a separate review step. Start the job and choose **Add to analysis
+   layers** when it completes.
+4. Check the new layer's count and coverage. Use **All loaded records**,
+   **Selected records only** or **Intersecting a study area** to set the input
+   for statistics, charts, processing and downloads. A guided task resumes with
+   the new layer. Return to **Use loaded data** to reuse it.
+5. Use **Create map** for images and **Download** for vector data or original files.
+   Map metadata includes source dates, styles, limits, camera and local model placements.
+
+To use your own records, choose **From URL** or **Local File** in **Add data**.
+Declare the source CRS when the file does not embed it. CSV needs valid x/y
+columns. Images need bounds or a world file. ZIPs need matching `.prj` files or
+a declared CRS.
 
 Save a map file to keep local files, finished drawings, added analysis outputs
 and imported models for another session or device. Shared URLs restore catalog
@@ -746,9 +755,9 @@ to interface translation.
 `layer-purpose.js` reads the same `PortalAnalysisData.capabilities()` contract as
 the analytical guards. A GeoJSON file exported from tiles remains a preview when
 its provenance identifies display fragments. A cached USBF selection never turns
-the PMTiles display into a complete analytical dataset. USBF offers **Load area &
-analyze**, which now opens the shared **Data & scope** preparation panel; browsing and
-showing labels do not fetch GeoParquet. Its analysis panel explicitly identifies
+the PMTiles display into a complete analytical dataset. USBF offers **Choose area &
+load records** in the same panel as the catalog. Browsing and showing labels
+do not fetch GeoParquet. Its analysis panel explicitly identifies
 GeoParquet original records while the map continues to use PMTiles. External
 preview-only sources lead to source details, verified provider links and Add Data.
 Display URLs are labelled as display sources rather than original downloads.
@@ -759,8 +768,8 @@ real synthetic PMTiles/Parquet parsing, explicit loading, Chinese and phone layo
 
 ### Load original analysis layers and inspect attributes
 
-Each preview layer offers **Load analyzable data**, opening **Data & scope**. USBF reads a saved study
-area's original GeoParquet through its existing bounded reader and add a separate
+Previews with a supported source offer **Choose area & load records**.
+USBF reads the chosen area's original GeoParquet and adds a separate
 GeoJSON analysis layer. Original geometry, attributes, licenses, file checksums,
 requested area and partial-source provenance are retained. The new layer stays
 fixed when the map moves and saves/restores as project data. It opens an attribute
@@ -800,10 +809,11 @@ The top ribbon separates **Data**, **Map**, **Selection**, **Processing**,
 Chinese translates controls and system messages while preserving dataset names,
 original fields, values, formats and technical names.
 
-**Data & scope** provides the shared saved-area selector (the processing dialog
-uses the same geometry controls for a separate operation boundary): current map view; a U.S. state or county; bounding-box coordinates;
-an input polygon or boundary GeoJSON; another layer's extent; a loaded polygon
-mask; or the last map selection boundary. State/county names and full boundaries
+The study area selector supports the current view, a drawn rectangle or polygon,
+a saved study area, a U.S. state or county, bounding-box coordinates, an input
+polygon or boundary GeoJSON, another layer's extent, a loaded polygon mask and
+the last map selection boundary. The processing dialog uses the same geometry
+controls for a separate operation boundary. State/county names and full boundaries
 come from the U.S. Census Bureau TIGERweb State_County service (state layer 0,
 county layer 1). These requests use public read-only endpoints. Administrative
 coverage does not imply that a building provider covers every state or territory.
@@ -889,7 +899,7 @@ download and model dialogs. It separates four things that must not be conflated:
 | Object | Meaning | Changes with map movement? |
 |---|---|---|
 | Display connection | PMTiles/MVT or a live API/GeoParquet display cache | Yes, the visible/cache extent can change |
-| Saved study area | Named immutable boundary, working-input CRS and provenance | No |
+| Saved study area | Named boundary, working-input CRS and provenance | No |
 | Fixed analysis workset | Actual loaded full-source/derived vector records and their loading boundary | No |
 | Tool input snapshot | All, selected, or saved-area-filtered records from a chosen workset | No; a later selection/area change requires fresh preparation |
 
@@ -901,8 +911,8 @@ format facts, not interchangeable capability claims. Tiles can contain
 attributes, but tile attributes do not establish original-geometry fidelity or
 unique-building completeness.
 
-**Prepare data explicitly:** choose a source, preview/save a study area, then
-load a fixed workset. Reuse the exact same saved polygon across USBF, GBA and
+**Load original records** by choosing a source and an area, then pressing the
+load button once. The resulting boundary can be reused across USBF, GBA and
 DC/NYC adapters. Supported boundaries include a sampled map view, official Census
 state/county, typed bounding box/polygon in the working CRS, GeoJSON boundary,
 layer extent, polygon mask, selected-record extent, and hand-drawn box/polygon.

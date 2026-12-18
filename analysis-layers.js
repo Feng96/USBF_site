@@ -7,7 +7,7 @@
  const direct=l=>!!root.PortalAnalysisData?.capabilities(l).geometryAnalysis;
  function note(l,text,error=false,empty=null){messages.set(l,{text,error,empty});root.PortalLayers?.refresh();}
  async function load(l,{range=null,signal=null,parentTaskId=null,openTable=true}={}){
-  if(!linked(l)||!direct(l)||jobs.has(l))return;if(!range)throw Error('Save and choose a study area before loading original records.');
+  if(!linked(l)||!direct(l)||jobs.has(l))return;if(!range)throw Error('Choose an area to load original records.');
   const controller=new AbortController(),stop=()=>controller.abort();signal?.addEventListener('abort',stop,{once:true});if(signal?.aborted)controller.abort();jobs.set(l,controller);note(l,'Loading original records for this area…');let taskId=null;
   try{
    if(root.PortalTasks)taskId=await PortalTasks.startBrowser({name:l.cfg.name+' · '+range.label,source:l,range,parentId:parentTaskId,cancel:()=>controller.abort()});

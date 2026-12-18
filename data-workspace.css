@@ -2,11 +2,56 @@
 
 .dw-facts{overflow-wrap:anywhere}.dw-advanced>summary{font-size:10px}.dw-action-reason{flex-basis:100%;font-size:10px;line-height:1.6;color:#8a6444}.dw-action-reason[hidden]{display:none!important}
 
-.dw-records-handoff{flex:0 0 auto;max-height:35%;overflow:auto;padding:12px 20px;background:#eff6f2;border-bottom:1px solid #cbded2;color:#254c3b;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-.dw-records-handoff[hidden],.dw-preparing-records [data-dw-existing-records],.dw-preparing-records .dw-intro{display:none}
-.dw-records-handoff p{margin:0}
-.dw-handoff-context{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 8px;font-size:11px;margin:0 0 6px}
-.dw-handoff-context dt{color:#51695b}
-.dw-handoff-context dd{margin:0;font-weight:600}
-
-.dw-preparing-records .dw-body{flex:1 1 auto;min-height:0}
+.data-workspace-panel {width:min(422px,100%);color:#254637}
+.data-workspace-panel [hidden],.data-workspace-panel :is(p,.dw-facts,.dw-actions):empty {display:none!important}
+.data-workspace-panel>header {padding:13px 18px;gap:10px}
+.data-workspace-panel>header h2 {margin:0;font-size:19px;line-height:1.3}
+.data-workspace-panel>header small {display:block;font-size:11px;letter-spacing:0;color:#426852;margin-bottom:4px}
+.data-workspace-panel button:focus-visible {outline:2px solid #21745e;outline-offset:2px}
+.dw-tabs {display:flex;flex-shrink:0;margin:10px 18px 0;background:#edf3ef;border:1px solid #d9e5de;border-radius:7px;padding:3px}
+.dw-tabs button {font-weight:600;font-size:12px;color:#406151;border-radius:5px;flex:1;padding:8px}
+.dw-tabs button[aria-pressed=true] {background:#fff;color:#145c48;box-shadow:0 1px 3px #12392020}
+.dw-body {flex:1 1 auto;min-height:0;padding:0 18px 12px}
+.dw-body section {padding:14px 0}
+.dw-body section:last-child {border:0}
+.dw-body h3 {display:flex;align-items:center;gap:9px;font-size:14px;margin-bottom:10px}
+.dw-body h3 label {font:inherit;margin:0}
+.dw-step {display:grid;place-items:center;flex:0 0 23px;height:23px;color:#1d674d;font-size:12px;font-weight:650;border-radius:50%;background:#e3f1e9}
+.dw-body select,.dw-body input,.dw-body textarea {font-size:13px;color:#203e34;border-color:#b9cfc1;width:100%;max-width:100%;box-sizing:border-box}
+.dw-body button,.dw-body summary,.dw-body label,.dw-body .gis-range-fields label {font-size:12px}
+.dw-body .gis-range-fields {display:block;padding:0;margin:0;background:transparent;border:0}
+.dw-body .gis-range-fields>label:first-child {margin:0 0 6px}
+.dw-body .gis-range-fields>label:first-child>span {position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+.dw-body .dw-facts,.dw-body .dw-hint,.dw-body .gis-note,.dw-body .dw-estimate {font-size:12px;color:#496454;line-height:1.5;margin:6px 0 0;padding:0}
+.dw-body [data-dw-area-info] {font-size:11px;font-variant-numeric:tabular-nums}
+.dw-body .dw-hint {margin-bottom:8px}
+.dw-body .dw-estimate {padding:8px}
+.dw-body .dw-advanced {margin-top:8px;border:0}
+.dw-body .dw-actions {margin:10px 0 0}
+.dw-body .dw-actions button {font-weight:500;min-height:34px}
+.dw-body .dw-secondary button {background:transparent;border:0;padding:4px 0;text-decoration:underline;text-underline-offset:3px;min-height:24px}
+.dw-body .dw-secondary {column-gap:18px;margin:6px 0 0}
+.dw-body .dw-tools button {flex:1 1 42%;font-size:13px;min-height:40px}
+.dw-body [data-dw-name-field] {margin:10px 0 0}
+.dw-body [data-dw-filter-area] {margin-top:8px;max-width:100%;overflow-wrap:anywhere}
+.data-workspace-panel>footer {flex:none;padding:12px 18px 15px;background:#f4f8f6;border-top:1px solid #cddfd5;max-height:46%;overflow:auto;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.dw-handoff-context {color:#1c543f;font-size:13px}
+.dw-records-handoff p,.data-workspace-panel [data-dw-status] {margin:4px 0 6px}
+.dw-area-only .dw-step,.dw-area-only [data-dw-area-step]>h3,.dw-area-only .dw-handoff-context span {display:none}
+.dw-submit-actions {display:flex;gap:8px;margin-top:10px}
+.dw-submit-actions button,.data-workspace-panel [data-dw-back-map] {padding:10px 12px;background:#fff;border:1px solid #b8d2c3;border-radius:6px;font-size:13px;color:#215c48}
+.dw-submit-actions .dw-primary {background:#17654f;color:white;border-color:#17654f;font-weight:600;flex:1;min-height:41px}
+.dw-submit-actions .dw-primary:disabled {color:#4a6658;background:#e2eee8;border-color:#d4e2da;cursor:default}
+.data-workspace-panel.dw-map-pick {top:auto;bottom:29px;right:12px;max-height:46dvh;border-radius:9px;overflow:auto;border:1px solid #c6dbcf;box-shadow:0 2px 15px #122b2126}
+.dw-map-pick>header,.dw-map-pick>.dw-body,.dw-map-pick>.dw-tabs {display:none}
+.dw-map-pick>footer {max-height:none;background:#fff}
+.dw-map-pick [data-dw-back-map] {margin-bottom:8px}
+@media(max-width:700px){
+ .data-workspace-panel>header {padding:10px 14px}
+ .dw-tabs {margin:8px 14px 0}
+ .dw-body {padding:0 14px 12px}
+ .dw-body section {padding:11px 0}
+ .data-workspace-panel>footer {padding:10px 14px 12px}
+ .data-workspace-panel.dw-map-pick {right:7px;width:calc(100% - 14px)}
+ .dw-drawing button {flex:1 1 auto;padding:8px 6px}
+}

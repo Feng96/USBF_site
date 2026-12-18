@@ -117,7 +117,7 @@
  function recordMode(options){
   const value=options.mode??options.scope;if(value===undefined)return null;
   const mode=root.PortalDataWorkspace?.normalize?root.PortalDataWorkspace.normalize(value):value==='layer'?'all':value;
-  if(!['all','selection','area'].includes(mode))throw Error('Map view is a display extent. Save it as a study area before analysis.');return mode;
+  if(!['all','selection','area'].includes(mode))throw Error('The map view is a display extent. Choose an area and load its records for analysis.');return mode;
  }
  function output(detail){root.document?.dispatchEvent?.(new CustomEvent('portal-workflow-output',{detail:{projectId:root.PortalProjects?.current?.id||null,...detail}}));}
  function stillCurrent(layer,data,ref){if(root.PortalLayers.layers.get(layer.id)!==layer||layer.data!==data||JSON.stringify(layer.cfg.nativeSource||null)!==ref)throw Error('The input data changed. Choose it again.');}

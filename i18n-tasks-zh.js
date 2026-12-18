@@ -28,7 +28,7 @@ The full native input is processed outside the browser. Review estimates in Task
 This processing task runs in the browser with explicit input budgets.|此处理任务在浏览器中运行，并采用明确的输入容量限制。
 The bounded preview cannot be a browser processing input. Choose the local engine.|限量预览不能作为浏览器处理输入，请选择本地引擎。
 For native inputs, use the saved study area as the operation boundary, or extract that input area first as a separate native task.|本地输入请使用已保存区域作为操作边界，或先单独创建本地提取任务以得到该区域的输入数据。
-Save a study area before using a map view as an analysis input.|将地图视野用于分析输入前，请先保存研究区域。
+Choose the current map view as the study area to analyze it.|如需分析当前视图，请在研究区中选择当前地图视图。
 The map contains a bounded native preview. Use a saved study area instead of treating its preview extent as the full result extent.|地图仅包含限量本地预览，请使用已保存区域；预览范围不能代表完整结果范围。
 The native table is paged. Save the complete GeoParquet result from the native table or Task center.|本地属性表采用分页读取。可在本地属性表或任务中心保存完整 GeoParquet 结果。
 Save full result file|保存完整结果文件
@@ -143,7 +143,7 @@ source records|条来源记录
 Metadata estimate before spatial filtering|空间筛选前的元数据估计
 Exact in-area records are known after reading.|读取后才能确定区域内的实际记录数。
 A native result keeps its complete data in the local Results folder. The browser holds a bounded preview only.|本地引擎结果的完整数据保存在本地 Results 文件夹，浏览器仅保存限量预览。
-Save and choose a study area before planning a task.|请先保存并选择研究区域，再制定任务计划。
+Choose an area for the local task.|请选择本地任务的处理范围。
 Versioned USBF source planning is still loading.|USBF 数据版本计划功能仍在加载。
 Use the original file in the local Files folder for a large native task.|大规模本地任务请使用本地 Files 文件夹内的原始文件。
 This source currently uses its browser pagination adapter. Load a browser workset or import its original regional file into the local Files folder.|此来源目前使用浏览器分页读取器。请加载浏览器分析数据集，或将原始区域文件导入本地 Files 文件夹。

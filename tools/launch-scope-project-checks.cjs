@@ -35,13 +35,12 @@ module.exports = async qa => {
   await tooLarge();
   qa.ok(await p.locator('#analysis-scope-repairs').isVisible() && !/zoom/i.test(await p.locator('#analysis-message').textContent()),'A real 1,501-record overlay limit opens recovery actions');
   await p.locator('#analysis-repair-edit').click();
-  qa.ok(await p.locator('[data-dw-area-editor]').evaluate(el=>el.open&&el.contains(document.activeElement)),'The boundary action opens and focuses the normal area editor');
-  qa.ok(await p.locator('[data-analysis-scope-return=area]').isDisabled(),'Returning with an area requires an actual saved boundary');
-  await p.evaluate(async()=>{
-    const mask=turf.bboxPolygon([-80.00005,35.9999,-79.99985,36.0001]);
-    await PortalDataWorkspace.saveArea(PortalGISRange.value(mask,'Two points',{kind:'manual',crs:'EPSG:4326'}),'Two points');
-  });
-  await p.locator('[data-analysis-scope-return=area]').click();
+  qa.ok(await p.locator('[data-dw-area-editor]').evaluate(el=>el.getClientRects().length&&el.contains(document.activeElement)),'The boundary action opens and focuses the normal area editor');
+  qa.ok(await p.locator('[data-dw-source-step]').isHidden(),'Filtering a loaded layer does not ask for a new source');
+  await p.locator('[data-dw-range] [data-range-kind]').selectOption('box');
+  await p.locator('[data-dw-range] [data-range-coordinates]').fill('-80.00005,35.9999,-79.99985,36.0001');
+  await p.locator('[data-dw-area-name]').fill('Two points');
+  await p.locator('[data-dw-load]').click();
   await p.waitForFunction(()=>document.querySelector('#analysis-input-review').textContent.includes('2 input records'));
   qa.ok(await p.locator('#analysis-scope').inputValue()==='area'&&await p.locator('#analysis-input-review').evaluate(e=>e.textContent.includes('2 input records')), 'Returning from an area reviews the same dataset restricted to the saved boundary');
   await p.locator('#analysis-run-spatial').click();await p.waitForFunction(()=>!PortalAnalysis.busy&&PortalAnalysis.result?.features.length===2);

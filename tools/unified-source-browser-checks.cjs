@@ -22,11 +22,12 @@ module.exports=async qa=>{
  await p.locator('[data-dw-source]').selectOption('catalog:osm-buildings');
  ok(await p.locator('[data-dw-execution]').inputValue()==='native'&&await p.locator('[data-dw-execution] option[value=browser]').evaluate(e=>e.disabled),'Selecting OSM forces native loading and disables browser execution');
  ok((await p.locator('[data-dw-engine-state]').textContent()).includes('Update the local engine'),'Older Engine capabilities produce visible update guidance');
- const plansBefore=requests.filter(r=>r.path==='/v1/plan').length;await p.locator('[data-dw-load]').click();await p.waitForFunction(()=>!PortalDataWorkspace.loading);
- ok((await p.locator('[data-dw-status]').textContent()).includes('Update the local engine')&&requests.filter(r=>r.path==='/v1/plan').length===plansBefore,'Old Engine loading fails before any provider plan or job request');
+ const plansBefore=requests.filter(r=>r.path==='/v1/plan').length;await p.locator('[data-dw-repair=engine]').waitFor();
+ ok(await p.locator('[data-dw-load]').isDisabled()&&requests.filter(r=>r.path==='/v1/plan').length===plansBefore,'An outdated engine offers a repair and prevents starting a provider plan');
  await p.unroute(native.endpoint+'/v1/status',oldStatus);await p.evaluate(()=>PortalNativeEngine.refresh());
  for(const provider of ['osm-buildings','overture-buildings']){
   await p.evaluate(()=>document.querySelector('#task-center-dialog')?.close());await p.locator('#data-scope-bar [data-data-workspace]').click();
+  if(await p.locator('[data-dw-tab=load]').isVisible())await p.locator('[data-dw-tab=load]').click();
   const choice=await p.evaluate(id=>[...PortalLayers.layers.values()].find(l=>l.cfg.id===id)?.id||'catalog:'+id,provider);
   await p.locator('[data-dw-source]').selectOption(choice);
   ok(await p.locator('[data-dw-execution]').inputValue()==='native'&&await p.locator('[data-dw-execution] option[value=browser]').evaluate(e=>e.disabled),provider+' routes through the shared native execution choice');

@@ -50,7 +50,6 @@ Choose Original-data format|原始数据格式
 Live cache loading or unavailable|实时缓存正在加载或不可用
 Partial live cache|实时缓存覆盖不完整
 Loading limits: 20,000 records, 64 parts and 96 MiB. Spatial overlays: up to 1,500 input records.|加载上限为 20,000 条记录、64 个分块及 96 MiB；空间叠加最多处理 1,500 条输入记录。
-input records|选择输入记录
 Display styling and map filters do not filter analysis records. Use the explicit record scope.|地图样式和显示筛选不影响分析记录，请通过记录范围明确设置输入。
 No original-data adapter is available for this connection. Import a regional original file or choose another source.|此连接尚无原始数据适配器，请导入区域原始文件或选择其他来源。
 Partial source coverage|源数据覆盖不完整
@@ -58,15 +57,15 @@ Loading request complete; provider coverage applies|加载请求已完成；实�
 Loaded records; geographic completeness is not asserted|已加载记录；未声明地理覆盖完整
 Boundary preview only. Save this study area to use it for loading.|当前仅预览边界；保存研究区后才能用于加载。
 Study area saved. The map view can now move independently.|研究区已保存，地图视图现在可以独立移动。
-Loading original records for the saved boundary…|正在为已保存的边界加载原始记录…
+Loading original records for this area…|正在加载此范围内的原始记录…
 Analysis workset created. Review the record count and coverage before running a tool.|分析数据集已建立，请检查记录数和覆盖状态后再运行工具。
-Save a study area before using area-filtered records.|使用研究区筛选前，请先保存研究区。
+Choose an area to filter these records.|请选择用于筛选记录的范围。
 Create a fixed analysis workset before using analytical tools.|使用分析工具前，请先建立固定分析数据集。
 Create a fixed analysis workset in Data & scope first.|请先在“数据与范围”中建立固定分析数据集。
 No selected records. Select buildings or choose all workset records.|尚未选择记录，请选择建筑或改用分析数据集全部记录。
-Map view is a display extent. Save it as a study area before analysis.|地图视图是显示范围，分析前请将其保存为研究区。
+The map view is a display extent. Choose an area and load its records for analysis.|地图视图只决定显示范围。分析前，请选定范围并加载记录。
 No workset records match this input scope.|分析数据集中没有符合该输入范围的记录。
-Save and choose a study area before loading original records.|加载原始记录前，请先保存并选择研究区。
+Choose an area to load original records.|请选择要加载原始记录的范围。
 Saved boundary · not building records|已保存边界 · 并非建筑记录
 Loading area|加载研究区
 Display scope follows the map; no fixed analytical input.|显示范围随地图移动，尚无固定分析输入。
@@ -91,7 +90,6 @@ Explicit Original-data format|原始数据格式
 Live cache loading or unavailable|实时缓存正在加载或不可用
 Partial live cache|实时缓存覆盖不完整
 Loading limits: 20,000 records, 64 parts and 96 MiB. Spatial overlays: up to 1,500 input records.|加载上限为 20,000 条记录、64 个分块及 96 MiB；空间叠加最多处理 1,500 条输入记录。
-input records|明确指定的输入记录
 Save the study area and load an analysis workset before selecting original buildings.|选择原始建筑前，请先保存研究区并加载分析数据集。
 This input exceeds the browser calculation limit. Choose fewer records in this dataset or use the original file in a local task.|当前输入超出浏览器计算上限。请在此数据集中缩小处理范围，或在本地任务中使用原始文件。
 This dataset has no records in the chosen scope. Choose a different saved area or select records from this dataset.|此数据集在所选范围内没有记录。请选择另一个已保存的研究区，或从此数据集中选择记录。
@@ -107,3 +105,47 @@ Return to analysis with selected records|使用已选记录返回分析
 Choose an original file for a local task|为本地任务选择原始文件
 Drag a box to define the boundary|拖动矩形以定义边界
 `.trim().split('\n').map(row=>{const i=row.indexOf('|');return [row.slice(0,i),row.slice(i+1)];})));
+
+Object.assign(window.PortalTranslations['zh-CN'],{
+ 'Browse the map freely. Load records for an area to count, analyze or download buildings.':'浏览地图时可自由缩放。要统计、分析或下载建筑，请先加载范围内的记录。',
+ 'Choose a data source':'选择数据源',
+ 'Choose your study area':'选择研究区',
+ 'Load original records':'加载原始记录',
+ 'Load records':'加载记录',
+ 'Use loaded data':'使用已加载的数据',
+ 'Use analysis data':'使用分析数据',
+ 'Load analysis data':'加载分析数据',
+ 'Geometry and attributes':'建筑轮廓与属性',
+ 'map preview':'地图预览',
+ 'Area name (optional)':'范围名称（可选）',
+ 'Keep area only':'仅保留研究区',
+ 'Draw a rectangle':'画矩形',
+ 'Draw a polygon':'画多边形',
+ 'Drawn boundary':'已绘制的范围',
+ 'Adjust map':'调整地图范围',
+ 'Back to area options':'返回范围设置',
+ 'Use this area':'使用此范围',
+ 'Change area':'更改范围',
+ 'Load records in this view':'加载当前视图内的记录',
+ 'Load records for this area':'加载此范围内的记录',
+ 'Load complete records that intersect this area. Moving the map keeps them fixed.':'加载与范围相交的完整建筑。之后移动地图，已加载的记录保持固定。',
+ 'Checking the boundary…':'正在检查范围…',
+ 'Use this boundary to continue.':'确认范围后继续当前任务。',
+ 'Review the local task before it starts.':'下一步核对本地任务，再决定是否运行。',
+ 'Review the task, then start it. When it finishes, choose Add to analysis layers.':'核对后开始任务。完成后点击“添加到分析图层”。',
+ 'Review local loading task':'核对本地加载任务',
+ 'Best for small areas. For large areas, use the local engine.':'浏览器适合小范围。范围较大时，建议使用本地引擎。',
+ 'Source estimate and loading limits':'数据量估算与加载上限',
+ 'An estimate is available once the area is fixed.':'确定范围后可查看数据量估算。',
+ 'All loaded records':'全部已加载记录',
+ 'Selected records only':'仅选中的记录',
+ 'Drawn box':'手绘矩形',
+ 'Drawn polygon':'手绘多边形',
+ 'Coverage details':'覆盖范围详情',
+ 'Intersecting a study area':'与研究区相交的记录',
+ 'Moving the map keeps these records fixed.':'平移或缩放地图不会改变这些记录。',
+ 'Draw the area again.':'请重新绘制范围。',
+ 'Map extent {number}':'地图范围 {number}',
+ 'Choose an area, then load records with the local engine on a desktop computer.':'选定范围后，使用电脑上的本地引擎加载原始记录。',
+ 'Analysis layer':'分析图层'
+});

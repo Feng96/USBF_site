@@ -81,7 +81,7 @@
    const licenses=A.collectLicenses(selected,layer);
    return {features:clone(selected),fields:layer.fields.slice(),provenance:{...clone(inherited),name:layer.cfg.name,layerId:layer.id,autoHeight:layer.cfg.allowHeight!==false&&layer.data?.provenance?.autoHeight!==false,heightField:layer.heightField||null,featureRole:A.isBuildingLayer(layer)?'buildings':'features',geometryQuality:'full-loaded-source-geometry',spatialEligible:true,scope:'selected-original-records',scopeLabel:'Selected original records',limited:!!layer.viewLimited||!!layer.data?.provenance?.limited,licenses},capabilities:{supported:true,geometryAnalysis:true,wholeLayer:true}};
   }
-  if(c.kind==='on-demand'&&!range)throw Error('Save and choose a study area before loading original records.');
+  if(c.kind==='on-demand'&&!range)throw Error('Choose an area to load original records.');
   const remote=c.kind==='on-demand'||!!range&&layer.cfg.type==='viewport'&&['gba','arcgis','nyc'].includes(layer.cfg.driver);
   if(!remote){
    const snapshot=await A.capture(layer,{scope:range?'view':'layer',...(range?{bounds:range.bounds}:{}),signal,respectFilters:false,allowEmpty});

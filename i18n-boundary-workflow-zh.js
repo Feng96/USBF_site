@@ -1,6 +1,11 @@
 /* Boundary editing instructions only; names and source attributes stay raw. */
 (function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
 Choose a fixed original polygon layer with up to 100 polygons.|请选择包含不超过 100 个多边形的固定原始数据图层。
+Choose a source in the next step|下一步选择数据源
+Load buildings in this area|加载此范围内的建筑
+Load another source for this area|在此范围加载其他来源
+Use the loaded building records that touch your boundary.|将使用已加载记录中与此范围相交的建筑。
+Your boundary is ready. Choose a source and load the original records.|已选定范围。接下来选择数据源并加载原始记录。
 Original source|原始来源
 Current study area selected.|已设为当前研究范围。
 Study area created from original polygons.|已从原始多边形创建研究范围。

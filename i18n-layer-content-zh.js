@@ -15,6 +15,8 @@ Jump to a layer group|跳转到图层分组
 Jump to|跳转到
 Map previews|地图预览
 Analysis records|分析记录
+Pan and zoom to see buildings on the map.|平移或缩放地图，浏览建筑分布。
+Choose an area to load records for tables, statistics and downloads.|选择范围并加载记录，即可查看属性表、统计和下载。
 Where are the buildings? Pan and zoom to explore a place.|想看建筑分布在哪里？拖动或缩放地图，就能浏览感兴趣的地方。
 How many buildings are in this area? Open a table or count the records you loaded. Moving the map keeps that set of records fixed.|想知道这片区域有多少栋建筑？可以打开属性表，或统计已加载的记录。移动地图不会改变这批记录。
 Add a map layer to start exploring.|先添加一个想看的地图图层。

@@ -60,6 +60,7 @@
  }
  function set(id,value){
   if(!ids.includes(id)||!modes.includes(value))throw Error('Choose a valid interface panel.');
+  if(id==='dataWorkspace'&&value==='hide')root.PortalDataWorkspace?.hide();
   state.panels[id]=value;setAttributes();if(value==='show')reveal(id);emit();decorate();renderRows();resize();const node=$(entry(id)[2]);if(value==='hide'&&node?.contains(document.activeElement))$('[data-interface-open]')?.focus({preventScroll:true});return getState();
  }
  function revealPanel(id){
@@ -71,6 +72,7 @@
   const node=panelNode(id);if(!node)return;
   if(id==='sidebar')root.PortalSidebar?.close();
   else if(id==='attributes'){if(node.tagName==='DIALOG')node.close();else node.hidden=true;$('#table-toggle')?.setAttribute('aria-expanded','false');$('#table-toggle')?.classList.remove('active');}
+  else if(id==='dataWorkspace')root.PortalDataWorkspace?.hide();
   else if(id==='legend'){node.hidden=true;document.body.classList.remove('legend-visible');}
   else node.hidden=true;
   renderRows();resize();document.dispatchEvent(new CustomEvent('portal-panel-dismissed',{detail:{id}}));
@@ -78,7 +80,7 @@
  function toggle(id){return set(id,isHidden(id)||!visible(id)?'show':'hide');}
  function getState(){const tab=root.PortalSidebar?.tab;if(['layers','models','catalog'].includes(tab))state.sidebarTab=tab;return copy(state);}
  function applyState(value,{notify=true}={}){
-  applying=true;try{state=validate(value);setAttributes();const tab=$('[data-tab="'+state.sidebarTab+'"]');if(tab&&root.PortalSidebar?.tab!==state.sidebarTab)tab.click();for(const id of ids)if(state.panels[id]==='show')reveal(id);persist();decorate();renderRows();resize();}finally{applying=false;}
+  applying=true;try{state=validate(value);if(state.panels.dataWorkspace==='hide')root.PortalDataWorkspace?.hide();setAttributes();const tab=$('[data-tab="'+state.sidebarTab+'"]');if(tab&&root.PortalSidebar?.tab!==state.sidebarTab)tab.click();for(const id of ids)if(state.panels[id]==='show')reveal(id);persist();decorate();renderRows();resize();}finally{applying=false;}
   if(notify)emit();return getState();
  }
  function reset(){return applyState(defaults());}

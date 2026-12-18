@@ -9,7 +9,7 @@ module.exports=async qa=>{
  ok(route.geoRequests.length===0,'Adding a preview still performs no original-data read');
  const action=(id,name)=>row(id).locator('.layer-purpose-actions [data-layer-action="'+name+'"]:visible');
  await action(source,'load-data').click();
- ok(await p.locator('[data-dw-source]').inputValue()===source&&await p.locator('[data-dw-load]').isDisabled(),'Preparing this source opens its area editor and requires a saved area');
+ ok(await p.locator('[data-dw-source]').inputValue()===source&&await p.locator('[data-dw-load]').isEnabled(),'Preparing this source offers the current view in one step');
  ok((await p.locator('[data-dw-source-info]').innerText()).includes('GeoParquet')&&!route.geoRequests.length,'Source details describe the original format without reading geometry');
  await p.locator('[data-dw-range] [data-range-kind]').selectOption('view');
  await p.locator('[data-dw-area-name]').fill('Original courtyard study');

@@ -30,3 +30,24 @@
 .layer-stack-position{margin:4px 0 3px 19px;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
 .layer-stack-position b{font-weight:600;color:#526b5c}
 @media(max-width:700px){.layer-content-section{margin-left:10px;margin-right:10px}.layer-content-order-note{margin-left:15px;margin-right:15px}}
+
+/* A building source can be browsed immediately or opened with its original records. */
+.source-card.source-with-records{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,184px);gap:8px 16px;align-items:start}
+.source-with-records .source-card-copy{grid-column:1;grid-row:1/4}
+.source-with-records .source-card-icon{display:none}
+.source-with-records .source-add{grid-column:2;margin:0;white-space:normal;line-height:1.4;min-height:38px;padding:9px 10px}
+.source-with-records [data-catalog-add]:enabled,.layer-section-empty [data-add-data]{color:#284d65;border-color:#becfdd;background:#f4f8fc}
+.source-with-records .source-load,.layer-section-empty [data-layer-load]{background:#f0f8f3;color:#195b45;border-color:#afcebb}
+.source-with-records .source-load:hover:enabled,.layer-section-empty [data-layer-load]:hover{background:#e2f2e9}
+.source-with-records [data-catalog-add]:enabled:hover,.layer-section-empty [data-add-data]:hover{background:#e7eff7}
+.source-with-records .layer-purpose-badge.purpose-ready{margin-inline-start:4px}
+.layer-section-empty{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:7px 11px 10px}
+.layer-section-empty button:first-child{border:1px solid;border-radius:5px;white-space:normal;padding:7px 10px;font-size:12px;line-height:1.4;font-weight:600;text-decoration:none}
+.layer-section-empty [data-layer-count-guide]{padding:5px 0}
+.layer-section-empty button:focus-visible,.source-with-records button:focus-visible{outline:2px solid #27614e;outline-offset:2px}
+@media(max-width:700px){
+ .source-card.source-with-records{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 7px}
+ .source-with-records .source-card-copy{grid-column:1/-1;grid-row:auto;min-width:0;overflow-wrap:anywhere}
+ .source-with-records .source-add{grid-column:auto;align-self:stretch;min-height:42px;padding:8px 6px}
+ .source-with-records .layer-purpose-badge.purpose-ready{margin-inline-start:0}
+}

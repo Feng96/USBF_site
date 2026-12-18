@@ -1,5 +1,8 @@
 /* Add Data interface. Dataset titles, source metadata and format names remain verbatim. */
 Object.assign(window.PortalTranslations['zh-CN'], {
+  'Add a map preview to browse. For a table, statistics or downloads, choose an area and load original records.': '添加地图预览即可浏览。需要查看属性表、统计或下载时，选定范围并加载原始记录。',
+  'Choose an area to load records for statistics or download.': '选定范围后，即可加载原始记录用于统计或下载。',
+  'Choose an area to load records with the desktop engine.': '选定范围后，使用电脑上的本地引擎加载原始记录。',
   'Our USBF data': 'USBF 数据',
   'Independent footprints': '独立建筑轮廓数据',
   'VIDA combined & subsets': 'VIDA 合并数据与子集',
