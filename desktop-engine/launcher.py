@@ -35,6 +35,14 @@ TEXT = {
     'workspace': ('Workspace', '工作目录'),
     'pair_label': ('Connect the website with this pairing code', '在网站输入此配对码以连接'),
     'pair_hint': ('Single use · expires in 3 minutes', '仅可使用一次 · 3 分钟后过期'),
+    'worldview': ('WorldView…', 'WorldView…'),
+    'wv_title': ('Maxar WorldView', 'Maxar WorldView'),
+    'wv_on': ('An API key is configured. You can replace it below.', '已设置 API 密钥，可以在下方更换。'),
+    'wv_off': ('Enter a Maxar Streaming Imagery API key.', '请输入 Maxar Streaming Imagery API 密钥。'),
+    'wv_help': ('The key stays in memory until you close this program. Paired browsers can request imagery using your Maxar plan. Select WorldView on the website to verify access.', '密钥仅保留在内存中，关闭程序后清除。配对的浏览器可以使用你的 Maxar 套餐请求影像。在网站选择 WorldView 即可验证权限。'),
+    'wv_use': ('Use for this session', '本次运行使用'),
+    'wv_clear': ('Disable for this session', '本次运行停用'),
+    'wv_invalid': ('Enter a valid key without spaces.', '请输入不含空格的有效密钥。'),
     'new_code': ('New pairing code', '生成新配对码'),
     'open_site': ('Open USBF website', '打开 USBF 网站'),
     'ready': ('Ready. Keep this window open while tasks run.', '已就绪。运行任务时请保持此窗口打开。'),
@@ -316,6 +324,42 @@ def run_gui(args) -> int:
     row.pack(fill='x', pady=(0, 16))
     localize(ttk.Button(row, command=refresh_code), 'new_code').pack(side='left')
     localize(ttk.Button(row, command=lambda: webbrowser.open(SITE)), 'open_site').pack(side='left', padx=10)
+    def worldview_settings():
+        from usbf_engine import worldview
+        win = tk.Toplevel(root)
+        win.title(translate(args.language, 'wv_title'))
+        win.transient(root)
+        form = ttk.Frame(win, padding=18)
+        form.pack(fill='both', expand=True)
+        configured = worldview.configured()
+        ttk.Label(form, text=translate(args.language, 'wv_on' if configured else 'wv_off'),
+                  wraplength=410).pack(anchor='w')
+        entry = ttk.Entry(form, width=45, show='*', exportselection=False)
+        entry.pack(fill='x', pady=10)
+        ttk.Label(form, text=translate(args.language, 'wv_help'), wraplength=410,
+                  justify='left').pack(anchor='w', pady=(0, 12))
+        def save(disable=False):
+            value = '' if disable else entry.get().strip()
+            try:
+                if not disable and not value:
+                    raise ValueError()
+                worldview.set_session_key(value)
+            except ValueError:
+                messagebox.showerror(translate(args.language, 'wv_title'),
+                                     translate(args.language, 'wv_invalid'), parent=win)
+                return
+            entry.delete(0, 'end')
+            win.destroy()
+        if configured:
+            ttk.Button(form, text=translate(args.language, 'wv_clear'),
+                       command=lambda: save(True)).pack(side='left')
+        ttk.Button(form, text=translate(args.language, 'wv_use'), command=save).pack(side='right')
+        win.bind('<Return>', lambda event: save())
+        win.bind('<Escape>', lambda event: win.destroy())
+        win.grab_set()
+        entry.focus_set()
+
+    localize(ttk.Button(row, command=worldview_settings), 'worldview').pack(side='left')
     status = tk.StringVar(value=translate(args.language, 'ready'))
     ttk.Label(frame, textvariable=status, wraplength=590, justify='left').pack(anchor='w', pady=10)
     localize(ttk.Label(frame, justify='left', wraplength=610), 'runtime_note').pack(anchor='w', pady=12)

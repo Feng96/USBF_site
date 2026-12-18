@@ -82,6 +82,20 @@ class WorldViewTests(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_desktop_session_override(self):
+        with mock.patch.object(worldview, "_session_key", None):
+            self.assertTrue(worldview.configured())
+            worldview.set_session_key("")
+            self.assertFalse(worldview.configured())
+            worldview.set_session_key("temporary-local-fixture")
+            self.assertEqual(worldview._key(), "temporary-local-fixture")
+            with self.assertRaises(ValueError):
+                worldview.set_session_key("bad\nvalue")
+            self.assertEqual(os.environ["USBF_MAXAR_API_KEY"], KEY)
+            self.assertNotIn(b"temporary-local-fixture", self.fetch("/v1/status")[2])
+            self.assertEqual(worldview._key(), "temporary-local-fixture")
+        self.assertEqual(worldview._key(), KEY)
+
     def test_pairing_capability_and_coordinates(self):
         self.assertEqual(self.fetch(paired=False)[0], 401)
         self.assertEqual(self.fetch(origin="https://example.org")[0], 403)

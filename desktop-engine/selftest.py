@@ -67,7 +67,16 @@ def run(workspace: Path, report: Path) -> int:
             raise AssertionError('An untrusted website accessed the engine')
         except urllib.error.HTTPError as error:
             ok(error.code == 403, 'An untrusted origin cannot access the paired runtime')
+        from usbf_engine import worldview
+        worldview.set_session_key('')
         status = request('GET', '/v1/status')
+        ok(status['capabilities'].get('worldview') is False,
+           'The desktop app can disable licensed WorldView for the session')
+        try:
+            request('GET', '/v1/imagery/worldview/0/0/0.png')
+            raise AssertionError('A disabled WorldView request succeeded')
+        except urllib.error.HTTPError as error:
+            ok(error.code == 412, 'WorldView without credentials stops before requesting paid imagery')
         ok(bool(status), 'Paired status reports the actual runtime')
         ok(set(status['capabilities']['originalDataProviders']) >= {'osm-buildings', 'overture-buildings', 'gba-usa', 'dc-government', 'nyc-government'},
            'The installed runtime advertises its actual shared original-data provider readers')

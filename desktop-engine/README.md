@@ -1,5 +1,14 @@
 # USBF Engine preview
 
+Starting with **0.4.0-preview.3**, the desktop window includes **WorldView…**.
+For licensed Maxar imagery, pair the engine, choose **WorldView…** in the
+desktop window and enter your Maxar Streaming Imagery API key. Select **Use for
+this session**, then choose **Maxar WorldView** on the website. Paired tabs can
+request imagery against your plan. To stop new requests, use **Disable for this
+session** or close the engine. The key entered here stays in memory for this
+run. [More about authorization](../native-engine/README.md#optional-maxar-worldview-basemap).
+The public NAIP basemap works in a browser without an engine or key.
+
 The 0.4 preview adds validated original-provider cache reuse, complete native
 histograms/category counts/grouped means, and saved-area building correspondence
 reports. Install the new package into the existing workspace to update its

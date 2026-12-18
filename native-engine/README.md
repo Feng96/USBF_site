@@ -119,11 +119,14 @@ does not revoke other paired tabs; the local shutdown action revokes all.
 
 ## Optional Maxar WorldView basemap
 
-Use an account with permission to stream WorldView imagery. The original
-0.4.0-preview.2 installers predate this feature. To run from source, follow
-[Development](#development) above and configure the key before starting the engine.
+Use an account with permission to stream WorldView imagery. With USBF Engine
+**0.4.0-preview.3** or newer, pair the engine and choose **WorldView…** in the
+desktop window. Enter your Maxar API key, choose **Use for this session**, then
+select **Maxar WorldView** on the map. This stores the key in memory until the
+engine closes or you choose **Disable for this session**. All paired tabs can
+request imagery on your plan. Earlier installers require an update.
 
-Set
+To run from source, follow [Development](#development) above. Set
 `USBF_MAXAR_API_KEY` in the local engine process environment and restart the
 engine. Keep the key out of map URLs, project files and web forms. For a
 temporary Bash session, run `read -rsp 'Maxar API key: ' USBF_MAXAR_API_KEY`

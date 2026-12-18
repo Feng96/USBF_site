@@ -29,11 +29,27 @@ class WorldViewError(Exception):
         self.status = status
 
 
+# None inherits the startup environment. Empty disables access for this run.
+_session_key: str | None = None
+
+
+def _valid(value: str) -> bool:
+    return 0 < len(value) <= 2048 and value.isascii() and value.isprintable() and " " not in value
+
+
+def set_session_key(value: str) -> None:
+    """Desktop-only control. Do not put the key in the environment or workspace."""
+    global _session_key
+    if value and not _valid(value):
+        raise ValueError("Invalid WorldView key format.")
+    _session_key = value
+
+
 def _key():
-    value = os.environ.get("USBF_MAXAR_API_KEY", "")
-    if 0 < len(value) <= 2048 and value.isascii() and value.isprintable() and " " not in value:
-        return value
-    return None
+    value = _session_key
+    if value is None:
+        value = os.environ.get("USBF_MAXAR_API_KEY", "")
+    return value if _valid(value) else None
 
 
 def configured():
