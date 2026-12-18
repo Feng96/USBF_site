@@ -391,10 +391,10 @@
     return response;
   }
   async function init(portal,hash){api=portal;map=api.map;if(window.pmtiles){protocol=new pmtiles.Protocol();maplibregl.addProtocol('pmtiles',pmtilesRequest);}
-    $('#source-panel-basemaps').addEventListener('click',event=>{
+    $('#source-panel-basemaps').addEventListener('click',async event=>{
       const choice=event.target.closest('[data-bm-choice]'),custom=event.target.closest('[data-add-custom-basemap]');
       if(choice){
-        try{window.PortalBasemaps.set(choice.dataset.bmChoice);$('#data-dialog').close();}
+        try{if(await window.PortalBasemaps.choose(choice.dataset.bmChoice,choice))$('#data-dialog').close();}
         catch(error){message(error.message,true);}
       }else if(custom){
         $('#data-dialog').close();

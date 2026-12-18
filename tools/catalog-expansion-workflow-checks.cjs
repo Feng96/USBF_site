@@ -73,7 +73,7 @@ module.exports = async qa => {
     await openData();
     await data.locator('[data-source-tab=basemaps]').click();
     const basemaps=data.locator('#source-panel-basemaps');
-    const chosen=['usgs-ortho','usgs-relief','nasa-night-2016'];
+    const chosen=['usgs-ortho','usgs-relief','nasa-night-2016','naip','worldview'];
     ok(await basemaps.locator('[data-bm-choice=blank]').isVisible(),'Blank canvas remains available alongside the new basemaps');
     for(const preset of chosen)ok(await basemaps.locator('[data-bm-choice="'+preset+'"]').count()===1, 'Preset has one Add Data entry: '+preset);
     const preset=chosen[0],choice=basemaps.locator('[data-bm-choice="'+preset+'"]');

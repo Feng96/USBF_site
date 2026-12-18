@@ -17,6 +17,9 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42
 (async()=>{
  const choices=A.choicesMarkup();
  ok(['usgs-ortho','usgs-relief','nasa-night-2016','blank'].every(id=>choices.includes('data-bm-choice="'+id+'"'))&&!A.definitions.blank.url,'Both catalogs expose aerial imagery, relief, the dated night-lights composite and the existing blank canvas');
+ const {naip,worldview}=A.definitions;
+ ok(['naip','worldview'].every(id=>choices.includes('data-bm-choice="'+id+'"'))&&naip.tileSize===512&&naip.maxZoom===17&&naip.attribution.includes('USDA'),'Both pickers include the licensed and public imagery options with the NAIP rendering scale');
+ ok(worldview.url==='usbf-worldview://tiles/{z}/{x}/{y}.png'&&worldview.attribution.includes('Maxar'),'WorldView uses the paired engine protocol without embedding credentials');
  const night=A.definitions['nasa-night-2016'];ok(night.maxZoom===8&&night.url.includes('/2016-01-01/GoogleMapsCompatible_Level8/')&&night.attribution.includes('NASA'),'Regional night lights pin the displayed year, native tile scale and provider credit');
  const normalized=A.validate(xyz());ok(normalized.tileSize===256&&normalized.scheme==='xyz'&&normalized.maxzoom===19&&normalized.name==='Layers'&&normalized.attribution==='Actual <license> & source','XYZ normalization preserves original names/attribution and supplies explicit tile defaults');
  for(const url of ['http://example.org/{z}/{x}/{y}','javascript:alert(1)','https://u:p@example.org/{z}/{x}/{y}','https://example.org/{z}/{x}/{y}#fragment','https://example.org/{z}/{x}','https://{s}.example.org/{z}/{x}/{y}'])assert.throws(()=>A.validate({...xyz(),url}));ok(true,'Insecure, credential-bearing, incomplete and unsupported tile templates are rejected');

@@ -84,6 +84,7 @@ local-network permission remains subject to browser policy.
 | `POST /v1/pair` | `{code}` → `{token,workspaceId,version}`; code consumed once |
 | `POST /v1/unpair` | Revoke this token; running jobs remain |
 | `GET /v1/status` | Actual runtime, build, hardware, workspace and capabilities |
+| `GET /v1/imagery/worldview/{z}/{x}/{y}.png` | Paired WorldView request for one 256 px PNG tile in EPSG:3857 |
 | `GET /v1/maintenance` | Local resource preferences, verified shared cache totals, protected bytes and soft-target status |
 | `POST /v1/maintenance/settings` | `{threads,memoryMiB,cacheQuotaMiB}`; only when no queued/running task remains |
 | `POST /v1/maintenance/cleanup` | `{dryRun:true,allUnused:false}` by default; previews/removes only verified disposable cache files |
@@ -115,6 +116,38 @@ Tokens are generated with 256 bits of randomness and stored as SHA256 hashes.
 Pairing attempts are rate limited. Clean shutdown revokes tokens. A single tab
 can unpair without cancelling its durable jobs. Generating a new desktop code
 does not revoke other paired tabs; the local shutdown action revokes all.
+
+## Optional Maxar WorldView basemap
+
+Use an account with permission to stream WorldView imagery. The original
+0.4.0-preview.2 installers predate this feature. To run from source, follow
+[Development](#development) above and configure the key before starting the engine.
+
+Set
+`USBF_MAXAR_API_KEY` in the local engine process environment and restart the
+engine. Keep the key out of map URLs, project files and web forms. For a
+temporary Bash session, run `read -rsp 'Maxar API key: ' USBF_MAXAR_API_KEY`
+followed by `export USBF_MAXAR_API_KEY`, then start the engine in that shell.
+To disable the service, unset the variable and restart the engine.
+
+After pairing, `GET /v1/status` reports `capabilities.worldview`. A true flag
+indicates local configuration. Maxar checks the key and imagery entitlement
+when tiles are requested. Each tile request sends its location and zoom level
+to Maxar and can count against the account's quota.
+
+The engine accepts XYZ coordinates at zooms 0 through 21 and rejects extra
+query parameters. It sends the key only in the `maxar-api-key` HTTPS header to
+the fixed [Maxar WMTS service](https://developers.maxar.com/docs/streaming-imagery/guides/wmts).
+The [source filter](https://developers.maxar.com/docs/streaming-imagery/guides/wfs)
+selects WorldView and WorldView Legion imagery (`WV` and `LG` prefixes).
+The engine follows no redirects, allows eight concurrent requests and uses a
+12-second network timeout and 1 MiB tile limit. Tiles are displayed on demand
+with `Cache-Control: no-store`. They are never written to the workspace cache.
+
+HTTP 401 means the browser needs pairing. HTTP 412 indicates missing or
+malformed local configuration, 403 indicates denied access and 429 indicates
+a provider limit. HTTP 503 means all local tile slots are occupied, 504 means
+a timeout and 502 means the provider request or image validation failed.
 
 ## Fixed input and task scope
 

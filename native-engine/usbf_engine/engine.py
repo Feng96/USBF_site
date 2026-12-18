@@ -33,6 +33,7 @@ from .charts import ChartsMixin
 from .maintenance import EngineMaintenance
 from .geometry_metadata import preserve_empty_geoparquet
 from .security import https_context
+from . import worldview
 from .validation import (FOLDERS, FORMATS, OPERATIONS, MAX_SPEC_BYTES, bounds, clone, digest_json,
                          intersects, json_exact, normalize_spec, public_url,
                          safe_name, scope_geometry, workspace_path)
@@ -238,6 +239,7 @@ class Engine(ProvidersMixin, ResultsMixin, ComparisonMixin, MatchingMixin, Chart
                              "memoryBytes": memory.total, "availableMemoryBytes": memory.available,
                              "diskFreeBytes": disk.free, "diskTotalBytes": disk.total},
                 "capabilities": {"operations": sorted(OPERATIONS), "resume": True, "table": True, "preview": True,
+                                 "worldview": worldview.configured(),
                                  "resultMap": True, "resultQuery": True, "resultSelection": True, "resultExport": True,
                                  "projectPackages": True, "maintenance": True, "resultSummary": True,
                                  "originalDataProviders": list(PROVIDER_IDS),

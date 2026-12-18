@@ -8,6 +8,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .engine import VERSION
+from . import worldview
 from .validation import MAX_SPEC_BYTES, json_exact
 
 
@@ -44,9 +45,12 @@ def serve(engine, port=52763, origins=None):
 
         def _json(self, status, value):
             body = json.dumps(json_exact(value), ensure_ascii=False, allow_nan=False).encode()
+            self._send(status, "application/json; charset=utf-8", body)
+
+        def _send(self, status, mime, body):
             self.send_response(status)
             self._cors()
-            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -123,6 +127,11 @@ def serve(engine, port=52763, origins=None):
                 self._token()
                 if path == "/v1/status" and method == "GET":
                     return self._json(200, engine.status())
+                if path.startswith("/v1/imagery/worldview/") and method == "GET":
+                    match = re.fullmatch(r"/v1/imagery/worldview/([0-9]{1,2})/([0-9]{1,7})/([0-9]{1,7})\.png", self.path)
+                    if not match:
+                        raise ValueError("Invalid WorldView tile path.")
+                    return self._send(200, "image/png", worldview.tile(*map(int, match.groups())))
                 if path == "/v1/maintenance" and method == "GET":
                     return self._json(200, engine.maintenance.status())
                 if path == "/v1/maintenance/settings" and method == "POST":
@@ -188,13 +197,7 @@ def serve(engine, port=52763, origins=None):
                         return self._json(200, engine.result_feature(job_id, row_id))
                     if z is not None and method == "GET":
                         data = engine.result_tile(job_id, int(z), int(x), int(y), query.get("selectionId", [None])[0])
-                        self.send_response(200)
-                        self._cors()
-                        self.send_header("Content-Type", "application/vnd.mapbox-vector-tile")
-                        self.send_header("Content-Length", str(len(data)))
-                        self.end_headers()
-                        self.wfile.write(data)
-                        return
+                        return self._send(200, "application/vnd.mapbox-vector-tile", data)
                     if action == "export" and method == "GET":
                         format = query.get("format", ["geojson"])[0]
                         file = engine.result_export(job_id, format, query.get("selectionId", [None])[0])
@@ -232,6 +235,8 @@ def serve(engine, port=52763, origins=None):
                                 self.wfile.write(data)
                         return
                 self._json(404, {"error": "This native API route does not exist."})
+            except worldview.WorldViewError as error:
+                self._json(error.status, {"error": str(error)})
             except PermissionError as error:
                 self._json(401 if "Pair this browser" in str(error) else 403, {"error": str(error)})
             except KeyError as error:

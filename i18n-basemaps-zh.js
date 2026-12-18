@@ -72,3 +72,23 @@ Image configurations need their original image. Choose an image file instead.|�
 West|西
 East|东
 `.trim().split('\n').map(row => { const at=row.indexOf('|'); return [row.slice(0,at),row.slice(at+1)]; })));
+Object.assign(window.PortalTranslations['zh-CN'],{
+ 'NAIP aerial imagery':'NAIP 航空影像',
+ 'USDA aerial photos for roofs and parcels in the contiguous U.S. Mostly 0.6 m imagery. Dates vary by location.':'USDA 航空影像，适合查看美国本土相连各州的屋顶和地块。分辨率多为 0.6 米，拍摄日期因地点而异。',
+ 'Maxar WorldView':'Maxar WorldView',
+ 'High-resolution satellite imagery for roofs and buildings. Requires licensed Maxar access through your local engine.':'适合查看屋顶和建筑的高分辨率卫星影像。需要通过本地引擎连接已获授权的 Maxar 账户。',
+ 'Maxar denied access. Check the WorldView imagery permissions for your account.':'Maxar 拒绝了访问。请确认账户有权使用 WorldView 影像。',
+ 'Maxar request limit reached. Wait before retrying.':'已达到 Maxar 请求限额，请稍后重试。',
+ 'WorldView timed out. Retry or choose NAIP.':'WorldView 请求超时，请重试或选择 NAIP。',
+ 'Could not load WorldView. Check the local engine and its network connection.':'无法加载 WorldView。请检查本地引擎及其网络连接。',
+ 'Shared maps do not include access to licensed WorldView imagery.':'共享地图不包含 WorldView 影像的访问授权。',
+ 'Connect a local engine with WorldView support to use licensed Maxar imagery.':'请连接支持 WorldView 的本地引擎，以使用已获授权的 Maxar 影像。',
+ 'This engine version does not support WorldView. Use the updated engine source or choose NAIP.':'当前引擎版本不支持 WorldView。请使用更新后的引擎源码，或选择 NAIP。',
+ 'The local engine has no Maxar API key configured.':'本地引擎尚未配置 Maxar API 密钥。',
+ 'Select WorldView to use your licensed imagery in this tab.':'选择 WorldView，即可在此标签页使用已获授权的影像。',
+ 'NAIP covers the contiguous U.S. Move the map or choose another basemap.':'NAIP 覆盖美国本土相连各州。请将地图移到覆盖区或更换底图。',
+ 'Change basemap':'更换底图','Connect WorldView':'连接 WorldView','View options':'查看选项',
+ 'Set USBF_MAXAR_API_KEY on the computer running the engine, restart it, then pair it here. Requests may count against your Maxar plan.':'在运行本地引擎的电脑上设置 USBF_MAXAR_API_KEY 环境变量，重启引擎后在这里配对。影像请求可能消耗 Maxar 套餐额度。',
+ 'WorldView setup instructions':'查看 WorldView 配置说明','Local engine settings':'本地引擎设置','Use NAIP instead':'改用 NAIP',
+ 'Checking WorldView access…':'正在检查 WorldView 权限…'
+});

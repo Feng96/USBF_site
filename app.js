@@ -422,8 +422,9 @@
     if(!window.maplibregl){showMapFailure(false);return;}
     var initialHash=location.hash,requestedBase=new URLSearchParams(initialHash.slice(1)).get('base');
     if(basemaps[requestedBase])activeBasemap=requestedBase;else if(requestedBase==='custom')activeBasemap='blank';
+    window.PortalImagery?.register();
     var sources={},baseLayers=[{id:'background',type:'background',paint:{'background-color':'#e9ede4'}}];
-    Object.keys(basemaps).forEach(function(k){var b=basemaps[k];if(!b.url)return;sources['base-'+k]={type:'raster',tiles:[b.url],tileSize:256,maxzoom:b.maxZoom,attribution:b.attribution};baseLayers.push({id:'base-'+k,type:'raster',source:'base-'+k,layout:{visibility:k===activeBasemap?'visible':'none'},paint:{'raster-fade-duration':0}});});
+    Object.keys(basemaps).forEach(function(k){var b=basemaps[k];if(!b.url)return;sources['base-'+k]={type:'raster',tiles:[b.url],tileSize:b.tileSize||256,maxzoom:b.maxZoom,attribution:b.attribution,...(b.bounds?{bounds:b.bounds}:{})};baseLayers.push({id:'base-'+k,type:'raster',source:'base-'+k,layout:{visibility:k===activeBasemap&&k!=='worldview'?'visible':'none'},paint:{'raster-fade-duration':0}});});
     maplibregl.setWorkerCount(2);
     map=new maplibregl.Map({container:'map',style:{version:8,glyphs:new URL('fonts/',document.baseURI).href+'{fontstack}/{range}.pbf',sources:sources,layers:baseLayers},center:[-98.5,39.5],zoom:4,minZoom:2,maxZoom:20,maxPitch:60,attributionControl:false,renderWorldCopies:false,canvasContextAttributes:{antialias:true,preserveDrawingBuffer:true}});
     var styleReady=new Promise(function(resolve){map.once('style.load',resolve);});
@@ -440,6 +441,7 @@
     addDataLayers();mapReady=true;
     window.PortalBasemaps?.init(map,function(key,definition){
       activeBasemap=key;tileFailures=0;$('#tile-warning').hidden=true;
+      $('.basemap-preview .mini-map').dataset.basemapSample=key;
       const label=$('#basemap-label');label.toggleAttribute('data-i18n',key!=='custom');label.textContent=definition.name;
       saveView();
     });
