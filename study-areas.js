@@ -444,6 +444,12 @@
     q('settings').innerHTML=(method==='buffer'?'<label>'+tx('Buffer distance (m)')+'<input data-sa-distance type="number" min="0.01" max="100000" step="any" value="100"></label>':'')+
       (combined(method)?control('other','Second study area',layerOptions(saved().filter(l=>l!==inputLayer))):'')+
       '<p>'+tx(hints[method])+'</p>';
+    // Prefer the current boundary. If it is the first input, prefer the latest other area.
+    if(combined(method)){
+      const candidates=saved().filter(l=>l!==inputLayer);
+      const other=candidates.find(l=>l===D().area())||candidates.at(-1);
+      if(other)q('other').value=other.id;
+    }
     resetPreview();
   }
   function previewImport(){

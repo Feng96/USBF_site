@@ -62,7 +62,7 @@ module.exports=async function(qa){
  await dialog.locator(action('confirm')).click();
  const panel=page.locator('#data-workspace-panel');
  await panel.locator('[data-dw-source]').selectOption(await page.evaluate(()=>PortalLayers.active.id));
- ok(await panel.locator('[data-dw-map]').inputValue()==='new'&&!await panel.locator('[data-dw-keep]').isChecked(),'The wizard offers a new analysis map with optional boundary saving');
+ ok((await panel.locator('[data-dw-handoff-map]').innerText()).includes('Original records')&&await panel.locator('[data-dw-map]').inputValue()==='new'&&!await panel.locator('[data-dw-keep]').isChecked(),'The wizard offers a new analysis map with optional boundary saving');
  await panel.locator('[data-dw-load]').click();
  await page.waitForFunction(()=>PortalAtlas.maps().length===3&&!PortalDataWorkspace.loading);
  ok(await page.evaluate(()=>{

@@ -40,7 +40,7 @@ module.exports=async qa=>{
  const csv=await qa.download(()=>p.locator('[data-analysis-zone-csv]').click(),'study-area-statistics.csv');
  ok(require('fs').readFileSync(csv,'utf8').includes('"wholeAreaM2","intersectionAreaM2"'),'CSV includes the two distinct measurements');
  await p.locator('#analysis-predicate').selectOption('outside');await p.locator('#analysis-scope').selectOption('area');
- ok((await p.locator('#analysis-operation-note').innerText()).includes('already intersects'),'A saved-area input warns about the restricted outside population');
+ ok(/already intersects|当前输入已经按保存范围筛选/.test(await p.locator('#analysis-operation-note').innerText()),'A saved-area input warns about the restricted outside population');
  await p.locator('[data-analysis-close]').first().click();
  await p.evaluate(()=>PortalGIS.open('select-location',{mode:'all',predicate:'partial'}));
  await p.locator('[data-gis-run]').click();await p.waitForFunction(()=>!PortalGIS.busy);

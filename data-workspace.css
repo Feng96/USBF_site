@@ -56,6 +56,6 @@
  .dw-drawing button {flex:1 1 auto;padding:8px 6px}
 }
 
-#data-workspace-panel .dw-keep{display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer}
-#data-workspace-panel .dw-keep input{width:16px;height:16px;min-height:0;accent-color:#22644f;margin:0}
+#data-workspace-panel .dw-keep{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:12px;cursor:pointer}
+#data-workspace-panel .dw-keep input{flex:none;width:16px;height:16px;min-height:0;accent-color:#22644f;margin:0}
 #data-workspace-panel .dw-keep[hidden]{display:none}

@@ -329,6 +329,8 @@
   $('[data-dw-run-step]').hidden=selecting;
   $('[data-dw-handoff-source]').textContent=selecting?'':s?.cfg.name||ui('Choose a data source');
   $('[data-dw-handoff-area]').textContent=areaHint();
+  const destination=$('[data-dw-map]').value==='new'?(flow.mapName||ui('New analysis map')):ui('Current map');
+  $('[data-dw-handoff-map]').textContent=selecting||flow.guided?'':' → '+destination;
   $('[data-dw-records-handoff]').hidden=showRecords;
   const next=loading?'Loading original records…':resolving?'Checking the boundary…':
    selecting?'Use this boundary to continue.':
@@ -591,7 +593,7 @@
 <footer data-dw-submit>
  <button data-dw-back-map hidden data-i18n>Back to area options</button>
  <div class="dw-records-handoff" data-dw-records-handoff>
-  <div class="dw-handoff-context"><span data-dw-handoff-source data-i18n-ignore></span><span aria-hidden="true"> → </span><strong data-dw-handoff-area data-i18n-ignore></strong></div>
+  <div class="dw-handoff-context"><span data-dw-handoff-source data-i18n-ignore></span><span aria-hidden="true"> → </span><strong data-dw-handoff-area data-i18n-ignore></strong><span data-dw-handoff-map data-i18n-ignore></span></div>
   <p data-dw-handoff-next aria-live="polite"></p>
  </div>
  <p data-dw-status role="status" data-i18n-system></p>
@@ -616,6 +618,7 @@
    status('');render();
   };
   $('[data-dw-extent]').onchange=()=>{invalidateBoundary();render();};
+  $('[data-dw-map]').onchange=render;
   $('[data-dw-keep]').onchange=()=>{invalidateRetry();render();};
   function invalidateRetry(){localAlternative=null;emptyAreaResult=null;temporaryArea=null;}
   $('[data-dw-area]').onchange=e=>{invalidateBoundary();chooseArea(e.target.value);};
