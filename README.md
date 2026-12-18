@@ -18,6 +18,14 @@ Choose **Save project** under the Project name to return to the same work later.
 
 For spatial selection and statistics, choose the input records first. **Outside** searches only those records. For example, to find buildings outside a neighborhood, load a larger area such as the county, then use the neighborhood as the reference. **Intersects** includes features touching the boundary. **Positive area inside** excludes edge-only contact. A building's whole footprint and the part inside the boundary are reported separately. Overlapping study areas may count the same building in multiple rows.
 
+## Future work
+
+**Publish and share completed analyses** — Let authors upload a finished
+analysis to USBF and share a link to its interactive map. Anyone with access
+should be able to open the link and quickly see the saved view, layer styles
+and results without importing a project file or rerunning the analysis.
+Publishing options, access controls and loading strategies are open for discussion.
+
 ## Native result handoff (1.21)
 
 A completed local task means its result file is ready. **Add to analysis layers**
