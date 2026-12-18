@@ -218,16 +218,18 @@ def main():
         production = 'https://feng96.github.io/USBF_site/'
         if args.site == 'production':
             # Windows checkout may use CRLF. Pages serves the bytes in Git.
-            expected = subprocess.check_output(['git','cat-file','blob','HEAD:index.html'],cwd=ROOT)
-            receipt['websiteIndexSha256'] = hashlib.sha256(expected).hexdigest()
-            for attempt in range(8):
-                request = urllib.request.Request(production+'index.html?verify='+hashlib.sha256(expected).hexdigest()[:16]+'-'+str(attempt),headers={'Cache-Control':'no-cache'})
-                with urllib.request.urlopen(request,timeout=30) as response:
-                    if response.read() == expected:
-                        break
-                time.sleep(8)
-            else:
-                raise RuntimeError('The deployed index differs from this workflow revision.')
+            for name, field in [('index.html', 'websiteIndexSha256'),
+                                ('data/engine-releases.json', 'websiteReleaseManifestSha256')]:
+                expected = subprocess.check_output(['git','cat-file','blob','HEAD:'+name],cwd=ROOT)
+                receipt[field] = hashlib.sha256(expected).hexdigest()
+                for attempt in range(8):
+                    request = urllib.request.Request(production+name+'?verify='+receipt[field][:16]+'-'+str(attempt),headers={'Cache-Control':'no-cache'})
+                    with urllib.request.urlopen(request,timeout=30) as response:
+                        if response.read() == expected:
+                            break
+                    time.sleep(8)
+                else:
+                    raise RuntimeError('The deployed '+name+' differs from this workflow revision.')
         with (checkout_site() if args.site == 'checkout' else nullcontext(production)) as site:
             parts = urlsplit(site)
             origin = parts.scheme+'://'+parts.netloc

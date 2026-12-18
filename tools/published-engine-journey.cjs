@@ -203,6 +203,9 @@ async function run() {
   await page.locator('[data-ds-action=native-tasks]').waitFor();
   const version=await page.evaluate(()=>PortalNativeEngine.status().information?.build?.version);
   assert.equal(version,input.releaseVersion);
+  const hasKey=await page.evaluate(()=>PortalNativeEngine.status().information?.capabilities?.worldview);
+  assert.equal(hasKey,false,'The installed WorldView integration must start disabled on a clean machine.');
+  results.checks.push('The new runtime reports WorldView support without making a paid imagery request.');
   await page.evaluate(()=>PortalWorkspaceHelp.open());
   const diagnostic=JSON.parse(await page.locator('[data-help-diagnostic]').textContent());
   assert.equal(diagnostic.localEngineConnected,true);

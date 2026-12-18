@@ -1,50 +1,50 @@
 {
   "schema": 1,
   "status": "preview",
-  "version": "0.4.0-preview.2",
-  "revision": "e48196cc9e3d583abe7d1b8e8a940cb76bc014c1",
-  "tag": "engine-v0.4.0-preview.2-r1",
+  "version": "0.4.0-preview.3",
+  "revision": "6441b78fc52da8fa43b4e3c247ddb053aa4d69df",
+  "tag": "engine-v0.4.0-preview.3-r1",
   "message": "Independent preview runtime. No publisher code signing or Apple notarization.",
   "platforms": {
     "linux-x64": {
       "label": "Linux x64",
-      "url": "https://github.com/Feng96/USBF_site/releases/download/engine-v0.4.0-preview.2-r1/usbf-engine-0.4.0-preview.2-linux-x86_64.run",
-      "sha256": "65183775aa0e3c32ee7b399856027fb600eece42693f3cbb29a878f75f19c266",
-      "bytes": 139064937,
+      "url": "https://github.com/Feng96/USBF_site/releases/download/engine-v0.4.0-preview.3-r1/usbf-engine-0.4.0-preview.3-linux-x86_64.run",
+      "sha256": "9341273cd81edeec6dcae6c01f6b3a36e7f1c27e30668c3180dea5735a6f792e",
+      "bytes": 139086990,
       "signed": false,
       "signatureKind": "none",
       "minimumOS": "Linux x64, glibc 2.35 or newer",
-      "testedChecks": 33
+      "testedChecks": 35
     },
     "macos-arm64": {
       "label": "macOS Apple Silicon",
-      "url": "https://github.com/Feng96/USBF_site/releases/download/engine-v0.4.0-preview.2-r1/usbf-engine-0.4.0-preview.2-darwin-arm64.dmg",
-      "sha256": "2d627ab6e9922e634ad2b1e438d48e771d1dc9e4dea6a8dc1452dc1e45d23140",
-      "bytes": 113942867,
+      "url": "https://github.com/Feng96/USBF_site/releases/download/engine-v0.4.0-preview.3-r1/usbf-engine-0.4.0-preview.3-darwin-arm64.dmg",
+      "sha256": "1dd2bb1ec40a1a7b3dc9572ad145c07d5042b179a79601ec03767c08f187e50c",
+      "bytes": 113965378,
       "signed": false,
       "signatureKind": "ad-hoc",
-      "minimumOS": "macOS 15.8.2 or newer",
-      "testedChecks": 33
+      "minimumOS": "macOS 15.8.3 or newer",
+      "testedChecks": 35
     },
     "macos-x64": {
       "label": "macOS Intel",
-      "url": "https://github.com/Feng96/USBF_site/releases/download/engine-v0.4.0-preview.2-r1/usbf-engine-0.4.0-preview.2-darwin-x86_64.dmg",
-      "sha256": "3ea8aa2e4494756f7bfbdf3408a27aedfe727e8c83cfe0f81f1b57b0f30936ad",
-      "bytes": 124242264,
+      "url": "https://github.com/Feng96/USBF_site/releases/download/engine-v0.4.0-preview.3-r1/usbf-engine-0.4.0-preview.3-darwin-x86_64.dmg",
+      "sha256": "8140f6c9b4888ec824523c7ab330b94e21109307c5e2c915b0613facf0d1728b",
+      "bytes": 123467632,
       "signed": false,
       "signatureKind": "ad-hoc",
-      "minimumOS": "macOS 15.7.9 or newer",
-      "testedChecks": 33
+      "minimumOS": "macOS 15.8.3 or newer",
+      "testedChecks": 35
     },
     "windows-x64": {
       "label": "Windows x64",
-      "url": "https://github.com/Feng96/USBF_site/releases/download/engine-v0.4.0-preview.2-r1/usbf-engine-0.4.0-preview.2-windows-x86_64.exe",
-      "sha256": "dc9ca16d31b34cd7bdbe2e79378fe48dc9d5f2bfa08ac881f020f15becfd15e5",
-      "bytes": 71462569,
+      "url": "https://github.com/Feng96/USBF_site/releases/download/engine-v0.4.0-preview.3-r1/usbf-engine-0.4.0-preview.3-windows-x86_64.exe",
+      "sha256": "eb7c0bca1b64c32eb0563424906b649339bd5cc91ebf1564c4b7d77e82b81fa3",
+      "bytes": 71479072,
       "signed": false,
       "signatureKind": "none",
       "minimumOS": "Windows 10/11 x64; tested on Windows Server 2025",
-      "testedChecks": 33
+      "testedChecks": 35
     }
   }
 }

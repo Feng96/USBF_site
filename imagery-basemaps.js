@@ -17,7 +17,8 @@
  function errorLabel(status){
   if(status===403)return 'Maxar denied access. Check the WorldView imagery permissions for your account.';
   if(status===429)return 'Maxar request limit reached. Wait before retrying.';
-  if(status===401||status===412)return setupMessage();
+  if(status===412)return 'The local engine has no Maxar API key configured.';
+  if(status===401)return setupMessage();
   if(status===504)return 'WorldView timed out. Retry or choose NAIP.';
   return 'Could not load WorldView. Check the local engine and its network connection.';
  }
@@ -25,7 +26,7 @@
   const s=engine();
   if(root.PortalReadOnlyMode)return 'Shared maps do not include access to licensed WorldView imagery.';
   if(!s?.connected)return 'Connect a local engine with WorldView support to use licensed Maxar imagery.';
-  if(!Object.hasOwn(s.information?.capabilities||{},'worldview'))return 'This engine version does not support WorldView. Use the updated engine source or choose NAIP.';
+  if(!Object.hasOwn(s.information?.capabilities||{},'worldview'))return 'Update USBF Engine to use WorldView or choose NAIP.';
   if(!configured(s))return 'The local engine has no Maxar API key configured.';
   return 'Select WorldView to use your licensed imagery in this tab.';
  }
@@ -60,7 +61,7 @@
   }
   dialog.querySelector('[data-worldview-close]').ariaLabel=t('Close');
   dialog.querySelector('[role=status]').textContent=t(label);
-  dialog.querySelector('.wv-help').textContent=t('Set USBF_MAXAR_API_KEY on the computer running the engine, restart it, then pair it here. Requests may count against your Maxar plan.');
+  dialog.querySelector('.wv-help').textContent=t('Pair USBF Engine with this tab. In the desktop app, open WorldView and enter your Maxar API key. Then choose WorldView on the map. Imagery requests may count against your Maxar plan.');
   dialog.querySelector('a').textContent=t('WorldView setup instructions');
   dialog.querySelector('[data-worldview-engine]').textContent=t('Local engine settings');
   dialog.querySelector('[data-worldview-naip]').textContent=t('Use NAIP instead');
@@ -75,15 +76,21 @@
  async function connect(button){
   cancel();
   if(enabled())return true;
-  const s=engine();
-  if(!configured(s)){if(!root.PortalReadOnlyMode)explain(setupMessage());return false;}
-  const own=new AbortController(),coords=centerTile(),owner=button?.closest('dialog');
+  if(root.PortalReadOnlyMode)return false;
+  if(!engine()?.paired){explain(setupMessage());return false;}
+  const own=new AbortController(),owner=button?.closest('dialog');
   checking=own;
   const stop=()=>own.abort();
   owner?.addEventListener('close',stop,{once:true});
   const label=button?.querySelector('small')||button,old=label?.textContent;
   if(button){button.disabled=true;label.textContent=t('Checking WorldView access…');}
   try{
+   // The user may have just enabled or disabled access in the desktop window.
+   await root.PortalNativeEngine.refresh();
+   if(own.signal.aborted)return false;
+   const s=engine();
+   if(!configured(s)){explain(setupMessage());return false;}
+   const coords=centerTile();
    const data=await root.PortalNativeEngine.worldviewTile(...coords,own.signal);
    const now=engine();
    if(own.signal.aborted||!configured(now)||identity(s)!==identity(now))return false;

@@ -83,12 +83,12 @@ Object.assign(window.PortalTranslations['zh-CN'],{
  'Could not load WorldView. Check the local engine and its network connection.':'无法加载 WorldView。请检查本地引擎及其网络连接。',
  'Shared maps do not include access to licensed WorldView imagery.':'共享地图不包含 WorldView 影像的访问授权。',
  'Connect a local engine with WorldView support to use licensed Maxar imagery.':'请连接支持 WorldView 的本地引擎，以使用已获授权的 Maxar 影像。',
- 'This engine version does not support WorldView. Use the updated engine source or choose NAIP.':'当前引擎版本不支持 WorldView。请使用更新后的引擎源码，或选择 NAIP。',
+ 'Update USBF Engine to use WorldView or choose NAIP.':'请更新 USBF Engine 以使用 WorldView，或选择 NAIP。',
  'The local engine has no Maxar API key configured.':'本地引擎尚未配置 Maxar API 密钥。',
  'Select WorldView to use your licensed imagery in this tab.':'选择 WorldView，即可在此标签页使用已获授权的影像。',
  'NAIP covers the contiguous U.S. Move the map or choose another basemap.':'NAIP 覆盖美国本土相连各州。请将地图移到覆盖区或更换底图。',
  'Change basemap':'更换底图','Connect WorldView':'连接 WorldView','View options':'查看选项',
- 'Set USBF_MAXAR_API_KEY on the computer running the engine, restart it, then pair it here. Requests may count against your Maxar plan.':'在运行本地引擎的电脑上设置 USBF_MAXAR_API_KEY 环境变量，重启引擎后在这里配对。影像请求可能消耗 Maxar 套餐额度。',
+ 'Pair USBF Engine with this tab. In the desktop app, open WorldView and enter your Maxar API key. Then choose WorldView on the map. Imagery requests may count against your Maxar plan.':'先在此标签页配对本地引擎 USBF Engine。在桌面程序中点击 WorldView，输入 Maxar API 密钥。回到地图选择 WorldView。影像请求可能消耗 Maxar 套餐额度。',
  'WorldView setup instructions':'查看 WorldView 配置说明','Local engine settings':'本地引擎设置','Use NAIP instead':'改用 NAIP',
  'Checking WorldView access…':'正在检查 WorldView 权限…'
 });

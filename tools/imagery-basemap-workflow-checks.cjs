@@ -9,7 +9,7 @@ module.exports = async qa => {
   const endpoint = 'http://127.0.0.1:52763';
   const testToken = 'usbf-local-imagery-fixture';
   const requests = {naip: [], worldview: []};
-  let unexpectedRequest = false, enabled = false, deny = false;
+  let unexpectedRequest = false, enabled, deny = false;
   const imagery = async route => {
     const req = route.request(), url = new URL(req.url());
     const headers = {'access-control-allow-origin': '*'};
@@ -113,17 +113,23 @@ module.exports = async qa => {
     await openPicker();
     ok(await entry(dialog, 'naip').getAttribute('aria-pressed') === 'true', 'New map inherits the previous basemap');
     const access = page.locator('#worldview-dialog[open]');
-    for (const reason of ['Unpaired', 'Paired without a WorldView license']) {
+    for (const reason of ['Unpaired', 'Older engine', 'Paired without a key']) {
       await openPicker();
       await entry(dialog, 'worldview').click();
       await access.waitFor();
       ok(!requests.worldview.length && await page.evaluate(() => portal.getBasemap() === 'naip') &&
         await snapshot() === analysis, reason + ' shows guidance and keeps NAIP and the analysis layer');
+      const message = await access.innerText();
+      ok(message.includes('desktop app') && message.includes('Maxar API key') &&
+        message.includes({'Unpaired': 'Connect a local engine', 'Older engine': 'Update USBF Engine',
+          'Paired without a key': 'no Maxar API key'}[reason]),
+        reason + ' explains the next step without asking for a key in the browser');
       await access.locator('[data-worldview-close]').first().click();
+      if (reason === 'Older engine') enabled = false;
       if (reason === 'Unpaired') await page.evaluate(endpoint => PortalNativeEngine.pair('test', endpoint), endpoint);
     }
     enabled = true;
-    await page.evaluate(() => PortalNativeEngine.refresh());
+    // The next selection must discover the new desktop key without polling or pairing again.
     deny = true;
     await openPicker();
     await entry(dialog, 'worldview').click();
