@@ -52,12 +52,33 @@
     const allowed=['version','workspaceId','path','format','jobId','recordCount','release','sha256'];
     if(!object(v)||Object.keys(v).some(k=>!allowed.includes(k))||v.version!==1||!string(v.workspaceId,150)||!v.workspaceId||!string(v.path,500)||!/^Results\/[a-zA-Z0-9._/-]+$/.test(v.path)||v.path.split('/').some(p=>!p||p==='.'||p==='..')||v.format!=='GeoParquet'||!Number.isSafeInteger(v.recordCount)||v.recordCount<0||v.sha256!==undefined&&!/^[a-f0-9]{64}$/.test(v.sha256))fail('The saved native source reference is invalid.');return v;
   }
+  function validateView(view){
+    if(!object(view)||!Array.isArray(view.center)||view.center.length!==2||!view.center.every(Number.isFinite)||Math.abs(view.center[0])>180||Math.abs(view.center[1])>85.05113||!Number.isFinite(view.zoom)||view.zoom<2||view.zoom>22||!Number.isFinite(view.pitch)||view.pitch<0||view.pitch>60||!Number.isFinite(view.bearing)||Math.abs(view.bearing)>360||typeof view.view3d!=='boolean'||!basemapIDs.includes(view.basemap)||!string(view.crs,4000))fail('This map file has an invalid map position or coordinate system.');
+  }
+  function validateAtlas(atlas,keys,asset){
+    if(!object(atlas)||atlas.version!==1||!Array.isArray(atlas.maps)||!atlas.maps.length||!Number.isInteger(atlas.active)||!atlas.maps[atlas.active])fail('The saved map tabs are invalid.');
+    for(const m of atlas.maps){
+      if(!object(m)||!string(m.name,100)||!m.name.trim()||!['explore','analysis','layout'].includes(m.kind)||!string(m.place,200)||!Array.isArray(m.layers)||m.layers.length>keys.size)fail('A project map is invalid.');
+      validateView(m.view);layout(m.layout);
+      if(m.view.basemap==='custom'){
+        customBasemap(m.view.customBasemap);
+        if(m.view.customBasemap.type==='image')asset(m.view.customBasemap.asset);
+      }
+      const seen=new Set();
+      for(const entry of m.layers){
+        if(!object(entry)||!keys.has(entry.key)||seen.has(entry.key))fail('A project map references missing or duplicate data.');
+        style(entry.style);seen.add(entry.key);
+      }
+      if(m.active!==null&&!seen.has(m.active))fail('A project map has an invalid active layer.');
+    }
+  }
   function validate(p,options={}){
     if(!object(p)||p.format!=='USBF map'||![1,2].includes(p.version))fail('Choose a USBF map file saved by this website.');
     if(p.dataPolicy!==undefined&&!['latest','pinned'].includes(p.dataPolicy))fail('The project data policy is invalid.');
     if(p.projectInfo!==undefined){const i=p.projectInfo;if(!object(i)||!/^([a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12})$/i.test(i.id)||!Number.isSafeInteger(i.revision)||i.revision<0||!string(i.createdAt,40)||!Number.isFinite(Date.parse(i.createdAt)))fail('The project identity or revision is invalid.');if(i.draft!==undefined&&typeof i.draft!=='boolean')fail('The project identity or revision is invalid.');if(i.origin!==undefined&&(!object(i.origin)||!string(i.origin.id,80)||!Number.isSafeInteger(i.origin.revision)||i.origin.revision<0))fail('The project source revision is invalid.');}
-    if(p.presentation!==undefined){if(!object(p.presentation)||Object.keys(p.presentation).some(k=>!['legendVisible','layout','interface','guideState','outcomes','bookmarks'].includes(k))||typeof p.presentation.legendVisible!=='boolean')fail('The project map layout is invalid.');layout(p.presentation.layout);if(p.presentation.interface!==undefined)interfaceState(p.presentation.interface);if(p.presentation.bookmarks!==undefined)mapBookmarks(p.presentation.bookmarks);}
-    if(!string(p.name,120)||!string(p.place,200)||!object(p.view)||!Array.isArray(p.view.center)||p.view.center.length!==2||!p.view.center.every(Number.isFinite)||Math.abs(p.view.center[0])>180||Math.abs(p.view.center[1])>85.05113||!Number.isFinite(p.view.zoom)||p.view.zoom<2||p.view.zoom>22||!Number.isFinite(p.view.pitch)||p.view.pitch<0||p.view.pitch>60||!Number.isFinite(p.view.bearing)||Math.abs(p.view.bearing)>360||typeof p.view.view3d!=='boolean'||!basemapIDs.includes(p.view.basemap)||!string(p.view.crs,4000))fail('This map file has an invalid map position or coordinate system.');
+    if(p.presentation!==undefined){if(!object(p.presentation)||Object.keys(p.presentation).some(k=>!['legendVisible','layout','interface','guideState','outcomes','bookmarks','atlas'].includes(k))||typeof p.presentation.legendVisible!=='boolean')fail('The project map layout is invalid.');layout(p.presentation.layout);if(p.presentation.interface!==undefined)interfaceState(p.presentation.interface);if(p.presentation.bookmarks!==undefined)mapBookmarks(p.presentation.bookmarks);}
+    if(!string(p.name,120)||!string(p.place,200))fail('The project name or location is invalid.');
+    validateView(p.view);
     if(p.view.basemap==='custom')customBasemap(p.view.customBasemap);else if(p.view.customBasemap!==undefined)fail('A custom basemap must be selected to store its connection.');
     if(!Array.isArray(p.layers)||p.layers.length>limits.layers||!Array.isArray(p.assets)||p.assets.length>60||!Array.isArray(p.models)||p.models.length>limits.models||!Array.isArray(p.order)||p.order.length>200)fail('This map file contains too many layers or files.');
     const assets=new Set(),keys=new Set();let bytes=0;
@@ -81,6 +102,7 @@
         if(!object(l.connection)||!['pmtiles','raster-pmtiles','raster','vector'].includes(l.connection.type)||!l.asset&&!l.connection.url)fail('A saved connection is invalid.');if(l.connection.url)https(l.connection.url);if(l.connection.tilejson!==undefined&&(typeof l.connection.tilejson!=='boolean'||l.connection.type!=='vector'))fail('A saved connection is invalid.');if(l.connection.type==='vector'&&!string(l.connection.sourceLayer,200))fail('A vector tile source needs a layer name.');
       }else fail('This map uses a layer type that cannot be opened here.');
     }
+    if(p.presentation?.atlas!==undefined)validateAtlas(p.presentation.atlas,keys,asset);
     if(p.presentation?.guideState!==undefined){if(!root.PortalTaskGuidesCore?.validate)fail('The task guide tools are still loading.');root.PortalTaskGuidesCore.validate(p.presentation.guideState,{layerKeys:keys});}
     if(p.presentation?.outcomes!==undefined){if(!root.PortalWorkspaceActivityCore?.validate)fail('The result tools are still loading.');root.PortalWorkspaceActivityCore.validate(p.presentation.outcomes,{layerKeys:keys});}
     for(const o of p.order)if(!Array.isArray(o)||o.length!==2||!keys.has(o[0])||!['fill','line','circle','fill-extrusion','raster','publication-grid'].includes(o[1])&&!/^annotation(?:-\d+)?$/.test(o[1]))fail('The saved layer order is invalid.');

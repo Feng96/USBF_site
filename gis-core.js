@@ -25,21 +25,8 @@
   if(input.type==='FeatureCollection'){if(input.features.length!==1)throw Error('Paste one polygon feature, or use a polygon layer.');input=input.features[0];}
   const transformed=root.PortalCRS.transformGeoJSON(input,crs,'EPSG:4326');return validateMask(transformed);
  }
- function bareGeometry(value){
-  const geometry=value?.type==='Feature'?value.geometry:value;
-  // A supplied bbox can be stale after editing or transforming a source.
-  return geometry?.bbox?{...geometry,bbox:undefined}:geometry;
- }
  function spatialPredicate(mask,predicate){
-  const boundary=bareGeometry(mask),bounds=T().bbox(boundary);
-  return feature=>{
-   const geometry=bareGeometry(feature);if(!geometry)return false;
-   const b=T().bbox(geometry);
-   if(b[0]>bounds[2]||b[2]<bounds[0]||b[1]>bounds[3]||b[3]<bounds[1])return false;
-   if(predicate==='within')return T().booleanWithin(geometry,boundary);
-   if(predicate==='representative-point')return T().booleanPointInPolygon(T().pointOnFeature(geometry),boundary);
-   return T().booleanIntersects(geometry,boundary);
-  };
+  return root.PortalStudyRelations.matcher(mask,predicate);
  }
  function filter(features,mask,predicate='intersects'){
   return features.filter(spatialPredicate(mask,predicate));
@@ -107,8 +94,11 @@
    }
    if(loaded.viewLimited)sourceLimitReached=true;
    if(!loaded.data.features.length){limited=limited||!!loaded.viewLimited;done++;onProgress?.(done,cells.length);continue;}
-   if(loaded.data.features.length>limits.records-features.length){loaded.data={...loaded.data,features:loaded.data.features.slice(0,limits.records-features.length)};loaded.viewLimited=true;sourceLimitReached=true;}
-   const proxy={...layer,sourceFilter:'',minArea:0,cfg:{...layer.cfg,analysisMode:undefined},renderTiled:false,data:loaded.data,loaded:true,error:false,viewLoading:false,viewLimited:loaded.viewLimited,viewBounds:loaded.viewBounds,viewSelection:loaded.viewSelection,viewLoadedAt:loaded.viewLoadedAt,release:loaded.release,fields:loaded.fields};
+   // A loader may return its cached response. Only this request is capped.
+   const remaining=limits.records-features.length,capped=loaded.data.features.length>remaining;
+   const data=capped?{...loaded.data,features:loaded.data.features.slice(0,remaining)}:loaded.data;
+   if(capped)sourceLimitReached=true;
+   const proxy={...layer,sourceFilter:'',minArea:0,cfg:{...layer.cfg,analysisMode:undefined},renderTiled:false,data,loaded:true,error:false,viewLoading:false,viewLimited:capped||loaded.viewLimited,viewBounds:loaded.viewBounds,viewSelection:loaded.viewSelection,viewLoadedAt:loaded.viewLoadedAt,release:loaded.release,fields:loaded.fields};
    const snap=await A.capture(proxy,{scope:'view',bounds:cell,signal,respectFilters:true});if(parts.length&&parts[0].provenance.release?.updated!==snap.provenance.release?.updated)throw Error('The source publication changed during loading. Retry the range.');parts.push(snap);limited=limited||!!snap.provenance.limited;
    for(const f of range?await filterAsync(snap.features,range.mask,'intersects',signal):snap.features){const p=f.properties||{},key=p.usbf_id!==undefined?'usbf:'+p.usbf_id:p.OBJECTID!==undefined?'arcgis:'+p.OBJECTID:p.objectid!==undefined?'nyc:'+p.objectid:p.id!==undefined?'source:'+p.source+'|'+p.id:f.id!==undefined?'feature:'+f.id:JSON.stringify([f.properties,f.geometry]);if(seen.has(key))continue;seen.add(key);if(features.length===limits.records){limited=true;break;}features.push(f);}
    done++;onProgress?.(done,cells.length);

@@ -1,7 +1,7 @@
 /* Input contracts on real Turf geometry; no camera-dependent analytical defaults. */
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert'),root=path.resolve(__dirname,'..'),checks=[];
-const ctx={console,setTimeout,clearTimeout,URL,DOMException,AbortController,document:{addEventListener(){},dispatchEvent(){}},CustomEvent:class{constructor(type){this.type=type;}},localStorage:{getItem(){return null;},setItem(){}}};ctx.window=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
-for(const file of ['vendor/turf-7.2.0.min.js','vendor/proj4-2.12.1.js','workspace-crs.js','analysis-data.js','inventory.js','gis-core.js','data-workspace.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx,{filename:file});
+const ctx={crypto:require('node:crypto').webcrypto,console,setTimeout,clearTimeout,URL,DOMException,AbortController,document:{addEventListener(){},dispatchEvent(){}},CustomEvent:class{constructor(type){this.type=type;}},localStorage:{getItem(){return null;},setItem(){}}};ctx.window=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
+for(const file of ['vendor/turf-7.2.0.min.js','vendor/proj4-2.12.1.js','workspace-crs.js','study-relations.js','analysis-data.js','inventory.js','gis-core.js','data-workspace.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx,{filename:file});
 const D=ctx.PortalDataWorkspace,T=ctx.turf,selection=new WeakMap(),map=new Map();let seq=0;
 ctx.PortalLayerPurpose={format:l=>l.cfg.type==='viewport'?'GeoJSON · API':'GeoJSON'};
 ctx.PortalGISSelection={features:l=>selection.get(l)||[],count:l=>(selection.get(l)||[]).length};

@@ -29,7 +29,7 @@ module.exports = async qa => {
       document.querySelector('[data-workflow-progress]').value === 3, null, {timeout:60000});
     return page.evaluate(() => {
       const records = PortalDataWorkspace.current();
-      return {id:records.id, bounds:PortalDataWorkspace.range().bounds, size:records.data.features.length};
+      return {id:records.id, bounds:(PortalDataWorkspace.loadingRange(records)||PortalDataWorkspace.range()).bounds, size:records.data.features.length};
     });
   };
   const count = async n => {

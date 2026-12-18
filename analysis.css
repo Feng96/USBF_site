@@ -105,3 +105,9 @@
 .analysis-scope-repairs{padding:10px 12px;border:1px solid #d5e1d7;border-radius:6px}
 .analysis-scope-repairs p{margin:0 0 8px}.analysis-scope-repairs[hidden],.analysis-scope-repairs button[hidden]{display:none!important}
 .analysis-repair-return{white-space:normal;overflow-wrap:anywhere;color:#20583f}
+
+.analysis-workspace .analysis-relations h4{margin:16px 0 8px;font-size:13px;color:#275e48}
+.analysis-workspace .analysis-relations .analysis-table-wrap{max-height:18rem;overflow:auto}
+.analysis-workspace .analysis-relations th{position:sticky;top:0}
+.analysis-workspace .analysis-relations th,.analysis-workspace .analysis-relations td{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.analysis-workspace .analysis-relations tr>:first-child{text-align:left;min-width:95px;max-width:200px;white-space:normal}

@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert'),root=path.resolve(__dirname,'..'),checks=[];
 const ok=(v,m)=>{assert(v,m);checks.push(m);console.log('PASS',m);};
 const ctx={console,setTimeout,clearTimeout,URL,DOMException,AbortController,document:{addEventListener(){}},localStorage:{getItem(){return null;},setItem(){}}};ctx.globalThis=ctx;ctx.window=ctx;vm.createContext(ctx);
-for(const f of ['vendor/turf-7.2.0.min.js','vendor/proj4-2.12.1.js','workspace-crs.js','analysis-data.js','inventory.js','gis-core.js']){const p=path.join(root,f);if(!fs.existsSync(p))throw Error('Missing '+f);vm.runInContext(fs.readFileSync(p,'utf8'),ctx,{filename:f});}
+for(const f of ['vendor/turf-7.2.0.min.js','vendor/proj4-2.12.1.js','workspace-crs.js','study-relations.js','analysis-data.js','inventory.js','gis-core.js']){const p=path.join(root,f);if(!fs.existsSync(p))throw Error('Missing '+f);vm.runInContext(fs.readFileSync(p,'utf8'),ctx,{filename:f});}
 const G=ctx.PortalGISCore,T=ctx.turf,feature=(id,x=0)=>({type:'Feature',id,properties:{id,zero:0,flag:false,missing:null,long:'9007199254740993123'},geometry:{type:'Polygon',coordinates:[[[x,0],[x+1,0],[x+1,1],[x,1],[x,0]]]}}),a=feature('duplicate'),b=feature('duplicate',2),snapshot=features=>({features,fields:['id','zero','flag','missing','long'],provenance:{name:'Original source',featureRole:'buildings',autoHeight:true,heightField:'height_m',scopeLabel:'Loaded source',spatialEligible:true,licenses:['Source license'],vertexCount:features.length*5},capabilities:{geometryAnalysis:true,wholeLayer:true}}),range={mask:T.bboxPolygon([-.5,-.5,.5,1.5]),bounds:[-.5,-.5,.5,1.5],label:'Mask',meta:{kind:'box'}};
 (async()=>{
  const p=ctx.PortalCRS.fromWGS84([-77,39],'EPSG:3857'),q=ctx.PortalCRS.fromWGS84([-76.99,39.01],'EPSG:3857'),mask=G.box([...p,...q],'EPSG:3857'),extent=T.bbox(mask);
@@ -37,6 +37,15 @@ const G=ctx.PortalGISCore,T=ctx.turf,feature=(id,x=0)=>({type:'Feature',id,prope
  ok(partial.provenance.release.files[0].path==='original.parquet'&&partial.provenance.licenses.includes('Boundary terms'),'Partitioned loading retains exact source-file and boundary-license provenance');
  const emptyRemote={...remote,ensureData:async({bounds})=>({data:{features:[]},viewBounds:bounds,viewBytes:8,release:{updated:'verified',releaseRef:{manifestSha256:'b'.repeat(64)}}})};
  const smallBox=[.1,.1,.101,.101],localArea={label:'No buildings',bounds:smallBox,mask:T.bboxPolygon(smallBox),meta:{crs:'EPSG:4326'}};
+ const cached=await remote.ensureData({bounds:smallBox});cached.data.features.push({...owned,properties:{usbf_id:'another'}});
+ const cachedRemote={...remote,ensureData:async()=>Object.freeze(cached)},oldRecords=G.limits.records;
+ try{
+  G.limits.records=1;
+  const capped=await G.capture(cachedRemote,{range:localArea});
+  ok(capped.features.length===1&&capped.provenance.limited&&capped.provenance.loadingCoverage.browserLimitReached,'A record cap flags only the current browser request as partial');
+ }finally{G.limits.records=oldRecords;}
+ const reloaded=await G.capture(cachedRemote,{range:localArea});
+ ok(cached.data.features.length===2&&!cached.viewLimited&&reloaded.features.length===2&&!reloaded.provenance.limited,'A second read can use every original record from the same immutable loader response');
  const completedZero=await G.capture(emptyRemote,{range:localArea,allowEmpty:true}),partialZero=await G.capture(emptyRemote,{range:broad,allowEmpty:true});
  ok(!completedZero.features.length&&!completedZero.provenance.limited&&completedZero.provenance.loadingCoverage.completedCells===1&&completedZero.provenance.release.releaseRef.manifestSha256==='b'.repeat(64),'A successful empty original-data query retains checked cells and the source release');
  ok(!partialZero.features.length&&partialZero.provenance.limited&&partialZero.provenance.loadingCoverage.browserLimitReached,'An empty partial query cannot claim the entire boundary was checked');

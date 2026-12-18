@@ -1,0 +1,53 @@
+/* Reusable project boundaries in the Contents panel. */
+.sa-library,.sa-dialog{color:#203f35;line-height:1.45;font-size:13px;min-width:0}
+.sa-library{padding:8px 12px;font-size:12px}
+.sa-library [hidden],.sa-dialog [hidden]{display:none!important}
+.sa-library button,.sa-dialog button{
+  border:1px solid #c5d6cc;color:#245644;background:#fff;border-radius:5px;
+  font-size:inherit;line-height:1.35;min-height:30px;text-align:center;padding:4px 8px;
+  white-space:normal;overflow-wrap:anywhere
+}
+.sa-library button:hover,.sa-dialog button:hover,.sa-library summary:hover{background:#edf6f0}
+.sa-library :focus-visible,.sa-dialog :focus-visible{outline:2px solid #217057;outline-offset:-2px}
+.sa-library .sa-primary,.sa-dialog .sa-primary{color:#fff;background:#1f6953;border-color:#1f6953}
+.sa-library .sa-primary:hover,.sa-dialog .sa-primary:hover{background:#164e3d}
+.sa-library input,.sa-dialog input,.sa-dialog select{
+  border-radius:5px;width:100%;min-height:30px;border:1px solid #c6d5cc;
+  background:#fff;color:#18372b;padding:5px 8px;display:block;font-size:inherit;min-width:0
+}
+.sa-actions{display:flex;gap:5px;flex-wrap:wrap}
+.sa-actions button{flex:1 1 auto}
+.sa-library p,.sa-dialog p{color:#52665d;margin:0 0 6px;overflow-wrap:anywhere}
+.sa-library article{padding:8px 2px 5px;border-bottom:1px solid #e2ece5}
+.sa-library article:last-child{border-bottom:0}
+.sa-library .sa-name{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:650;width:100%;padding:0;border:none;min-height:24px;text-align:left}
+.sa-name span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sa-name b{border-radius:4px;font-size:10px;line-height:1.4;background:#dfefe6;color:#16503d;padding:1px 4px;white-space:nowrap}
+.sa-library [data-sa-list]{max-height:min(355px,38vh);overflow:auto}
+.sa-library article p,.sa-library summary{font-size:11px}
+.sa-library summary{padding:4px 2px;color:#235442;min-height:24px;cursor:pointer}
+.sa-library details .sa-actions button{flex:1 1 44%;font-size:11px;padding:4px}
+.sa-library [data-sa-footer]{padding-top:5px;border-top:1px solid #e1eae4}
+.sa-library [data-sa-none]{margin-block:8px}
+.sa-dialog{
+  width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 36px);overflow:auto;
+  margin:auto;border:1px solid #b8cdc1;border-radius:12px;padding:16px;
+  background:#fff;box-shadow:0 15px 42px #102a202d;overscroll-behavior:contain
+}
+.sa-dialog::backdrop{background:#102f284f}
+.sa-dialog header{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:12px}
+.sa-dialog h2{margin:0;font-size:18px;color:#1d4033}
+.sa-dialog button{font-weight:600;min-height:35px;padding:7px 12px}
+.sa-dialog button:disabled{opacity:.6;cursor:wait}
+.sa-dialog [data-sa="close"]{font-size:21px;line-height:1;width:35px;padding:4px}
+.sa-dialog .sa-choice{display:grid;gap:4px;text-align:left;width:100%;margin:8px 0;padding:11px 12px}
+.sa-choice span{font-size:12px;font-weight:400;color:#4d6156}
+.sa-dialog label{display:grid;gap:4px;min-width:0;font-weight:600;font-size:13px;margin:10px 0}
+.sa-dialog input,.sa-dialog select{font-weight:400;min-height:36px}
+.sa-dialog svg{width:100%;height:120px;display:block;background:#f3f7f5;border-radius:6px;margin:8px 0}
+.sa-dialog svg path{fill:#d9ede0;stroke:#1f6953;stroke-width:1.3}
+.sa-dialog [data-sa-message]:not(:empty){margin:10px 0 0}
+.sa-dialog [data-sa-message]:empty{display:none}
+.sa-dialog .sa-error{color:#922f26}
+.sa-dialog [data-sa-preview]>button{width:100%;margin-top:4px}
+@media(max-width:540px){.sa-dialog input,.sa-dialog select{font-size:16px}.sa-dialog{padding:12px}}

@@ -51,6 +51,7 @@ async function checkDesktop(qa) {
     ok(routes.geoRequests.length === 0 && !await page.evaluate(() => PortalDataWorkspace.area()),
       'Opening the loader alone creates no area and reads no original records');
     const expected = await page.evaluate(() => portal.map.getBounds().toArray().flat());
+    await panel.locator('[data-dw-keep]').check();
     await load.click();
     const first = await loaded(page, null);
     await page.locator('#attribute-table').waitFor();
@@ -70,6 +71,7 @@ async function checkDesktop(qa) {
     ok(await kind.inputValue() === 'saved' && await panel.locator('[data-dw-area]').inputValue() === first.area,
       'The previously used boundary is identifiable and can be reused');
     await kind.selectOption('box');
+    await panel.locator('[data-dw-keep]').check();
     await box.fill('-77.07205,38.91195,-77.07165,38.91235');
     await page.evaluate(() => portal.map.jumpTo({center:[-73.985,40.748], zoom:16}));
     await panel.locator('[data-dw-preview]').click();
@@ -151,6 +153,7 @@ async function checkPhone(qa) {
       const r = el.getBoundingClientRect();
       return r.top>0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;
     }), 'A phone user can reach the load button immediately');
+    await panel.locator('[data-dw-keep]').check();
     await panel.locator('[data-dw-draw=box]').tap();
     await page.locator('[data-gis-stop]').tap();
     await panel.waitFor();

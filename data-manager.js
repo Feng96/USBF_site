@@ -69,8 +69,9 @@
         : 'To count or filter these buildings, import an original data file from the provider.';
       return {format,kind:'preview',label:'Map preview',action:'Add map preview',note,original:loadable?source.format:null};
     }
-    const addedIds=new Set(Array.from(layers.values(),layer=>layer.cfg.id));
-    const actionLabel=(id,action)=>pending.has(id)?'Adding…':addedIds.has(id)?'Added':action;
+    const projectIds=new Set(Array.from(layers.values(),l=>l.cfg.id));
+    const addedIds=new Set(Array.from(layers.values()).filter(l=>window.PortalAtlas?.contains(l.id)!==false).map(l=>l.cfg.id));
+    const actionLabel=(id,action)=>pending.has(id)?'Adding…':addedIds.has(id)?'Added':projectIds.has(id)?'Add to map':action;
     const disabled=id=>pending.has(id)||addedIds.has(id)?' disabled':'';
     for(const category of categories){const entries=catalog.filter(c=>group(c)===category&&matches(c,category));if(!entries.length)continue;
       cards.push('<h3 class="catalog-category" data-i18n>'+text(category)+'</h3>');
@@ -106,6 +107,9 @@
   }
   function revealLayer(id){
     const layer=layers.get(id);if(!layer)return null;
+    const atlas=window.PortalAtlas;
+    if(atlas&&!atlas.contains(id)&&!atlas.addLayer(id,atlas.current().id))return null;
+    window.PortalProjectContents?.expand('map');
     window.PortalInterface?.revealPanel('sidebar');window.PortalSidebar?.open('layers');
     const filter=$('#layer-filter');if(filter.value){filter.value='';filter.dispatchEvent(new Event('input'));}
     const group=window.PortalLayerPurpose?.section(layer)||'display';contentExpanded[group]=true;const section=$('[data-layer-content-section="'+group+'"]');if(section)section.open=true;
@@ -155,17 +159,19 @@
   function layerRow(l,index,total){return '<article class="added-row layer-row" data-added-row="'+l.id+'"><div class="added-main"><input type="checkbox" data-added-toggle="'+l.id+'" aria-label="Show '+text(l.cfg.name)+'" '+(l.visible?'checked':'')+'><span class="catalog-swatch" style="background:'+l.color+'"></span><button class="layer-activate '+(active===l.id?'active':'')+'" data-layer-activate="'+l.id+'" data-i18n-ignore>'+text(l.cfg.name)+'</button><button data-added-remove="'+l.id+'" title="Remove layer" aria-label="Remove '+text(l.cfg.name)+'" data-i18n-title>×</button></div>'+'<p class="layer-stack-position"><span data-i18n>Map order</span> <b data-layer-stack-position="'+l.id+'">'+(index+1)+'</b></p>'+(window.PortalLayerPurpose?.markup(l)||'')+'<details class="layer-details"><summary data-i18n>Layer settings</summary><p data-i18n-system class="added-state '+(l.error?'error':'')+'">'+text(l.viewNote||(l.error?'Tile request failed. Check the source or retry.':l.loaded?'Connected · '+l.cfg.type.toUpperCase():'Loading map tiles…'))+'</p><div class="added-actions"><button data-added-zoom="'+l.id+'" data-i18n>Zoom to layer</button>'+(l.error?'<button data-added-retry="'+l.id+'" data-i18n>Retry</button>':'')+'<button data-added-info="'+l.id+'" data-i18n>Details</button>'+(l.rasterResource?'<button data-raster-style="'+l.id+'" data-i18n>Raster style</button>':'')+''+(l.checkUpdates?'<button data-i18n data-added-update="'+l.id+'" '+(l.checkingRelease?'disabled':'')+'>'+(l.checkingRelease?'Refreshing…':'Refresh data')+'</button>':'')+'</div><div class="layer-order-actions"><button data-layer-up="'+l.id+'" '+(index===0?'disabled':'')+' aria-label="Move '+text(l.cfg.name)+' up" data-i18n>Move up</button><button data-layer-down="'+l.id+'" '+(index===total-1?'disabled':'')+' aria-label="Move '+text(l.cfg.name)+' down" data-i18n>Move down</button></div><label class="added-name" data-i18n>Name<input data-added-name="'+l.id+'" maxlength="100" value="'+text(l.cfg.name)+'"></label><label class="added-color" data-i18n>Color<input type="color" data-added-color="'+l.id+'" value="'+l.color+'"></label>'+metricControls(l)+(releaseText(l)?'<p class="added-release">'+text(releaseText(l))+'</p>':'')+(l.releaseWarning?'<p data-i18n-system class="added-state error">'+text(l.releaseWarning)+'</p>':'')+'<label class="added-opacity" data-i18n>Opacity<input type="range" min="0" max="100" value="'+Math.round(l.opacity*100)+'" data-added-opacity="'+l.id+'" aria-label="'+text(l.cfg.name)+' opacity"><output>'+Math.round(l.opacity*100)+'%</output></label></details></article>';}
   function refresh(){
     if(!map)return;syncOrder();
-    if(!layers.has(active))active=(Array.from(layers.values()).find(l=>!isRaster(l))||layers.values().next().value)?.id||null;
-    const entries=Array.from(layers.values()).reverse();
+    const entries=Array.from(layers.values()).filter(l=>window.PortalAtlas?.contains(l.id)!==false).reverse();
+    if(!entries.some(l=>l.id===active))active=entries[0]?.id||null;
     $('.layer-group-nav').hidden=!entries.length;
     if(!$('#layer-filter').value)for(const section of document.querySelectorAll('[data-layer-content-section]'))contentExpanded[section.dataset.layerContentSection]=section.open;
     $('#added-layers').innerHTML=contentMarkup(entries);
-    if(window.PortalLayerActions)for(const l of entries){const row=$('[data-added-row="'+l.id+'"]');row.querySelector('.added-actions').innerHTML=PortalLayerActions.markupProfile(l,{surface:'sidebar'});row.querySelector('.layer-order-actions').innerHTML=PortalLayerActions.markup(l,{ids:['up','down'],legacyAdded:true});const removeButton=row.querySelector('[data-added-remove]');removeButton.dataset.layerAction='remove';removeButton.dataset.layerId=l.id;}
+    if(window.PortalLayerActions)for(const l of entries){const row=$('[data-added-row="'+l.id+'"]');row.querySelector('.added-actions').innerHTML=PortalLayerActions.markupProfile(l,{surface:'sidebar'});row.querySelector('.layer-order-actions').innerHTML=PortalLayerActions.markup(l,{ids:['up','down'],legacyAdded:true});const removeButton=row.querySelector('[data-added-remove]');removeButton.dataset.layerAction='remove';removeButton.dataset.layerId=l.id;
+      if(window.PortalAtlas){removeButton.title=window.PortalI18n?.t('Remove from map')||'Remove from map';removeButton.setAttribute('aria-label',removeButton.title+' · '+l.cfg.name);}
+    }
     const demo=['footprints','original','height','lod2'].filter(k=>$('#layer-'+k).checked).length;
-    $('#layer-count').textContent=layers.size+demo;
-    $('#data-workspace-label').textContent=layers.size?layers.size+' added '+(layers.size===1?'layer':'layers'):(demo?'Synthetic demo layers':'No data layers added');
-    $('#data-badge b').textContent=layers.size?'ADDED DATA':demo?'SYNTHETIC DEMO':'ADD A DATA LAYER';
-    $('#map-data-context').textContent=layers.size?'Added data':demo?'Synthetic demo':'Reference map';
+    $('#layer-count').textContent=entries.length+demo;
+    $('#data-workspace-label').textContent=entries.length?entries.length+' added '+(entries.length===1?'layer':'layers'):(demo?'Synthetic demo layers':'No data layers added');
+    $('#data-badge b').textContent=entries.length?'ADDED DATA':demo?'SYNTHETIC DEMO':'ADD A DATA LAYER';
+    $('#map-data-context').textContent=entries.length?'Added data':demo?'Synthetic demo':'Reference map';
     const visible=entries.filter(x=>x.visible);
     if(visible.length){$('#legend-card').hidden=false;PortalLegend.render(visible,$('.legend-body'));if(demo)$('.legend-body').insertAdjacentHTML('beforeend','<p data-i18n>Synthetic demo overlays also visible</p>');}
     else if(!demo)$('#legend-card').hidden=true;
@@ -198,7 +204,18 @@
   async function add(cfg,options={}) {
     if(!map){message('The map is still loading. Please try again shortly.',true);return;}
     const key=cfg.id||cfg.url;if(pending.has(key))return;
-    if(!options.allowDuplicate&&Array.from(layers.values()).some(l=>cfg.id?l.cfg.id===cfg.id:l.cfg.url===cfg.url&&l.cfg.sourceLayer===cfg.sourceLayer)){message('This layer is already in the map.');return;}
+    function reuse(l,warning){
+      const atlas=window.PortalAtlas;
+      if(options.restore||!atlas||atlas.contains(l.id)){message(warning);return;}
+      if(!atlas.addLayer(l.id,atlas.current().id))return;
+      $('#data-dialog').close();
+      $('#tab-layers').click();
+      window.PortalProjectContents?.expand('map');
+      $('#status-message').textContent='Added '+l.cfg.name;
+      return l;
+    }
+    const existing=!options.allowDuplicate&&Array.from(layers.values()).find(l=>cfg.id?l.cfg.id===cfg.id:l.cfg.url===cfg.url&&l.cfg.sourceLayer===cfg.sourceLayer);
+    if(existing)return reuse(existing,'This layer is already in the map.');
     const request=Symbol(key),startGeneration=generation;pending.set(key,request);renderCatalog();message('Connecting to '+cfg.name+'…');let l;
     try{
       const id=uid();l={id,cfg:{...cfg},color:cfg.color||'#4b78a1',opacity:options.opacity??.75,visible:options.visible!==false,renderIds:[],fields:[],bounds:cfg.bounds,loaded:false,error:false,filters:{},colorMode:options.colorMode||'uniform',colorField:options.colorField??cfg.colorField??null,colorStops:options.colorStops??cfg.colorStops??null,colorUnit:options.colorUnit??cfg.colorUnit??'',sourceFilter:options.sourceFilter||'',minArea:options.minArea||0,heightField:cfg.allowHeight===false?null:options.heightField||cfg.heightField||null};l.setData=data=>{const display=PortalSourceFeatures.prepare(l,data);map.getSource(l.id)?.setData(display);return display;};let source;
@@ -209,7 +226,8 @@
         const names=(meta.vector_layers||[]).map(v=>v.id);let sourceLayer=cfg.sourceLayer||names[0];
         if(header.tileType===1&&!cfg.sourceLayer&&names.length>1)throw Error('This archive has multiple source layers. Enter one of: '+names.slice(0,12).join(', ')+(names.length>12?'…':''));
         if(header.tileType===1&&(!sourceLayer||!names.includes(sourceLayer)))throw Error('Source layer not found. Available: '+names.slice(0,12).join(', '));
-        if(!options.allowDuplicate&&Array.from(layers.values()).some(x=>x.cfg.url===url&&x.cfg.sourceLayer===sourceLayer&&x.cfg.fixedSource===cfg.fixedSource)){message('This source layer is already in the map.');return;}
+        const same=!options.allowDuplicate&&Array.from(layers.values()).find(x=>x.cfg.url===url&&x.cfg.sourceLayer===sourceLayer&&x.cfg.fixedSource===cfg.fixedSource);
+        if(same)return reuse(same,'This source layer is already in the map.');
         l.fields=Object.keys((meta.vector_layers||[]).find(x=>x.id===sourceLayer)?.fields||{});l.cfg.sourceLayer=sourceLayer;l.bounds=[[header.minLon,header.minLat],[header.maxLon,header.maxLat]];protocol.add(archive);l.cfg.analysisQuality='render-tiles';l.cfg.sourceKind=header.tileType===1?'vector':'raster';if(header.tileType!==1){l.cfg.type='raster-pmtiles';l.cfg.sourceLayer=undefined;}if(cfg.localArchive)l.stop=()=>protocol.tiles.delete(url);
         source={type:header.tileType===1?'vector':'raster',url:'pmtiles://'+url,attribution:text(cfg.attribution||'User-added PMTiles'),...(header.tileType===1?{}:{tileSize:Number(meta.tileSize)||256})};
       }else if(cfg.type==='vector'){
@@ -246,11 +264,31 @@
         insert({type:'circle',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':l.color,'circle-radius':5,'circle-opacity':l.opacity,'circle-stroke-width':1,'circle-stroke-color':'#ffffff'}});
       }
       if(l.colorMode==='metric'){const style=window.PortalLegend?.metricStyle?.(l);if(style)Object.assign(l,style);else l.colorMode='uniform';}if(!isRaster(l)){l.heightField=l.cfg.allowHeight===false?null:l.heightField||['height_m','height','render_height'].find(f=>l.fields.includes(f))||null;if(l.heightField){insert({type:'fill-extrusion',filter:['all',['==',['geometry-type'],'Polygon'],['>', ['coalesce',['to-number',['get',l.heightField]],0],0]],paint:{'fill-extrusion-color':l.color,'fill-extrusion-height':['coalesce',['to-number',['get',l.heightField]],0],'fill-extrusion-opacity':l.opacity}});}applyStyle(l);}
-      if(!options.restore){api.clearSelection();selected=null;['footprints','original','height','lod2'].forEach(k=>{const c=$('#layer-'+k);if(c.checked){c.checked=false;c.dispatchEvent(new Event('change'));}});$('#welcome-card').hidden=true;$('#tab-layers').click();}
+      if(!options.restore){api.clearSelection();selected=null;['footprints','original','height','lod2'].forEach(k=>{const c=$('#layer-'+k);if(c.checked){c.checked=false;c.dispatchEvent(new Event('change'));}});$('#welcome-card').hidden=true;$('#tab-layers').click();window.PortalProjectContents?.expand('map');}
       if(cfg.type==='viewport'){l.onDataChanged=()=>{if(selected?.layer!==l.id)return;const fresh=l.featureById?.get(String(selected.feature.properties?.usbf_id));if(fresh)inspect(l,fresh,{origin:'refresh'});else if(!l.renderTiled){clearExternalSelection();api.clearSelection();}};PortalPublicSources.attach(l,map,refresh);}
       refresh();api.saveView();$('#status-message').textContent='Added '+cfg.name;message('Added '+cfg.name+'.');if(!options.restore)$('#data-dialog').close();return l;
     }catch(e){if(l){l.stop?.();l.renderIds.forEach(id=>{if(map.getLayer(id))map.removeLayer(id);});if(map.getSource(l.id))map.removeSource(l.id);layers.delete(l.id);}message(e.message||'Unable to add this source. Check its URL and browser access.',true);if(options.throwOnError)throw e;}
     finally{if(pending.get(key)===request)pending.delete(key);renderCatalog();}
+  }
+  // Reconnect the existing renderer. Deleting/re-adding would invalidate other maps' references.
+  async function retry(id){
+    const l=layers.get(id),source=l&&map.getSource(id);
+    if(!l||!l.error)return l;
+    if(!source)throw Error('Source unavailable');
+    l.error=false;
+    try{
+      if(l.cfg.type==='viewport'&&!l.renderTiled&&l.cfg.driver!=='usbf'&&l.reload)await l.reload();
+      else if(source.updateImage&&l.cfg.imageURL)source.updateImage({url:l.cfg.imageURL,coordinates:l.cfg.coordinates});
+      else if(source.setData&&l.data)l.setData(l.data);
+      else{
+        const config=source.serialize();
+        if(source.setUrl&&config.url)source.setUrl(config.url);
+        else if(source.setTiles&&config.tiles)source.setTiles(config.tiles);
+        else throw Error('Source unavailable');
+      }
+      return l;
+    }catch(error){l.error=true;throw error;}
+    finally{if(layers.get(id)===l)refresh();}
   }
   function zoom(l){if(l.bounds)map.fitBounds(l.bounds,{padding:55,maxZoom:17,duration:0});else message('This source does not provide an extent.');}
   function featureBounds(f){
@@ -307,7 +345,7 @@
   function exportLayer(l){if(!l||!l.data)return;const url=URL.createObjectURL(new Blob([JSON.stringify(l.data)],{type:'application/geo+json'})),a=document.createElement('a');a.href=url;a.download=l.cfg.name.replace(/[^a-z0-9_-]/gi,'_')+'.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   function handleExport(){if(window.PortalInventory&&layers.size){PortalInventory.exportDialog();return true;}if(selected){const l=layers.get(selected.layer);if(l?.data)exportLayer(l);else{open();message('Tiled features are clipped for display. Download full geometries from the dataset source.');}return true;}if(layers.size){open();message('Select a GeoJSON feature to export its layer. For tiled layers, use Source & license to find full downloads.');return true;}return false;}
   function fullExtent(){const rows=Array.from(layers.values()).filter(l=>l.visible&&l.bounds);if(!rows.length)return false;const b=[[Math.min(...rows.map(l=>l.bounds[0][0])),Math.min(...rows.map(l=>l.bounds[0][1]))],[Math.max(...rows.map(l=>l.bounds[1][0])),Math.max(...rows.map(l=>l.bounds[1][1]))]];map.fitBounds(b,{padding:55,maxZoom:17,duration:0});return true;}
-  function writeShare(q){const styles=Array.from(layers.values()).filter(l=>catalog.some(c=>c.id===l.cfg.id)).map(l=>[l.cfg.id,l.colorMode,l.sourceFilter,l.minArea,...(l.colorField?[l.colorField,l.colorStops,l.colorUnit]:[])]);if(styles.some(x=>x[1]!=='uniform'||x[2]||x[3]))q.set('styles',JSON.stringify(styles));const entries=Array.from(layers.values()).filter(l=>catalog.some(c=>c.id===l.cfg.id)).map(l=>[l.cfg.id,l.opacity.toFixed(2),l.visible?1:0].join(':'));if(entries.length)q.set('data',entries.join(','));}
+  function writeShare(q){const styles=Array.from(layers.values()).filter(l=>window.PortalAtlas?.contains(l.id)!==false&&catalog.some(c=>c.id===l.cfg.id)).map(l=>[l.cfg.id,l.colorMode,l.sourceFilter,l.minArea,...(l.colorField?[l.colorField,l.colorStops,l.colorUnit]:[])]);if(styles.some(x=>x[1]!=='uniform'||x[2]||x[3]))q.set('styles',JSON.stringify(styles));const entries=Array.from(layers.values()).filter(l=>window.PortalAtlas?.contains(l.id)!==false&&catalog.some(c=>c.id===l.cfg.id)).map(l=>[l.cfg.id,l.opacity.toFixed(2),l.visible?1:0].join(':'));if(entries.length)q.set('data',entries.join(','));}
   function applyStyle(l){
     if(!map)return;if(l.syncNativeStyle){l.syncNativeStyle();return;}if(isRaster(l)){for(const id of l.renderIds)if(map.getLayer(id))map.setLayoutProperty(id,'visibility',l.visible?'visible':'none');return;}
     l.syncCoverageStyle?.();
@@ -318,9 +356,9 @@
       const f=['all',...(l.filters[id]?[l.filters[id]]:[])];if(type==='fill'&&api.view3d&&l.heightField)f.push(['<=',['coalesce',['to-number',['get',l.heightField]],0],0]);if(l.sourceFilter&&sourceField)f.push(['==',['to-string',['get',sourceField]],l.sourceFilter]);if(l.cfg.fixedSource&&sourceField)f.push(['==',['downcase',['to-string',['get',sourceField]]],l.cfg.fixedSource]);const areaField=l.fields?.includes('area_in_meters')?'area_in_meters':l.fields?.includes('area_m2')?'area_m2':null;if(l.minArea>0&&areaField)f.push(['>=',['coalesce',['to-number',['get',areaField]],0],l.minArea]);map.setFilter(id,f);
     }
   }
-  function setStyle(id,options){const l=layers.get(id);if(!l)return;if(options.colorField!==undefined&&options.colorField!==l.colorField)options={colorStops:null,colorUnit:window.PortalLegend?.metricUnit?.(l,options.colorField)||'',...options};Object.assign(l,options);if(l.colorMode==='metric'){const metric=window.PortalLegend?.metricStyle?.(l);if(metric)Object.assign(l,metric);else l.colorMode='uniform';}applyStyle(l);if(options.opacity!==undefined)opacity(l,l.opacity);PortalLegend.render(Array.from(layers.values()).reverse().filter(l=>l.visible),$('.legend-body'));api.saveView();document.dispatchEvent(new CustomEvent('portal-style-changed'));}
+  function setStyle(id,options){const l=layers.get(id);if(!l)return;if(window.PortalAtlas?.contains(id)===false)window.PortalAtlas.addLayer(id);if(options.colorField!==undefined&&options.colorField!==l.colorField)options={colorStops:null,colorUnit:window.PortalLegend?.metricUnit?.(l,options.colorField)||'',...options};Object.assign(l,options);if(l.colorMode==='metric'){const metric=window.PortalLegend?.metricStyle?.(l);if(metric)Object.assign(l,metric);else l.colorMode='uniform';}applyStyle(l);if(options.opacity!==undefined)opacity(l,l.opacity);PortalLegend.render(Array.from(layers.values()).reverse().filter(l=>l.visible),$('.legend-body'));api.saveView();document.dispatchEvent(new CustomEvent('portal-style-changed'));}
   function syncOrder(){const order=map.getStyle().layers.map(x=>x.id),rows=Array.from(layers.values()).sort((a,b)=>Math.min(...a.renderIds.map(id=>order.indexOf(id)))-Math.min(...b.renderIds.map(id=>order.indexOf(id))));layers.clear();rows.forEach(l=>layers.set(l.id,l));return rows;}
-  function reorder(id,direction){const rows=syncOrder(),at=rows.findIndex(l=>l.id===id),to=at+(direction==='up'?1:-1);if(at<0||to<0||to>=rows.length)return;[rows[at],rows[to]]=[rows[to],rows[at]];const rendered=map.getStyle().layers.map(x=>x.id);for(const l of rows)for(const part of rendered.filter(part=>part.startsWith(l.id+'-')))map.moveLayer(part,'measure-line');layers.clear();rows.forEach(l=>layers.set(l.id,l));refresh();api.saveView();}
+  function reorder(id,direction){const rows=syncOrder().filter(l=>window.PortalAtlas?.contains(l.id)!==false),at=rows.findIndex(l=>l.id===id),to=at+(direction==='up'?1:-1);if(at<0||to<0||to>=rows.length)return;[rows[at],rows[to]]=[rows[to],rows[at]];const rendered=map.getStyle().layers.map(x=>x.id);for(const l of rows)for(const part of rendered.filter(part=>part.startsWith(l.id+'-')))map.moveLayer(part,'measure-line');refresh();api.saveView();}
   function set3D(){layers.forEach(applyStyle);}
   function details(l){if(window.PortalImport){PortalImport.details(l);return;}if(['viewport','vector','image','raster-pmtiles'].includes(l.cfg.type)){open();message(l.cfg.name+' · '+l.cfg.license+'. '+(l.cfg.sourceNote||l.cfg.description));return;}open('url');$('#data-type').value=l.cfg.type;$('#data-name').value=l.cfg.name;$('#data-url').value=l.cfg.url||'';$('#data-source-layer').value=l.cfg.sourceLayer||'';$('#data-type').dispatchEvent(new Event('change'));message(l.cfg.attribution||'Local file — reopen after refresh.');}
   document.addEventListener('click',e=>{
@@ -331,10 +369,10 @@
     if(b.hasAttribute('data-feature-zoom')&&selected){try{locateFeature(layers.get(selected.layer),selected.feature);}catch(error){api.toast(error.message);}return;}
     if(b.dataset.layerUp||b.dataset.layerDown){reorder(b.dataset.layerUp||b.dataset.layerDown,b.dataset.layerUp?'up':'down');return;}
     if(b.dataset.layerActivate){active=b.dataset.layerActivate;refresh();return;}
-    if(b.dataset.addedRemove)remove(b.dataset.addedRemove);
+    if(b.dataset.addedRemove){if(window.PortalAtlas)PortalAtlas.removeLayer(b.dataset.addedRemove,PortalAtlas.current().id);else remove(b.dataset.addedRemove);}
     const l=layers.get(b.dataset.addedZoom||b.dataset.addedRetry||b.dataset.addedInfo||b.dataset.rasterStyle||b.dataset.addedUpdate||b.dataset.addedExport);if(!l)return;
     if(b.dataset.rasterStyle)PortalImport.styleRaster(l);if(b.dataset.addedUpdate)l.checkUpdates?.();if(b.dataset.addedZoom)zoom(l);if(b.dataset.addedInfo)details(l);if(b.dataset.addedExport)exportLayer(l);
-    if(b.dataset.addedRetry){const cfg=l.cfg;remove(l.id);open();add(cfg);}
+    if(b.dataset.addedRetry)retry(l.id).catch(error=>api.toast(error.message));
   });
   document.addEventListener('change',e=>{if(e.target.dataset.addedMetric){const l=layers.get(e.target.dataset.addedMetric);if(l){setStyle(l.id,e.target.value?{colorMode:'metric',colorField:e.target.value,colorStops:null,colorUnit:window.PortalLegend.metricUnit(l,e.target.value)}:{colorMode:'uniform'});refresh();}return;}const styled=layers.get(e.target.dataset.addedName||e.target.dataset.addedColor);if(styled){if(e.target.dataset.addedName){styled.cfg.name=e.target.value.trim().slice(0,100)||styled.cfg.name;}else{styled.color=e.target.value;applyStyle(styled);}refresh();api.saveView();return;}const id=e.target.dataset.addedToggle,l=layers.get(id);if(l){l.visible=e.target.checked;applyStyle(l);l.reload?.();refresh();api.saveView();}});
   document.addEventListener('input',e=>{const l=layers.get(e.target.dataset.addedOpacity);if(l){opacity(l,Number(e.target.value)/100);e.target.nextElementSibling.textContent=e.target.value+'%';}});
@@ -370,11 +408,11 @@
     $('#data-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>20*1024*1024)throw Error('Choose a GeoJSON file smaller than 20 MB.');await add({id:'file-'+(++seq),name:file.name,type:'geojson',data:JSON.parse(await file.text())});}catch(err){message(err.message,true);}finally{e.target.value='';}};
     document.querySelector('[data-action=clear-selection]').addEventListener('click',clearExternalSelection);
     map.on('error',e=>{const l=layers.get(e.sourceId);if(l){l.error=true;l.loaded=false;refresh();}});
-    map.on('sourcedata',e=>{const l=layers.get(e.sourceId);if(l&&l.cfg.type!=='viewport'&&e.isSourceLoaded&&!l.loaded&&!l.error){l.loaded=true;refresh();}});
+    map.on('sourcedata',e=>{const l=layers.get(e.sourceId);if(l&&(l.cfg.type!=='viewport'||l.renderTiled)&&e.isSourceLoaded&&!l.loaded&&!l.error){l.loaded=true;refresh();}});
     map.addSource('inventory-selection',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addLayer({id:'inventory-selection-outline',type:'line',source:'inventory-selection',paint:{'line-color':'#14b8a6','line-width':3}});
     renderCatalog();refresh();const q=new URLSearchParams((hash||'').slice(1));
     let savedStyles=[];try{savedStyles=JSON.parse(q.get('styles')||'[]');if(!Array.isArray(savedStyles))savedStyles=[];}catch(e){}
     for(const saved of (q.get('data')||'').split(',').slice(0,20)){const [id,op,on]=saved.split(':'),c=catalog.find(c=>c.id===id);if(c){const n=Number(op);const st=savedStyles.find(x=>x[0]===id)||[];await add(c,{restore:true,colorMode:['uniform','source','height','change','metric'].includes(st[1])?st[1]:'uniform',colorField:typeof st[4]==='string'?st[4]:null,colorStops:window.PortalLegend?.validMetricStops?.(st[5])?st[5]:null,colorUnit:typeof st[6]==='string'?st[6].slice(0,60):'',sourceFilter:typeof st[2]==='string'?st[2]:'',minArea:Number.isFinite(st[3])?Math.max(0,st[3]):0,opacity:Number.isFinite(n)?Math.max(0,Math.min(1,n)):.75,visible:on!=='0'});$('#welcome-card').hidden=true;}}
   }
-  window.PortalLayers={revealLayer,filterSections,zoom,featureBounds,fitFeatureBounds,locateFeature,focusFeature,beginFeatureFocus,isFeatureFocusCurrent,get focus(){return focused;},details,exportLayer,sourceFeature,syncOrder,reorder,invalidatePending:()=>{generation++;beginFeatureFocus();pending.clear();renderCatalog();},validateGeoJSON:geojson,remove,clear:()=>{clearExternalSelection();for(const id of Array.from(layers.keys()))remove(id);},init,open,refresh,fullExtent,identify,setStyle,set3D,inspect,get active(){return layers.get(active);},get selection(){return selected;},selectLayer(id){if(active!==id)beginFeatureFocus();active=id;refresh();},writeShare,handleExport,clearExternalSelection,catalog,get layers(){return layers;},add,addGeoJSON:(name,data,meta={},options={})=>add({...meta,id:meta.id||'import-'+(++seq),name,type:'geojson',data,sourceKind:'vector',analysisQuality:meta.analysisQuality||'complete-geometry'}, {...options,throwOnError:true}),isRaster};
+  window.PortalLayers={retry,revealLayer,filterSections,zoom,featureBounds,fitFeatureBounds,locateFeature,focusFeature,beginFeatureFocus,isFeatureFocusCurrent,get focus(){return focused;},details,exportLayer,sourceFeature,syncOrder,reorder,invalidatePending:()=>{generation++;beginFeatureFocus();pending.clear();renderCatalog();},validateGeoJSON:geojson,remove,clear:()=>{clearExternalSelection();for(const id of Array.from(layers.keys()))remove(id);},init,open,refresh,fullExtent,identify,setStyle,set3D,inspect,get active(){return layers.get(active);},get selection(){return selected;},selectLayer(id){if(id&&window.PortalAtlas?.contains(id)===false)window.PortalAtlas.addLayer(id);if(active!==id)beginFeatureFocus();active=id;refresh();},writeShare,handleExport,clearExternalSelection,catalog,get layers(){return layers;},add,addGeoJSON:(name,data,meta={},options={})=>add({...meta,id:meta.id||'import-'+(++seq),name,type:'geojson',data,sourceKind:'vector',analysisQuality:meta.analysisQuality||'complete-geometry'}, {...options,throwOnError:true}),isRaster};
 })();

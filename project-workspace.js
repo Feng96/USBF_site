@@ -26,7 +26,7 @@
       models: root.PortalLocalModels?.serializeModelEntries() || [],
       research: root.PortalModels?.enabled && PortalModels.current ? { id: PortalModels.current.id, method: PortalModels.method, edges: $('#model-edges').checked, roof: $('#model-roof-only').checked, visible: $('#model-visible').checked } : null,
       guideState: root.PortalTaskGuides?.signature?.()||null, outcomes:root.PortalWorkspaceActivity?.signature?.()||null,
-      bookmarks: root.PortalMapViews?.serialize() || [],
+      atlas: root.PortalAtlas?.signature()||0, bookmarks: root.PortalMapViews?.serialize() || [],
       legend: document.body.classList.contains('legend-visible'), layout: PortalComposer.projectOptions(), dataPolicy: root.PortalProject?.getDataPolicy?.() || 'latest'
     });
   }
@@ -318,7 +318,7 @@
       const button = event.target.closest('[data-example-project]');
       if (button) openExample(button);
     });
-    for (const name of ['portal-layers-changed', 'portal-style-changed', 'portal-models-changed', 'portal-crs-changed', 'portal-presentation-changed','portal-basemap-changed','portal-interface-changed','portal-release-changed','portal-guide-state-changed','portal-workspace-activity-changed']) document.addEventListener(name, schedule);
+    for (const name of ['portal-atlas-changed','portal-layers-changed', 'portal-style-changed', 'portal-models-changed', 'portal-crs-changed', 'portal-presentation-changed','portal-basemap-changed','portal-interface-changed','portal-release-changed','portal-guide-state-changed','portal-workspace-activity-changed']) document.addEventListener(name, schedule);
     document.addEventListener('click', event => { if (event.target.closest('[data-action=legend],.legend-title')) schedule(); if (event.target.closest('[data-clear-cache]')) { document.querySelectorAll('details.tools-menu[open]').forEach(el => { el.open = false; }); clearCache(); } });
     document.addEventListener('click', async event => {
       const button = event.target.closest('[data-project-resume]');

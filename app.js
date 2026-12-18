@@ -358,7 +358,7 @@
       if(tool!=='explore'){setTool('explore');return;}
       if(innerWidth<=700&&PortalSidebar.isOpen){PortalSidebar.close();$('[data-action=layers]').focus();}
     }
-    if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false])')){e.preventDefault();PortalSidebar.open('layers');$('#layer-filter').focus();}
+    if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false])')){e.preventDefault();PortalSidebar.open('layers');window.PortalProjectContents?.expand('map');$('#layer-filter').focus();}
     if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-feature]')){e.preventDefault();selectFeature(e.target.dataset.feature,true);}
     if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&e.target.matches('[data-tab]')){e.preventDefault();var tabs=['layers','models'],next=tabs[(tabs.indexOf(e.target.dataset.tab)+1)%2];$('[data-tab='+next+']').click();$('[data-tab='+next+']').focus();}
   });

@@ -1,0 +1,58 @@
+/* Project sources, reusable boundaries and current-map controls. */
+#layers-panel:has(.pc-section){padding-top:0;scroll-padding-block:4px}
+.pc-section{min-width:0;border-bottom:1px solid #d7e1dc}
+.pc-section [hidden]{display:none!important}
+.pc-heading{display:flex;align-items:center;gap:4px;background:#f4f7f5;padding:0 9px 0 4px}
+.pc-toggle,.pc-plus,.pc-quick{display:flex;align-items:center;min-height:34px;color:#23493e}
+.pc-toggle{flex:1;gap:8px;min-width:0;font-size:13px;font-weight:650;text-align:left;padding:7px 8px}
+.pc-toggle::before{content:'';width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(-45deg);margin-inline:2px}
+.pc-toggle[aria-expanded=true]::before{transform:rotate(45deg) translate(-1px,-1px)}
+.pc-count{margin-left:auto;padding:1px 5px;border-radius:4px;background:#e3ebe6;font-size:11px;color:#3f5d50;font-variant-numeric:tabular-nums}
+.pc-plus,.pc-quick{width:32px;justify-content:center;font-size:19px;color:#236a58;border-radius:5px}
+.pc-plus:hover,.pc-toggle:hover,.pc-quick:hover,.pc-info:hover,.pc-action:hover{background:#e7f2ea}
+.pc-toggle:focus-visible,.pc-plus:focus-visible,.pc-info:focus-visible,.pc-quick:focus-visible,.pc-dialog button:focus-visible,.pc-search:focus-visible{outline:2px solid #206855;outline-offset:-2px}
+#contents-data{padding:8px 12px}
+#contents-map{padding-top:10px}
+.pc-empty,.pc-note{line-height:1.45;font-size:12px;color:#50645a;margin:0}
+.pc-empty{font-size:11px;padding-inline:3px}
+.pc-search{width:100%;display:block;min-height:30px;border:1px solid #c6d5cc;border-radius:5px;background:white;padding:5px 8px;color:var(--ink);font-size:12px}
+.pc-search::placeholder{color:#576b61}
+.pc-search:not([hidden])~.pc-empty{margin-top:6px}
+.pc-list{margin:0;padding:0;max-height:min(220px,27vh);overflow-y:auto;list-style:none}
+.pc-row{display:flex;align-items:center;gap:5px;border-bottom:1px solid #e7ede9}
+.pc-row:last-child{border:0}
+.pc-info{flex:1;text-align:left;min-width:0;padding:8px 4px;color:var(--ink);line-height:1.35}
+.pc-info>span,.pc-name{display:block}
+.pc-name{font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pc-info .pc-format{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:11px;overflow-wrap:anywhere;color:#4b6056;margin-top:3px}
+.pc-kind{border-radius:3px;color:#2b5270;background:#eef4fb;padding:1px 4px;font-weight:600}
+.pc-ready{color:#155741;background:#e4f3ea}
+.pc-location{margin-top:2px;color:#51665a;font-size:11px}
+.pc-location b{color:#834122}
+.pc-dialog{width:508px;padding:22px;overflow-wrap:anywhere;font-size:13px}
+.pc-dialog .dialog-heading{margin-bottom:12px}
+.pc-dialog .dialog-heading h2{font-size:19px;font-weight:600}
+.pc-dialog .icon-button{flex-shrink:0;font-size:21px}
+.pc-meta{display:grid;grid-template-columns:minmax(72px,26%) 1fr;gap:5px 14px;font-size:12px;line-height:1.5;margin:0 0 10px}
+.pc-meta dt{color:#4f6258}
+.pc-meta dd{margin:0}
+.pc-tools{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}
+.pc-action,.pc-link,.pc-delete{font-size:12px;min-height:33px;padding:6px 9px;font-weight:550;color:#185e48}
+.pc-action{background:white;border:1px solid #c8d8ce;border-radius:5px}
+.pc-tools [data-contents-action=load]{background:#206855;color:#fff;border-color:#206855}
+.pc-tools [data-contents-action=load]:hover{background:#164a3e}
+.pc-dialog [data-contents-action=load]:focus-visible{outline-color:white;outline-offset:-4px}
+.pc-link,.pc-delete{text-decoration:underline;text-underline-offset:3px}
+.pc-delete{padding-inline:0;margin-top:10px;color:#932b27}
+.pc-maps h3{font-size:13px;font-weight:650;margin:18px 0 5px}
+.pc-map-row{display:flex;align-items:center;gap:4px;padding:7px 0;border-bottom:1px solid var(--line)}
+.pc-map-row>span{flex:1;min-width:0}
+.pc-map-row small{display:block;color:#52685c;margin-top:3px}
+.pc-map-row button{max-width:36%}
+@media(max-width:700px){
+  .pc-list{max-height:24svh}
+  .pc-plus,.pc-toggle,.pc-quick,.pc-search,.pc-action,.pc-link,.pc-delete{min-height:38px}
+  .pc-plus,.pc-quick{min-width:38px}
+  .pc-dialog{padding:16px;max-height:88svh}
+  .pc-map-row button{padding-inline:6px}
+}

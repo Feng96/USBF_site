@@ -8,6 +8,16 @@ Use **GIS tools → Find a tool** to search the existing commands in English or 
 
 Choose **Save project** under the Project name to return to the same work later. The next time you visit in the same browser profile, **Continue recent Project** opens your latest saved Project.
 
+## Maps, data and study areas in version 2.0
+
+1. **Project Data** lists sources, formats, record availability and the maps that use each dataset. Choose a dataset to reuse it on another map. Removing it from a map preserves the project copy. Deleting it from the project removes it from all maps.
+2. **Study Areas** holds named polygon boundaries. Draw a boundary, import GeoPackage or GeoJSON, or generate a boundary from records or a selection. A buffer can keep distant groups separate. A convex hull also covers the gaps between groups. Export one or all boundaries to a GeoPackage for another GIS.
+3. **Map Layers** controls the current map. PMTiles previews follow the view. Choose **Load analysis data** to work with original records. Choose a source, a boundary and the destination map. Saving the boundary is optional. The result keeps the original request geometry even if the saved area later changes.
+4. **+ New map** creates a map at the current location. Reuse analysis data, load a new area, or start an empty map. A layout map copies the current presentation and opens the page designer. **Map options** also offers duplicate, rename, delete and a linked comparison. A second renderer runs only during comparison. The comparison uses the current basemap and a 2D view of supported layers. Viewport services and local engine previews are excluded.
+5. **Save project** stores the maps, layer references, camera positions and styles. In-memory browser selections belong to a map for this session. Save a selection as a layer to keep it. Local engine results still require their original workspace. Older project files open with one map.
+
+For spatial selection and statistics, choose the input records first. **Outside** searches only those records. For example, to find buildings outside a neighborhood, load a larger area such as the county, then use the neighborhood as the reference. **Intersects** includes features touching the boundary. **Positive area inside** excludes edge-only contact. A building's whole footprint and the part inside the boundary are reported separately. Overlapping study areas may count the same building in multiple rows.
+
 ## Native result handoff (1.21)
 
 A completed local task means its result file is ready. **Add to analysis layers**

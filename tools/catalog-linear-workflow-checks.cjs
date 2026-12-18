@@ -77,7 +77,7 @@ module.exports = async qa => {
       PortalDataWorkspace.worksets().some(layer => layer.data?.provenance?.workspaceWorkset), null, {timeout:60000});
     ok(routes.geoRequests.length > 0 && await page.evaluate(({shape, id}) => {
       const rows = PortalDataWorkspace.current().data.features;
-      return JSON.stringify(PortalDataWorkspace.range().mask.geometry) === shape &&
+      return JSON.stringify(PortalDataWorkspace.loadingRange(PortalDataWorkspace.current()).mask.geometry) === shape &&
         rows.length === 1 && rows[0].properties.usbf_id === id;
     }, {shape:geometry, id:fixture.feature.properties.usbf_id}),
     'A single load keeps the polygon and returns the original GeoParquet record without a manual save');

@@ -1,7 +1,7 @@
 /* Semantic checks against the actual vendored Turf build; no browser/network. */
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
 const root=path.resolve(__dirname,'..'),turf=require(path.join(root,'vendor/turf-7.2.0.min.js'));
-const context=vm.createContext({console,setTimeout,clearTimeout,turf,Date});vm.runInContext(fs.readFileSync(path.join(root,'analysis-data.js'),'utf8'),context);
+const context=vm.createContext({console,setTimeout,clearTimeout,turf,Date});for(const file of ['study-relations.js','analysis-data.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),context);
 const A=context.PortalAnalysisData,checks=[];
 const ok=(value,message)=>{assert(value,message);checks.push(message);console.log('PASS',message);};
 const same=(actual,expected,message)=>{assert.deepStrictEqual(JSON.parse(JSON.stringify(actual)),expected,message);checks.push(message);console.log('PASS',message);};

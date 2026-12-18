@@ -43,7 +43,7 @@
   function stableID(value){return typeof value==='string'&&value.trim()!==''||typeof value==='number'&&Number.isFinite(value);}
   function isBuildingLayer(layer){
     const p=layer?.data?.provenance||layer?.cfg?.provenance,c=capabilities(layer),features=layer?.data?.features;
-    if(!c.geometryAnalysis||p?.operation||layer?.data?.analysis?.operation||layer?.cfg?.sourceKind==='drawing'||p?.role==='user-drawing')return false;
+    if(!c.geometryAnalysis||(p?.operation&&p.operation!=='filter')||(layer?.data?.analysis?.operation&&layer.data.analysis.operation!=='filter')||layer?.cfg?.sourceKind==='drawing'||p?.role==='user-drawing')return false;
     return ['usbf','gba','nyc'].includes(layer.cfg.driver)||['dc-government','training-heights'].includes(layer.cfg.id)||layer.cfg.dataRole==='buildings'||p?.featureRole==='buildings'||!!(features?.length&&features.every(f=>polygon(f)&&stableID(f.properties?.usbf_id)));
   }
   function sameFeature(a,b){if(a===b)return true;const ap=a?.properties||{},bp=b?.properties||{};for(const key of ['usbf_id','model_id','doitt_id','OBJECTID','objectid','building_id'])if(stableID(ap[key])&&stableID(bp[key]))return String(ap[key])===String(bp[key]);if(stableID(ap.source)&&stableID(ap.id)&&stableID(bp.source)&&stableID(bp.id))return ap.source===bp.source&&String(ap.id)===String(bp.id);if(stableID(a?.id)&&stableID(b?.id))return String(a.id)===String(b.id)&&JSON.stringify(a.geometry)===JSON.stringify(b.geometry);return JSON.stringify([a?.geometry,ap])===JSON.stringify([b?.geometry,bp]);}
@@ -176,36 +176,62 @@
   function histogram(input,bins=10){const data=input.map(number).filter(v=>v!==null);if(!data.length)return [];bins=Math.min(30,Math.max(2,Math.floor(bins)));let low=Infinity,high=-Infinity;for(const x of data){low=Math.min(low,x);high=Math.max(high,x);}if(low===high){const padding=Math.max(Math.abs(low)*.05,1);low-=padding;high+=padding;}const step=(high-low)/bins;if(!Number.isFinite(step)||step<=0)throw Error('Values exceed the supported chart range.');const rows=Array.from({length:bins},(_,i)=>({low:low+step*i,high:low+step*(i+1),count:0}));for(const x of data)rows[Math.min(bins-1,Math.max(0,Math.floor((x-low)/step)))].count++;return rows;}
   async function measure(snapshot,options={}){requireGeometry(snapshot);const areas=[],lengths=[],types={};for(let i=0;i<snapshot.features.length;i++){abort(options.signal);const f=snapshot.features[i],type=f.geometry?.type||'Missing';types[type]=(types[type]||0)+1;areas.push(geometryValue(f,'$area_m2'));lengths.push(geometryValue(f,'$length_m'));if(i%64===63){options.onProgress?.(i+1,snapshot.features.length);await tick();}}return {area_m2:summarize(areas),length_m:summarize(lengths),types,measurement:'Turf spherical Earth measurements in metres and square metres; polygon length includes hole boundaries.',provenance:snapshot.provenance};}
   function requireGeometry(snapshot){if(!snapshot?.capabilities?.geometryAnalysis||snapshot.provenance?.spatialEligible===false)throw Error('Original vector geometry is required. Tile fragments cannot be used for spatial analysis.');}
-  function spatialGuard(snapshot){requireGeometry(snapshot);if(snapshot.features.length>limits.spatialFeatures||snapshot.provenance.vertexCount>limits.spatialVertices)throw Error('Spatial tools support up to '+limits.spatialFeatures.toLocaleString()+' records and '+limits.spatialVertices.toLocaleString()+' vertices per input. Choose a smaller area.');for(const f of snapshot.features){if(!f.geometry)throw Error('A record has no geometry. Use a source with valid geometry.');if(vertices(f.geometry)>limits.geometryVertices)throw Error('One geometry exceeds '+limits.geometryVertices.toLocaleString()+' vertices. Simplify the original geometry or select another record.');if(turf().booleanValid && !turf().booleanValid(f))throw Error('A record contains invalid geometry. Repair the source before this spatial operation.');}}
+  function spatialGuard(snapshot,skipEmpty=false){requireGeometry(snapshot);if(snapshot.features.length>limits.spatialFeatures||snapshot.provenance.vertexCount>limits.spatialVertices)throw Error('Spatial tools support up to '+limits.spatialFeatures.toLocaleString()+' records and '+limits.spatialVertices.toLocaleString()+' vertices per input. Choose a smaller area.');for(const f of snapshot.features){if(skipEmpty&&!vertices(f.geometry))continue;if(!f.geometry)throw Error('A record has no geometry. Use a source with valid geometry.');if(vertices(f.geometry)>limits.geometryVertices)throw Error('One geometry exceeds '+limits.geometryVertices.toLocaleString()+' vertices. Simplify the original geometry or select another record.');if(turf().booleanValid && !turf().booleanValid(f))throw Error('A record contains invalid geometry. Repair the source before this spatial operation.');}}
   function prop(props,key,value){let name=key;while(Object.prototype.hasOwnProperty.call(props,name))name+='_';props[name]=value;}
   function item(source,geometry,attributes={}){const p=clone(source.properties||{});for(const [key,value] of Object.entries(attributes))prop(p,'analysis_'+key,value);return {type:'Feature',geometry,properties:p,...(source.id===undefined?{}:{id:source.id})};}
-  function referenceGuard(reference){if(!reference?.capabilities?.wholeLayer||!reference.features.every(polygon))throw Error('Choose a complete loaded GeoJSON polygon layer as the reference or zones. View-dependent records and tile fragments cannot define complete analysis zones.');spatialGuard(reference);}
+  function referenceGuard(reference){if(!reference?.capabilities?.wholeLayer||!reference.features.length||!reference.features.every(polygon))throw Error('Choose a complete loaded GeoJSON polygon layer as the reference or zones. View-dependent records and tile fragments cannot define complete analysis zones.');spatialGuard(reference);}
   function provenanceFor(snapshot,reference,operation,parameters){const licenses=new Set([...(snapshot.provenance.licenses||[]),...(reference?.provenance.licenses||[])]);return {version:1,operation,parameters,capturedAt:new Date().toISOString(),scope:'derived-from-explicit-snapshots',scopeLabel:'Derived from '+snapshot.provenance.scopeLabel+(reference?' using '+reference.provenance.name:''),spatialEligible:true,geometryQuality:'derived-source-geometry',limited:!!snapshot.provenance.limited||!!reference?.provenance.limited,licenses:Array.from(licenses),lineage:[clone(snapshot.provenance),...(reference?[clone(reference.provenance)]:[])],measurement:'Turf 7.2; geographic measurements use metres / square metres. This browser run is limited to the stated input snapshots.'};}
   async function run(snapshot,operation,options={}){
-    spatialGuard(snapshot);const reference=options.reference,t=turf(),features=[],parameters={};let outputVertices=0;abort(options.signal);
+    const relational=operation==='filter'||operation==='aggregate',relations=root.PortalStudyRelations;
+    spatialGuard(snapshot,relational);const reference=options.reference,t=turf(),features=[],parameters={},summaries=[];let outputVertices=0;abort(options.signal);
     function append(feature){outputVertices+=vertices(feature.geometry);if(outputVertices>limits.vertices||features.length>=limits.features)throw Error('The result exceeds the browser analysis limits. Reduce the inputs.');features.push(feature);}
     const allowed=['buffer','clip','intersect','filter','aggregate','centroid','measure'];if(!allowed.includes(operation))throw Error('Unknown spatial operation.');
     if(['clip','intersect','filter','aggregate'].includes(operation)){referenceGuard(reference);if(snapshot.features.length*reference.features.length>limits.pairs)throw Error('This operation exceeds '+limits.pairs.toLocaleString()+' feature pairs. Reduce the inputs.');}
     if(operation==='buffer'){const d=number(options.distance);if(d===null||d<=0||d>100000)throw Error('Enter a buffer distance greater than 0 and up to 100,000 metres.');parameters.distance_m=d;}
-    if(operation==='filter'){parameters.predicate=options.predicate==='representative-point'?'representative-point':'intersects';}
+    if(relational){
+      parameters.predicate=relations.check(options.predicate);
+      parameters.relationship=relations.labels[parameters.predicate];
+      parameters.count_rule=operation==='aggregate'?'Evaluate each reference polygon separately. A record can match several zones.':'Test each input record once against the union of reference polygons. Retain its complete geometry and original fields.';
+      parameters.area_rule='Sum whole and intersected polygon area separately for matching records. Overlapping records can contribute the same area more than once.';
+      parameters.excluded_geometry_rule='Records with missing or empty geometry match no spatial relationship.';
+      parameters.inputScope=snapshot.provenance.inputContract?.recordMode||snapshot.provenance.scope;
+      if(parameters.predicate==='outside')parameters.scope_warning='Outside is limited to the chosen input records. The tool never searches beyond the loaded data.';
+    }
     const boxes=reference?.features.map(f=>extentOf([f]));let mask=null;
     if(operation==='clip'){
       if(reference.features.length>100||reference.provenance.vertexCount>20000)throw Error('Clip masks support up to 100 polygons and 20,000 vertices. Use a smaller zone layer.');
       mask=reference.features.length===1?reference.features[0]:t.union(t.featureCollection(reference.features));if(!mask)throw Error('The clipping mask is empty.');parameters.mask='Union of reference polygons; overlapping masks do not duplicate results.';
     }
-    if(operation==='aggregate'){
-      parameters.count_rule='Each input record intersecting a zone is counted once in that zone. A record may contribute to overlapping zones.';parameters.area_rule='Sum of per-record polygon intersection areas; overlapping input records may overlap. Points and lines contribute zero area.';
-      const sourceBoxes=snapshot.features.map(f=>extentOf([f]));
-      for(let z=0;z<reference.features.length;z++){
-        abort(options.signal);const zone=reference.features[z];let count=0,area=0,polygons=0,points=0,lines=0;
-        for(let i=0;i<snapshot.features.length;i++){
-          const f=snapshot.features[i];if(boxesIntersect(sourceBoxes[i],boxes[z])&&t.booleanIntersects(f,zone)){
-            count++;if(polygon(f)){polygons++;const clipped=t.intersect(t.featureCollection([f,zone]));if(clipped)area+=t.area(clipped);}else if(['Point','MultiPoint'].includes(f.geometry.type))points++;else lines++;
+    if(relational){
+      const aggregate=operation==='aggregate',zones=aggregate?reference.features:[null];
+      const sources=snapshot.features.map(relations.source);
+      for(let z=0;z<zones.length;z++){
+        abort(options.signal);
+        const zone=zones[z],area=aggregate?relations.prepare(zone):relations.union(reference.features);
+        const name=aggregate?String(zone.properties?.name??zone.properties?.NAME??zone.properties?.area_id??zone.id??(zones.length===1?reference.provenance.name:z+1)):reference.provenance.name;
+        const row=relations.summary(name,parameters.predicate);
+        let polygons=0,points=0,lines=0,collections=0;
+        for(let i=0;i<sources.length;i++){
+          const f=snapshot.features[i];
+          if(relations.accumulate(row,sources[i],area)){
+            if(!aggregate)append(clone(f));
+            if(polygon(f))polygons++;
+            else if(['Point','MultiPoint'].includes(f.geometry.type))points++;
+            else if(f.geometry.type==='GeometryCollection')collections++;
+            else lines++;
           }
-          if(i%16===15){abort(options.signal);options.onProgress?.(z*snapshot.features.length+i+1,reference.features.length*snapshot.features.length);await tick();}
+          if(i%16===15){abort(options.signal);options.onProgress?.(z*sources.length+i+1,zones.length*sources.length);await tick();}
         }
-        append(item(zone,clone(zone.geometry),{record_count:count,polygon_count:polygons,point_record_count:points,line_record_count:lines,intersection_area_m2:area}));await tick();
+        summaries.push(row);
+        if(aggregate)append(item(zone,clone(zone.geometry),{
+          predicate:row.predicate,record_count:row.matched,polygon_count:polygons,point_record_count:points,line_record_count:lines,collection_record_count:collections,
+          whole_area_m2:row.wholeAreaM2,intersection_area_m2:row.intersectionAreaM2,
+          within_count:row.within,partial_count:row.partial,touches_count:row.touches,outside_count:row.outside,
+          intersects_count:row.intersects,positive_area_count:row.positiveArea,excluded_count:row.excluded
+        }));
+        await tick();
       }
+      abort(options.signal);
     }else for(let i=0;i<snapshot.features.length;i++){
       abort(options.signal);const f=snapshot.features[i];
       if(operation==='buffer'){const buffered=t.buffer(f,parameters.distance_m,{units:'meters',steps:8});if(!buffered)throw Error('A buffer could not be constructed. Check the input geometry.');append(item(f,buffered.geometry,{buffer_m:parameters.distance_m}));}
@@ -216,15 +242,13 @@
         if(!polygon(f))throw Error('Intersection overlay supports polygon inputs.');const box=extentOf([f]);
         for(let z=0;z<reference.features.length;z++){if(boxesIntersect(box,boxes[z])){const clipped=t.intersect(t.featureCollection([f,reference.features[z]]));if(clipped)append(item(f,clipped.geometry,{zone_index:z+1,zone_properties:clone(reference.features[z].properties)}));}if(z%16===15){abort(options.signal);await tick();}}
         parameters.output_rule='One output for each intersecting input/zone pair. Overlapping reference zones may produce overlapping outputs.';
-      }else if(operation==='filter'){
-        const candidate=parameters.predicate==='representative-point'?t.pointOnFeature(f):f,box=extentOf([candidate]);
-        for(let z=0;z<reference.features.length;z++){if(boxesIntersect(box,boxes[z]) && (parameters.predicate==='representative-point'?t.booleanPointInPolygon(candidate,reference.features[z]):t.booleanIntersects(candidate,reference.features[z]))){append(item(f,clone(f.geometry)));break;}if(z%32===31){abort(options.signal);await tick();}}
       }
       if(features.length>limits.features)throw Error('The result exceeds '+limits.features.toLocaleString()+' records. Reduce the inputs.');
       if(i%16===15){options.onProgress?.(i+1,snapshot.features.length);await tick();}
     }
     const provenance=provenanceFor(snapshot,reference,operation,parameters);provenance.featureCount=features.length;provenance.vertexCount=outputVertices;provenance.extent=extentOf(features);
-    return {type:'FeatureCollection',name:operation+' — '+snapshot.provenance.name,features,provenance,analysis:{operation,parameters,createdAt:provenance.capturedAt,inputRecords:snapshot.features.length,outputRecords:features.length,referenceRecords:reference?.features.length||0}};
+    if(operation==='filter')Object.assign(provenance,{featureRole:snapshot.provenance.featureRole,autoHeight:snapshot.provenance.autoHeight,heightField:snapshot.provenance.heightField,geometryQuality:snapshot.provenance.geometryQuality||'full-loaded-source-geometry'});
+    return {type:'FeatureCollection',name:operation+' — '+snapshot.provenance.name,features,provenance,analysis:{operation,parameters,...(relational?{summaries}:{}),createdAt:provenance.capturedAt,inputRecords:snapshot.features.length,outputRecords:features.length,referenceRecords:reference?.features.length||0}};
   }
   async function overview(snapshot,options={}){
     if(!snapshot?.features)throw Error('Choose some data first.');

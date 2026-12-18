@@ -15,7 +15,7 @@
   const ready=root.PortalDataWorkspace?.ready?.(layer)??!!(cap.geometryAnalysis&&cfg.type==='geojson'&&!area),engine=root.PortalNativeEngine?.status?.(),workspace=engine?.information?.workspace?.id||engine?.information?.workspaceId;
   const nativeReady=native&&!!engine?.connected&&workspace===cfg.nativeSource.workspaceId;
   const loadable=source?!!(source.browserLoad||source.nativeLoad):!!(ready||native||cap.kind==='on-demand'||cfg.type==='viewport'&&typeof layer?.reload==='function');
-  const order=Array.from(root.PortalLayers?.layers.values()||[]),at=order.indexOf(layer),noLayer='Choose a layer first.',fixed='Load a fixed analysis workset before using this operation.',nativeConnection='Connect the workspace containing the full native result.',display='This layer contains display records only. Load original vector records first.';
+  const order=Array.from(root.PortalLayers?.layers.values()||[]).filter(item=>root.PortalAtlas?.contains?.(item.id)!==false),at=order.indexOf(layer),noLayer='Choose a layer first.',fixed='Load a fixed analysis workset before using this operation.',nativeConnection='Connect the workspace containing the full native result.',display='This layer contains display records only. Load original vector records first.';
   const role=area?'boundary':native?'native':ready?'analysis':'display';
   const byId={},actions=ids.map(id=>{
    let enabled=attached,reason=attached?'':noLayer,scope='layer';
@@ -65,6 +65,7 @@
    if(root.PortalReadOnlyMode)require(['zoom','view-sample','details','table'].includes(id),'This shared map is read-only.');
    let label=labels[id];
    if(id==='table')label=native||ready?'Attribute table':area?'Boundary attribute table':['pmtiles','vector'].includes(cfg.type)||layer?.renderTiled?'Tile attribute preview':'Preview attributes';
+   if(id==='remove'&&root.PortalAtlas)label='Remove from map';
    if(id==='load-data'&&role==='display')label='Choose area & load records';
    if(id==='statistics'&&(ready||native))label='Count & summarize';
    if(id==='export'&&area)label='Download boundary';else if(id==='export')label='Download records';
@@ -113,7 +114,7 @@
    return '<button type="button" class="'+esc(options.className||'layer-purpose-action')+'" data-layer-action="'+a.id+'" data-layer-action-label="'+esc(a.label)+'" data-layer-id="'+esc(state.layerId)+'"'+(attribute?' '+attribute+'="'+esc(state.layerId)+'"':'')+(legacy?' data-purpose-action="'+esc(legacy)+'" data-purpose-layer="'+esc(state.layerId)+'"':'')+(a.enabled?'':' disabled aria-disabled="true"')+(hint?' title="'+esc(t(hint))+'"':'')+' data-i18n>'+esc(a.label)+'</button>'+(options.explainDisabled&&!a.enabled?'<small class="layer-action-reason" data-i18n>'+esc(a.reason)+'</small>':'');
   }).join('');
  }
- function settings(layer,field){const row=root.document?.querySelector('[data-added-row="'+layer.id+'"]'),details=row?.querySelector('.layer-details');if(details)details.open=true;const input=row?.querySelector(field);input?.focus();if(field==='[data-added-name]')input?.select();return row;}
+ function settings(layer,field){root.PortalProjectContents?.expand('map');const row=root.document?.querySelector('[data-added-row="'+layer.id+'"]'),details=row?.querySelector('.layer-details');if(details)details.open=true;const input=row?.querySelector(field);input?.focus();if(field==='[data-added-name]')input?.select();return row;}
  function recordMode(options){
   const value=options.mode??options.scope;if(value===undefined)return null;
   const mode=root.PortalDataWorkspace?.normalize?root.PortalDataWorkspace.normalize(value):value==='layer'?'all':value;
@@ -135,7 +136,7 @@
   if(id==='zoom')return L.zoom(layer);
   if(id==='view-sample'){const [lon,lat,zoom]=layer.cfg.start;return root.portal.map.jumpTo({center:[lon,lat],zoom});}
   if(id==='up'||id==='down')return L.reorder(layer.id,id);
-  if(id==='remove')return L.remove(layer.id);
+  if(id==='remove')return root.PortalAtlas?root.PortalAtlas.removeLayer(layer.id,root.PortalAtlas.current().id):L.remove(layer.id);
   if(id==='details')return L.details(layer);
   if(id==='rename')return settings(layer,'[data-added-name]');
   if(id==='style')return layer.rasterResource?root.PortalImport.styleRaster(layer):settings(layer,root.PortalLayers.isRaster(layer)?'[data-added-opacity]':'[data-added-color]');
@@ -180,7 +181,7 @@
    if(layer.cfg.originalFile&&!root.PortalDataWorkspace.ready(layer)){const file=layer.cfg.originalFile,url=root.URL.createObjectURL(file),a=root.document.createElement('a');a.href=url;a.download=file.name||layer.cfg.name;a.click();root.setTimeout(()=>root.URL.revokeObjectURL(url),1000);return;}
    L.selectLayer(layer.id);if(options.format==='geojson'&&!mode)return L.exportLayer(layer);return root.PortalComposer.open('download',{layerId:layer.id,...(mode?{scope:mode}:{})});
   }
-  if(id==='retry'){const cfg={...layer.cfg},style={restore:true,allowDuplicate:true,visible:layer.visible,opacity:layer.opacity,colorMode:layer.colorMode,sourceFilter:layer.sourceFilter,minArea:layer.minArea,heightField:layer.heightField,...(layer.colorField?{colorField:layer.colorField,colorStops:layer.colorStops,colorUnit:layer.colorUnit}:{} )};L.remove(layer.id);return L.add(cfg,style);}
+  if(id==='retry')return L.retry(layer.id);
   if(id==='duplicate'){
    const cfg=layer.cfg,style={restore:true,allowDuplicate:true,visible:layer.visible,opacity:layer.opacity,colorMode:layer.colorMode,sourceFilter:layer.sourceFilter,minArea:layer.minArea,heightField:layer.heightField,...(layer.colorField?{colorField:layer.colorField,colorStops:layer.colorStops,colorUnit:layer.colorUnit}:{} )};
    const copy=cfg.type==='geojson'?await L.addGeoJSON(cfg.name+' · copy',root.PortalGISCore.clone(layer.data),{...cfg,id:undefined,color:layer.color},style):await L.add({...cfg,color:layer.color,type:cfg.type==='raster-pmtiles'?'pmtiles':cfg.type,name:cfg.name+' · copy'},style);
@@ -203,7 +204,8 @@
    // Scoped workspaces and guides own their additional scope checks and wording.
    if(button.dataset.layerActionOwned)continue;
    const value=button.dataset.layerId||button.dataset.purposeLayer||root.PortalLayers?.active?.id,action=get(value,button.dataset.layerAction);if(!action)continue;
-   button.disabled=!action.enabled;button.setAttribute('aria-disabled',String(!action.enabled));button.title=t(action.reason||'');if(button.hasAttribute('data-layer-action-label')&&button.dataset.layerActionLabel!==action.label){button.dataset.layerActionLabel=action.label;button.textContent=action.label;root.PortalI18n?.refresh?.(button);}
+   button.disabled=!action.enabled;button.setAttribute('aria-disabled',String(!action.enabled));button.title=t(action.reason||(action.id==='remove'?action.label:''));if(button.hasAttribute('data-layer-action-label')&&button.dataset.layerActionLabel!==action.label){button.dataset.layerActionLabel=action.label;button.textContent=action.label;root.PortalI18n?.refresh?.(button);}
+   if(action.id==='remove'&&button.dataset.addedRemove)button.setAttribute('aria-label',t(action.label)+' · '+resolve(value).cfg.name);
    const reason=button.nextElementSibling;if(reason?.classList.contains('layer-action-reason'))reason.textContent=action.enabled?'':action.reason;
   }
  }

@@ -349,7 +349,7 @@
    request.areaOnly=true;
    request.onArea=area=>area===root.PortalDataWorkspace.area()&&advance(initial);
   }else{
-   request.guided=true;
+   request.guided=true;request.requireArea=task==='compare';
    request.onLoaded=layer=>advance(action==='second-data'?initial:layer);
    const preview=root.PortalLayers.active;
    if(action!=='second-data'&&preview&&!eligible(preview)&&root.PortalDataSources?.describe(preview).originalAvailable)request.layer=preview;

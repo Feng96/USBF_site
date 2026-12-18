@@ -3228,3 +3228,230 @@ Object.assign(window.PortalTranslations['zh-CN'], {
  });
 })();
 ;
+/* i18n-project-atlas-zh.js */
+Object.assign(window.PortalTranslations['zh-CN'],{
+ 'Project maps':'项目地图','Explore map':'浏览地图','Analysis map':'分析地图','Layout map':'制图地图',
+ '+ New map':'+ 新建地图','New map':'新建地图','Map options':'地图选项','Map name':'地图名称','Map purpose':'地图用途','Analysis input':'分析输入',
+ 'Finish or cancel the current operation before switching maps.':'请先完成或取消当前操作，再切换地图。',
+ 'Rename map':'重命名地图','Duplicate map':'复制地图','Delete map':'删除地图','Design page':'设计页面',
+ 'Delete this map? All datasets and study areas will stay in the project.':'确定删除这张地图吗？数据和研究区都将保留在项目中。',
+ 'Compare with':'对比地图','Compare side by side':'并排对比','Close comparison':'关闭对比',
+ 'Linked 2D view · current basemap':'二维联动 · 当前底图','Unavailable layers':'无法对比的图层数',
+ 'Choose an area and load records':'选择范围并加载记录','Start with an empty map':'从空地图开始',
+ 'Browse previews at the current location. Add layers from Project Data.':'在当前位置浏览预览图层。从项目数据中添加图层。',
+ 'Reuse project records or load a new area. Other maps keep their own styles and views.':'复用项目中的记录，或指定新范围加载数据。其他地图保留各自的样式和视角。',
+ 'Start with a copy of this map, then design a page for export.':'复制当前地图，单独设计要导出的页面。',
+ 'Boundary mode':'范围用法','Exact boundary':'实际边界','Bounding box':'外接矩形',
+ 'Choose a saved study area first.':'请先选择已保存的研究区。','Also save this boundary in Study Areas':'同时将此边界保存到研究区',
+ 'Show results in':'结果添加到','Current map':'当前地图','New analysis map':'新建分析地图'
+});
+;
+/* i18n-project-contents-zh.js */
+/* Dataset, field, area and user-defined map names stay unchanged. */
+(function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
+Contents|内容
+Project Data|项目数据
+Study Areas|研究区
+Map Layers|地图图层
+Add data to the project|向项目添加数据
+Add a dataset to this map|向当前地图添加数据
+Create Study Area|创建研究区
+Search project data…|搜索项目数据…
+Search project data|搜索项目数据
+No matching datasets.|没有匹配的数据。
+Data added to any map will appear here.|此处汇总项目中所有地图添加的数据。
+Hidden on this map|当前地图中已隐藏
+Dataset details|数据详情
+Project only|尚未加入地图
+Used on {count} maps|用于 {count} 张地图
+On this map|已在当前地图
+Add to current map|添加到当前地图
+Partial coverage|覆盖不全
+Source unavailable|数据源不可用
+Use|用途
+Status|状态
+Data extent (EPSG:4326)|数据范围 (EPSG:4326)
+Extent type|范围类型
+Bounding box of the records. Saving a Study Area is optional.|记录的最小外接矩形。可按需另存为研究区。
+Loading boundary|加载范围
+Working format|处理格式
+Bounds (EPSG:4326)|边界坐标 (EPSG:4326)
+Zoom to loading boundary|定位加载范围
+Original format|原始格式
+Release|版本
+File size|文件大小
+Load another area|加载其他区域的记录
+Extract by area|按范围提取现有记录
+Save loading boundary as Study Area|将加载范围保存为研究区
+Study Area saved|已保存研究区
+Maps in this project|此项目中的地图
+Current map|当前地图
+Show layer|显示图层
+Remove from map|从地图移除
+Remove from project|从项目移除
+Remove “{name}” from the project?|确定从项目中移除“{name}”吗？
+It will also be removed from these maps.|以下地图中的该图层也将被移除。
+This cannot be undone. Original files on your computer will stay in place.|此操作无法撤销。电脑上的原始文件会保留。
+`.trim().split('\n')){const at=row.indexOf('|');d[row.slice(0,at)]=row.slice(at+1);}})();
+;
+/* i18n-relation-zh.js */
+/* Relationship names, selection rules and area measurements. */
+(function(){
+ const d=window.PortalTranslations['zh-CN'];
+ for(const row of `
+Spatial relationship|空间关系
+All saved study areas|全部已保存研究区
+Select by spatial relationship|按空间关系筛选
+Intersects · includes boundary contact|相交 · 包含仅接触边界
+Within · fully inside|完全落入 · 允许内侧贴边
+Partly inside|部分落入
+Touches only|仅接触边界
+Outside · disjoint|范围外 · 完全不相交
+Positive area inside|有面积落入
+Representative point inside or on the boundary|代表点位于范围内或边界上
+Include any contact, even a shared edge or corner.|包含所有相交记录，共边或共点也计入。
+No part lies outside and some interior lies inside. A footprint may share an edge with the area.|整个要素均在范围内，且部分内部位于范围内部。建筑轮廓可以从内侧贴边。
+Some interior lies inside and some part lies outside. A shared edge alone does not qualify.|一部分在范围内部，一部分在外部。仅共边或共点不计入。
+The geometries meet only at the boundary. They share no interior.|只在边界接触，内部没有重合。
+Only disjoint records in the chosen input qualify. Areas beyond the loaded data are not searched.|仅统计当前输入中与研究范围完全分离的记录。不会搜索未加载的数据。
+The input already intersects the saved area. Choose all workset records or a selection to find records outside that same area.|当前输入已经按保存范围筛选。要查找该范围以外的记录，请将输入改为全部记录或已选记录。
+Include polygons with positive area inside, including fully contained polygons. Boundary contact alone contributes zero.|包含与研究范围重合面积大于零的面，包括完全落入的面。仅接触边界的面不计入。
+Test one point on each feature, including points on the boundary. The rest of the feature may extend outside.|按每个要素上的一个代表点判断，边界上的点也计入。其余部分可以在范围外。
+Each original record is tested once against the combined area.|先合并研究范围，再对每条原始记录判断一次。
+Each zone is tested separately. A building can match more than one zone.|逐区统计。同一栋建筑可能在多个区中计入。
+Replaces the selection with matching original records. A layer with several polygons is treated as one combined area.|用匹配的原始记录替换当前选择。图层中的多个面按合并范围判断。
+Spatial relationships require a browser workset. Native zone reports support intersects only.|请用浏览器中的分析数据集进行空间关系分析。本地引擎的分区报告仅支持相交。
+Local engine selection includes every record touching or overlapping the drawn polygon. Other relationships require a browser workset.|本地引擎会选中与所绘多边形接触或重叠的记录。其他关系需使用浏览器中的分析数据集。
+Choose a supported spatial relationship.|请选择支持的空间关系。
+Choose a nonempty polygon boundary.|请选择非空的多边形边界。
+Zone|分区
+Within|完全落入
+Outside|范围外
+Intersects|相交
+No geometry|无几何
+Matching records|匹配记录数
+Whole footprint area · m²|完整轮廓面积 · 平方米
+Area inside · m²|实际落入面积 · 平方米
+Both areas sum the matching footprints. Only the part inside the zone contributes to the second area. Overlapping footprints can count the same ground twice.|两项面积均按匹配记录逐栋累加。完整面积保留整栋轮廓，实际落入面积只计分区内的部分。不同建筑重叠的部分可能重复计算。
+Spatial relationships for all input records|当前输入的空间关系分布
+Intersects includes within, partly inside and touches. Empty geometry is excluded from every relationship.|相交包括完全落入、部分落入和仅接触边界。无几何的记录不计入任何空间关系。
+Download relationship counts and areas · CSV|下载空间关系与面积统计 · CSV
+The local engine returns whole footprint areas only. Area inside and other relationships are unavailable.|本地引擎仅返回完整轮廓面积，无法提供实际落入面积及其他空间关系。
+{output} result features from {input} input records.|输入 {input} 条记录，输出 {output} 个要素。
+`.trim().split('\n')){
+  const i=row.indexOf('|');d[row.slice(0,i)]=row.slice(i+1);
+ }
+})();
+;
+/* i18n-study-areas-zh.js */
+/* Interface strings only. Project and source names retain their original language. */
+Object.assign(window.PortalTranslations['zh-CN'], {
+  "Use up to 1,000 boundaries, 500,000 vertices and 32 MiB per file.": "每份文件最多 1,000 个边界、500,000 个顶点，且不超过 32 MiB。",
+  "The input changed. Preview the new boundary before saving.": "输入已更改。请重新预览边界后再保存。",
+  "Choose a vector layer or import a boundary first.": "请先选择矢量图层或导入边界。",
+  "This shared map is read-only.": "此共享地图为只读。",
+  "GeoPackage processing timed out. Use a smaller file.": "处理 GeoPackage 超时，请使用更小的文件。",
+  "The local GeoPackage reader could not start. Reload and try again.": "无法启动本机 GeoPackage 读取器，请刷新后重试。",
+  "Choose a GeoPackage or GeoJSON file.": "请选择 GeoPackage 或 GeoJSON 文件。",
+  "Choose a valid GeoJSON file containing polygons.": "请选择含面要素的有效 GeoJSON 文件。",
+  "The boundary file needs a supported EPSG coordinate system.": "边界文件需要使用受支持的 EPSG 坐标系。",
+  "Choose a polygon boundary.": "请选择面边界。",
+  "Create a study area first.": "请先创建研究区。",
+  "Use up to 1,500 features when combining polygons.": "合并多边形时请使用不超过 1,500 个要素。",
+  "Polygon outlines": "多边形轮廓",
+  "Buffer": "缓冲区（Buffer）",
+  "Convex hull": "凸包（Convex hull）",
+  "Bounding box": "外接矩形",
+  "Original loading boundary": "最初加载数据时的范围",
+  "Combine both areas": "合并两个研究区",
+  "Keep the shared area": "保留重叠部分",
+  "Subtract the second area": "扣除第二个研究区",
+  "Choose a layer with a loading boundary.": "请选择保存了加载范围的图层。",
+  "Select features on this layer first.": "请先在此图层上选择要素。",
+  "Some records have no geometry. Select records with geometry first.": "部分记录缺少几何信息，请先选择具有几何信息的记录。",
+  "This extent has no area. Use a buffer instead.": "该范围面积为零，请使用缓冲区。",
+  "A hull needs three points that do not lie on one line. Use a buffer instead.": "凸包需要至少三个不共线的点，请尝试缓冲区。",
+  "Choose two different study areas.": "请选择两个不同的研究区。",
+  "Choose a boundary method.": "请选择生成边界的方法。",
+  "No area remains. Change the boundaries or operation.": "操作结果为空，请更改边界或计算方式。",
+  "Use this boundary": "使用此边界",
+  "Current": "当前",
+  "On this map": "已显示",
+  "Off this map": "未显示",
+  "Load data": "加载数据",
+  "Zoom to": "定位",
+  "Area tools": "研究区工具",
+  "Revision {n}": "第 {n} 版",
+  "Polygon boundary": "面边界",
+  "Derived from partial coverage.": "基于部分覆盖的数据生成。",
+  "Hide on this map": "在此地图隐藏",
+  "Show on this map": "在此地图显示",
+  "Edit boundary": "编辑边界",
+  "Filter records": "筛选记录",
+  "Summarize": "汇总统计",
+  "Generate area": "生成研究区",
+  "Export": "导出",
+  "Remove from project": "从项目移除",
+  "Save a boundary to reuse it for loading, selection or analysis.": "保存边界后，可在加载数据、选择要素或分析时重复使用。",
+  "Create area": "创建研究区",
+  "Import": "导入",
+  "Find a study area": "搜索研究区",
+  "No matching areas.": "未找到匹配的研究区。",
+  "Export all": "全部导出",
+  "Close": "关闭",
+  "Study areas": "研究区",
+  "Create a study area": "创建研究区",
+  "Draw or choose a boundary": "绘制或选择边界",
+  "Use the current view, draw on the map, enter coordinates or choose a state or county.": "使用当前视野、在地图上绘制、输入坐标或选择州、县。",
+  "Import a boundary": "导入边界",
+  "Open a GeoPackage or GeoJSON file on this device.": "打开本机的 GeoPackage 或 GeoJSON 文件。",
+  "Generate from data": "从数据生成",
+  "Use a layer or selected features to create a buffer, convex hull or bounding box.": "用图层或选中的要素创建缓冲区、凸包或外接矩形。",
+  "Combine study areas": "组合研究区",
+  "Merge two areas, keep their overlap or subtract one from the other.": "合并两个区域、保留重叠部分，或从一个区域扣除另一个区域。",
+  "Export study areas": "导出研究区",
+  "{count} study areas": "{count} 个研究区",
+  "File format": "文件格式",
+  "One polygon layer in EPSG:4326. Open it in GIS software or import it into another project.": "导出为一个 EPSG:4326 面图层，可用 GIS 软件打开或导入其他项目。",
+  "Download": "下载",
+  "Save to Results": "保存到 Results",
+  "GeoPackage or GeoJSON": "GeoPackage 或 GeoJSON",
+  "Choose a file with one polygon layer. Files stay on this device.": "选择只含一个面图层的文件。文件留在本机。",
+  "Back": "返回",
+  "Source layer": "来源图层",
+  "Features to use": "使用的要素",
+  "Boundary method": "生成方式",
+  "All loaded features ({n})": "全部已加载的要素（{n}）",
+  "Selected features ({n})": "已选要素（{n}）",
+  "Preview boundary": "预览边界",
+  "Keep the outlines. Overlapping polygons are merged, and gaps stay empty.": "保留轮廓。重叠多边形将合并，间隙保持空白。",
+  "Create a zone around each feature and merge overlapping zones.": "为每个要素生成缓冲区，并合并重叠的部分。",
+  "Wrap the outermost points. The area between them is included.": "连接最外围的点，包含各点之间的区域。",
+  "Use the smallest north-up rectangle covering the features.": "使用覆盖所有要素的最小正北向矩形。",
+  "Reuse the boundary requested when loading this layer. It may extend beyond the records.": "恢复加载此图层时指定的范围，可能超出实际记录的分布。",
+  "Include both boundaries, even where they do not touch.": "保留两个区域，即使它们不相连。",
+  "Keep only the part covered by both boundaries.": "只保留两个研究区共同覆盖的区域。",
+  "Remove the second area from the first one.": "从第一个研究区中扣除第二个研究区覆盖的部分。",
+  "Buffer distance (m)": "缓冲距离（m）",
+  "Second study area": "第二个研究区",
+  "{count} boundaries · {crs}": "{count} 个边界 · {crs}",
+  "Boundaries to import": "要导入的边界",
+  "Save each as a separate area": "分别保存为独立研究区",
+  "Merge into one area": "合并为一个研究区",
+  "Combined area before overlap removal": "各区面积之和（含重复区域）",
+  "Area": "面积",
+  "{count} separate study areas": "将分别保存 {count} 个研究区",
+  "Area name": "研究区名称",
+  "Save all to project": "全部保存到项目",
+  "Save to project": "保存到项目",
+  "Give the study area a name.": "请为研究区命名。",
+  "Could not add the study area. Please try again.": "未能添加研究区，请重试。",
+  "Working on this device…": "正在本机处理…",
+  "Saved to {path}": "已保存到 {path}",
+  "Choose a valid GeoPackage with one polygon layer.": "请选择只包含一个面图层的有效 GeoPackage。",
+  "A boundary is empty, invalid, or has unsupported dimensions. Choose 2D polygons.": "边界为空、无效或维度不受支持。请选择二维多边形。",
+  "Could not create the GeoPackage. Check the area names and try again.": "无法创建 GeoPackage，请检查研究区名称并重试。",
+  "No saved study areas.": "还没有已保存的研究区。",
+  "Enter a buffer distance greater than 0 and up to 100,000 metres.": "缓冲距离必须大于 0 且不超过 100,000 米。"
+});
+;

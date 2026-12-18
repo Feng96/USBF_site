@@ -7,7 +7,7 @@
   function sync() {
     const active = currentTab();
     const heading = $('#sidebar-heading');
-    const label = { layers: 'Layers', models: 'Models', catalog: 'Catalog' }[active] || 'Layers';
+    const label = { layers: 'Contents', models: 'Models', catalog: 'Catalog' }[active] || 'Contents';
     const translated = window.PortalI18n?.t(label) || label;
     if (heading && heading.textContent !== translated) heading.textContent = translated;
     const addData = $('#sidebar-add-data');
