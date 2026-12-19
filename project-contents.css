@@ -1,29 +1,49 @@
-/* Project sources, reusable boundaries and current-map controls. */
-#layers-panel:has(.pc-section){padding-top:0;scroll-padding-block:4px}
-.pc-section{min-width:0;border-bottom:1px solid #d7e1dc}
-.pc-section [hidden]{display:none!important}
-.pc-heading{display:flex;align-items:center;gap:4px;background:#f4f7f5;padding:0 9px 0 4px}
-.pc-toggle,.pc-plus,.pc-quick{display:flex;align-items:center;min-height:34px;color:#23493e}
-.pc-toggle{flex:1;gap:8px;min-width:0;font-size:13px;font-weight:650;text-align:left;padding:7px 8px}
-.pc-toggle::before{content:'';width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(-45deg);margin-inline:2px}
-.pc-toggle[aria-expanded=true]::before{transform:rotate(45deg) translate(-1px,-1px)}
-.pc-count{margin-left:auto;padding:1px 5px;border-radius:4px;background:#e3ebe6;font-size:11px;color:#3f5d50;font-variant-numeric:tabular-nums}
-.pc-plus,.pc-quick{width:32px;justify-content:center;font-size:19px;color:#236a58;border-radius:5px}
-.pc-plus:hover,.pc-toggle:hover,.pc-quick:hover,.pc-info:hover,.pc-action:hover{background:#e7f2ea}
-.pc-toggle:focus-visible,.pc-plus:focus-visible,.pc-info:focus-visible,.pc-quick:focus-visible,.pc-dialog button:focus-visible,.pc-search:focus-visible{outline:2px solid #206855;outline-offset:-2px}
-#contents-data{padding:8px 12px}
+/* One sidebar surface at a time. Project sources are shared by all frames. */
+#layers-panel:has(.pc-section){padding-top:0;scroll-padding-block:51px 12px}
+#layers-panel [hidden]{display:none!important}
+.pc-nav{display:flex;align-items:center;gap:6px;position:sticky;top:0;background:#fff;border-bottom:1px solid #e4ece7;z-index:2;padding:6px 12px}
+.pc-destination,.pc-plus,.pc-quick,.pc-reuse,.pc-main-action,.pc-guide{font-size:12px;line-height:1.35;min-height:32px;color:#235b4b;font-weight:550;padding:6px 9px;border-radius:5px;overflow-wrap:anywhere}
+.pc-destination{display:flex;align-items:center;gap:4px;justify-content:space-between;text-align:left;flex:1;min-width:0;padding:5px 7px}
+.sidebar-title>.pc-nav{position:static;margin:0 3px 0 auto;padding:0;border:0}
+.sidebar-title>.pc-nav .pc-destination{background:#f0f6f3;color:#205a49;font-size:11px;gap:4px;min-height:28px}
+.sidebar-title>.pc-nav .pc-destination:hover{background:#dfede5}
+.sidebar-title>.pc-nav .pc-destination::after{display:none}
+.sidebar-title>.pc-nav .pc-count{padding:0 3px;background:none}
+.sidebar:has(#layers-panel[hidden]) .sidebar-title>.pc-nav,.sidebar-title>.pc-nav[hidden]{display:none}
+.pc-destination::after{content:"›";font-size:16px;margin-left:auto}
+.pc-nav:has(.pc-destination + .pc-destination) .pc-destination::after,.pc-destination[data-contents-open=map]::after{display:none}
+.pc-count{padding:1px 5px;border-radius:4px;background:#e8f0ed;font-size:11px;color:#3f5d50;font-variant-numeric:tabular-nums}
+.pc-destination:hover,.pc-plus:hover,.pc-quick:hover,.pc-info:hover,.pc-action:hover,.pc-reuse:hover,.pc-guide:hover{background:#e7f2ea}
+.pc-destination:focus-visible,.pc-plus:focus-visible,.pc-info:focus-visible,.pc-quick:focus-visible,.pc-dialog button:focus-visible,.pc-search:focus-visible,.pc-reuse:focus-visible,.pc-main-action:focus-visible,.pc-guide:focus-visible{outline:2px solid #206855;outline-offset:-2px}
+.pc-section{min-width:0}
+#contents-data,#contents-areas{padding:0 12px}
 #contents-map{padding-top:10px}
+.pc-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 0;font-size:13px}
+.pc-heading>div{min-width:0}
+.pc-target{display:block;color:#52665c;font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-plus,.pc-reuse,.pc-quick,.pc-main-action{border:1px solid #c2d6cb;flex-shrink:0}
+.pc-plus,.pc-quick{max-width:45%}
+.pc-quick{min-width:50px}
+.pc-quick[data-pc-action=hide]{border-color:transparent;color:#52665c}
+.pc-quick[data-pc-action=add],.pc-main-action{background:#1e6956;border-color:#1e6956;color:white}
+.pc-quick[data-pc-action=add]:hover,.pc-main-action:hover{background:#165445}
+.pc-frame-tools{display:flex;align-items:center;justify-content:flex-start;gap:6px;margin:0 14px 10px}
+.pc-frame-tools .pc-guide{font-size:11px;text-align:left;font-weight:500}
+.pc-reuse{margin-left:auto;margin-right:10px}
+#layers-panel .empty-layers{padding:21px 16px 26px;text-align:center;font-size:13px}
+#layers-panel .empty-layers p{color:#55695f;font-size:12px;line-height:1.45;margin:5px auto 13px;max-width:24ch}
+#layers-panel .empty-layers button{padding:8px 14px;border-radius:5px;border:1px solid #bfd5c8;color:#1c5e4b;font-weight:600;text-decoration:none;font-size:12px}
+.pc-list{margin:0;padding:0;list-style:none}
 .pc-empty,.pc-note{line-height:1.45;font-size:12px;color:#50645a;margin:0}
 .pc-empty{font-size:11px;padding-inline:3px}
 .pc-search{width:100%;display:block;min-height:30px;border:1px solid #c6d5cc;border-radius:5px;background:white;padding:5px 8px;color:var(--ink);font-size:12px}
 .pc-search::placeholder{color:#576b61}
 .pc-search:not([hidden])~.pc-empty{margin-top:6px}
-.pc-list{margin:0;padding:0;max-height:min(220px,27vh);overflow-y:auto;list-style:none}
 .pc-row{display:flex;align-items:center;gap:5px;border-bottom:1px solid #e7ede9}
 .pc-row:last-child{border:0}
 .pc-info{flex:1;text-align:left;min-width:0;padding:8px 4px;color:var(--ink);line-height:1.35}
 .pc-info>span,.pc-name{display:block}
-.pc-name{font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pc-info .pc-name{font-size:12px;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .pc-info .pc-format{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:11px;overflow-wrap:anywhere;color:#4b6056;margin-top:3px}
 .pc-kind{border-radius:3px;color:#2b5270;background:#eef4fb;padding:1px 4px;font-weight:600}
 .pc-ready{color:#155741;background:#e4f3ea}
@@ -50,9 +70,8 @@
 .pc-map-row small{display:block;color:#52685c;margin-top:3px}
 .pc-map-row button{max-width:36%}
 @media(max-width:700px){
-  .pc-list{max-height:24svh}
-  .pc-plus,.pc-toggle,.pc-quick,.pc-search,.pc-action,.pc-link,.pc-delete{min-height:38px}
-  .pc-plus,.pc-quick{min-width:38px}
+  .pc-plus,.pc-destination,.pc-quick,.pc-search,.pc-action,.pc-link,.pc-delete{min-height:38px}
+  .pc-plus,.pc-quick{min-width:44px}.pc-reuse{margin-right:3px;padding-inline:6px;font-size:11px}
   .pc-dialog{padding:16px;max-height:88svh}
   .pc-map-row button{padding-inline:6px}
 }

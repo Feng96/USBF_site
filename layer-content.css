@@ -1,36 +1,35 @@
-/* Two capability groups share the existing layer rows and action registry. */
-.layer-group-nav{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:6px;padding:4px 12px;margin-bottom:6px;background:white;border-bottom:1px solid #e3ebe6;font-size:11px}
-.layer-group-nav[hidden]{display:none}
-.layer-group-nav span{color:#53675e}
-.layer-group-nav button{padding:5px 6px;min-height:30px;color:#205d4e;text-decoration:underline;text-underline-offset:3px}
-.layer-group-nav button:focus-visible{outline:2px solid #267361;outline-offset:-2px}
-.layer-content-section>summary,.layer-content-section .added-row{scroll-margin-top:42px}
-.layer-content-order-note{margin:0 18px 12px;font-size:11px;line-height:1.5;color:#51665c}
-.layer-content-section{margin:0 12px 12px;border:1px solid #d5e1d9;border-radius:7px;overflow:hidden;background:#fff}
-.layer-content-section>summary{display:flex;align-items:center;gap:8px;padding:12px 11px;background:#f2f7f4;color:#244f40;font-size:12px;font-weight:650;cursor:pointer;list-style:none}
-.layer-content-section>summary::-webkit-details-marker{display:none}
-.layer-content-section>summary::before{content:'▸';font-size:11px;flex-shrink:0}
-.layer-content-section[open]>summary::before{content:'▾'}
-.layer-content-section>summary:focus-visible{outline:2px solid #267361;outline-offset:-3px}
-.layer-content-section[data-layer-content-section=display]>summary{background:#f1f5f9;color:#34536b}
-.layer-section-count{margin-left:auto;min-width:22px;text-align:center;font-size:10px;border:1px solid #cbdad1;border-radius:10px;padding:2px 5px;font-variant-numeric:tabular-nums;background:#fff;color:#526c5e;white-space:nowrap}
-.layer-section-note{margin:9px 11px 2px;font-size:12px;line-height:1.5;color:#455c50}
-.layer-content-section .layer-purpose-actions{gap:6px;align-items:center}
-.layer-content-section .layer-purpose-actions>button:first-of-type:not([hidden]){padding:6px 9px;border:1px solid #c4d6cc;border-radius:4px;background:#f2f7f4;color:#235340;text-decoration:none;text-align:start}
-.layer-content-section[data-layer-content-section=display] .layer-purpose-actions>button:first-of-type:not([hidden]){color:#284d65;border-color:#c4d5e0;background:#f3f7fa}
-.layer-content-section .layer-purpose-actions>button:focus-visible{outline:2px solid #267361;outline-offset:2px}
-.layer-content-section .added-row{padding:12px 10px!important}
-.layer-content-section .added-row:last-of-type{border-bottom:0}
-.layer-content-section .added-main{gap:6px}
-.layer-content-section .added-main .layer-activate{min-width:0;overflow-wrap:anywhere}
-.layer-content-section .added-main .catalog-swatch{width:10px;height:10px}
-.layer-section-empty,.layer-section-no-match{padding:10px 12px 14px;margin:0;font-size:11px;line-height:1.6;color:var(--muted)}
-.layer-section-empty p{margin:0 0 7px}
-.layer-section-empty button{font-size:11px;color:#216b59;text-decoration:underline;text-underline-offset:3px;text-align:left}
-.layer-stack-position{margin:4px 0 3px 19px;color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
-.layer-stack-position b{font-weight:600;color:#526b5c}
-@media(max-width:700px){.layer-content-section{margin-left:10px;margin-right:10px}.layer-content-order-note{margin-left:15px;margin-right:15px}}
-
+/* A single stack follows the drawing order of the current map. */
+#added-layers .added-row{display:block;position:relative;min-width:0;padding:9px 12px!important;scroll-margin:52px 0 12px;border-bottom:1px solid #e4ece7}
+#added-layers .is-active-layer{box-shadow:inset 3px 0 0 #28765e;background:#f2f8f5}
+#added-layers .added-main{display:grid;grid-template-columns:17px 38px minmax(0,1fr) 31px;align-items:center;gap:7px}
+#added-layers .added-main input{margin:0;width:16px;height:16px;cursor:pointer;accent-color:#236b58}
+#added-layers .added-main .layer-activate{line-height:1.32;font-size:13px;font-weight:600;text-align:left;min-height:30px;min-width:0;overflow-wrap:anywhere;color:#203e34;text-decoration:none;padding:2px 0}
+#added-layers .added-main .layer-dismiss{color:#536f61;width:30px;height:28px;align-self:start;border-radius:4px;font-size:17px}
+#added-layers .added-main .layer-activate{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#added-layers .added-main .layer-dismiss:hover{color:#8f3131;background:#fbecec}
+#added-layers .row-hidden .layer-activate{color:#61756b;font-weight:500}
+#added-layers .layer-details{margin:0;font-size:12px}
+#added-layers .layer-details>summary{position:absolute;right:10px;top:44px;padding:0 4px;line-height:22px;min-width:28px;list-style:none;text-align:center;border-radius:4px;font-size:11px;font-weight:600;color:#365d51}
+#added-layers .layer-details>summary::-webkit-details-marker{display:none}
+#added-layers .layer-details>summary:hover,#added-layers .layer-details[open]>summary{background:#e0ede6}
+#added-layers .layer-details[open]{border-top:1px solid #dce8e0;padding:8px 2px 4px;margin-top:6px}
+#added-layers .row-info{font-size:12px;line-height:1.45;color:#51665b}
+#added-layers .row-info p{margin:0 0 5px}
+#added-layers .row-purpose{margin:4px 0 0 24px;min-height:23px}
+#added-layers .layer-purpose{padding:0;margin:0;background:none;border:0}
+#added-layers .layer-purpose-badges{gap:4px;margin:0 56px 0 0;min-height:22px;display:flex;align-items:center;flex-wrap:wrap}
+#added-layers .layer-purpose-badges>*{font-size:10.5px;line-height:1.3;overflow-wrap:anywhere}
+#added-layers .layer-purpose-actions{display:flex;flex-wrap:wrap;align-items:center;margin:2px 0 0;gap:2px 10px}
+#added-layers .layer-purpose-actions button{font-weight:550;line-height:1.4;font-size:11px;min-height:24px;text-align:left;color:#19624e;text-decoration:none;padding:2px 0}
+#added-layers .layer-purpose-actions button:hover{text-decoration:underline}
+#added-layers .layer-purpose-actions button:disabled{color:#63796e}
+#added-layers .layer-details .added-actions{display:block;margin:5px 0}
+#added-layers .layer-details .layer-order-actions{margin:5px 0}
+#added-layers .layer-action-profile-note{display:none}
+#added-layers [data-frame-kind=layout] .layer-details .layer-action-profile-note{display:block}
+#added-layers .added-row :focus-visible{outline:2px solid #23684e;outline-offset:1px}
+#added-layers .added-row[hidden]{display:none!important}
+@media(max-width:700px){#added-layers .added-main{grid-template-columns:20px 38px minmax(0,1fr) 30px}#added-layers .added-main .layer-dismiss{width:30px;min-height:34px}#added-layers .layer-purpose-actions button{min-height:32px}}
 /* A building source can be browsed immediately or opened with its original records. */
 .source-card.source-with-records{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,184px);gap:8px 16px;align-items:start}
 .source-with-records .source-card-copy{grid-column:1;grid-row:1/4}

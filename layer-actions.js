@@ -101,9 +101,19 @@
   if(root.PortalReadOnlyMode){primary=primary.filter(id=>available(id));data=data.filter(id=>available(id));return {...state,label,note,primary,data,map:map.filter(id=>available(id)),management:shared.filter(id=>available(id))};}
   return {...state,label,note,primary,data,map,management:shared.filter(id=>!data.includes(id))};
  }
+ // Show a single routine action in Explore. The same operations stay available
+ // in the details menu. Layout concentrates on presentation and drawing order.
+ function sidebarPrimary(state){
+  const kind=root.PortalAtlas?.current()?.kind;
+  if(kind==='layout')return [];
+  if(kind!=='explore')return state.primary;
+  // A regional source outside the view first needs a path to its coverage.
+  return state.primary.filter(id=>id!=='style'&&!(state.role==='display'&&id==='table')).slice(0,1);
+ }
  function markupProfile(value,options={}){
   const state=profile(value),sidebar=options.surface==='sidebar';
-  const visibleActions=ids=>sidebar?ids.filter(id=>!state.primary.includes(id)&&!['up','down','remove','details'].includes(id)):ids;
+  const primary=sidebarPrimary(state);
+  const visibleActions=ids=>sidebar?ids.filter(id=>!primary.includes(id)&&!['up','down','remove'].includes(id)):ids;
   const groups=[['data',state.label,visibleActions(state.data)],['map','Map display',visibleActions(state.map)],['management','Layer management',visibleActions(state.management)]];
   return '<div class="layer-action-profile" data-layer-action-profile="'+esc(state.role)+'"><p class="layer-action-profile-note" data-i18n>'+esc(state.note)+'</p>'+groups.filter(g=>g[2].length).map(([id,title,chosen])=>'<section class="layer-action-group" data-layer-action-group="'+id+'"><strong data-i18n>'+esc(title)+'</strong><div>'+markup(value,{ids:chosen,legacyAdded:sidebar,explainDisabled:false})+'</div></section>').join('')+'</div>';
  }
@@ -139,6 +149,7 @@
   if(id==='remove')return root.PortalAtlas?root.PortalAtlas.removeLayer(layer.id,root.PortalAtlas.current().id):L.remove(layer.id);
   if(id==='details')return L.details(layer);
   if(id==='rename')return settings(layer,'[data-added-name]');
+  if(id==='style'&&root.PortalSymbols)return root.PortalSymbols.open(layer,root.document?.querySelector('[data-layer-symbols="'+layer.id+'"]'));
   if(id==='style')return layer.rasterResource?root.PortalImport.styleRaster(layer):settings(layer,root.PortalLayers.isRaster(layer)?'[data-added-opacity]':'[data-added-color]');
   if(id==='refresh')return layer.checkUpdates();
   if(id==='display-filter')return root.PortalInventory.openFilters(layer.id);
@@ -183,7 +194,7 @@
   }
   if(id==='retry')return L.retry(layer.id);
   if(id==='duplicate'){
-   const cfg=layer.cfg,style={restore:true,allowDuplicate:true,visible:layer.visible,opacity:layer.opacity,colorMode:layer.colorMode,sourceFilter:layer.sourceFilter,minArea:layer.minArea,heightField:layer.heightField,...(layer.colorField?{colorField:layer.colorField,colorStops:layer.colorStops,colorUnit:layer.colorUnit}:{} )};
+   const cfg=layer.cfg,style={restore:true,allowDuplicate:true,visible:layer.visible,symbology:layer.symbology?structuredClone(layer.symbology):null,opacity:layer.opacity,colorMode:layer.colorMode,sourceFilter:layer.sourceFilter,minArea:layer.minArea,heightField:layer.heightField,...(layer.colorField?{colorField:layer.colorField,colorStops:layer.colorStops,colorUnit:layer.colorUnit}:{} )};
    const copy=cfg.type==='geojson'?await L.addGeoJSON(cfg.name+' · copy',root.PortalGISCore.clone(layer.data),{...cfg,id:undefined,color:layer.color},style):await L.add({...cfg,color:layer.color,type:cfg.type==='raster-pmtiles'?'pmtiles':cfg.type,name:cfg.name+' · copy'},style);
    if(copy){root.PortalDraw?.restoreLayerLabels(copy);if(cfg.nativeSource&&root.PortalNativeResults?.supported(copy))await root.PortalNativeResults.attach(copy);}return copy;
   }
@@ -195,21 +206,23 @@
  const profileStates=new WeakMap();
  function refresh(){
   if(!root.document?.querySelectorAll)return;
+  const profiles=new Map();
   for(const row of root.document.querySelectorAll('[data-added-row]')){
-   const layer=resolve(row.dataset.addedRow),state=profile(layer),key=JSON.stringify([state.role,state.primary,state.data,state.map,state.management,state.actions.map(a=>[a.id,a.label,a.enabled,a.reason])]);
-   if(profileStates.get(row)!==key){const menu=row.querySelector('.added-actions'),primary=row.querySelector('.layer-purpose-actions');if(menu)menu.innerHTML=markupProfile(layer,{surface:'sidebar'});if(primary&&root.PortalLayerPurpose?.primaryMarkup)primary.innerHTML=root.PortalLayerPurpose.primaryMarkup(layer);profileStates.set(row,key);}
+   const layer=resolve(row.dataset.addedRow),state=profile(layer),key=JSON.stringify([state.role,sidebarPrimary(state),state.primary,state.data,state.map,state.management,state.actions.map(a=>[a.id,a.label,a.enabled,a.reason])]);
+   if(layer)profiles.set(layer.id,state);
+   if(profileStates.get(row)!==key){const menu=row.querySelector('.added-actions'),primary=row.querySelector('.layer-purpose-actions');if(menu)menu.innerHTML=markupProfile(layer,{surface:'sidebar'});if(primary&&root.PortalLayerPurpose?.primaryMarkup)primary.innerHTML=root.PortalLayerPurpose.primaryMarkup(layer,true);profileStates.set(row,key);}
   }
   for(const menu of root.document.querySelectorAll('[data-layer-actions-menu]'))menu.innerHTML=markupProfile(root.PortalLayers?.active,{surface:'ribbon'});
   for(const button of root.document.querySelectorAll('[data-layer-action]')){
    // Scoped workspaces and guides own their additional scope checks and wording.
    if(button.dataset.layerActionOwned)continue;
-   const value=button.dataset.layerId||button.dataset.purposeLayer||root.PortalLayers?.active?.id,action=get(value,button.dataset.layerAction);if(!action)continue;
+   const value=button.dataset.layerId||button.dataset.purposeLayer||root.PortalLayers?.active?.id,action=profiles.get(value)?.byId[canonical(button.dataset.layerAction)]||get(value,button.dataset.layerAction);if(!action)continue;
    button.disabled=!action.enabled;button.setAttribute('aria-disabled',String(!action.enabled));button.title=t(action.reason||(action.id==='remove'?action.label:''));if(button.hasAttribute('data-layer-action-label')&&button.dataset.layerActionLabel!==action.label){button.dataset.layerActionLabel=action.label;button.textContent=action.label;root.PortalI18n?.refresh?.(button);}
    if(action.id==='remove'&&button.dataset.addedRemove)button.setAttribute('aria-label',t(action.label)+' · '+resolve(value).cfg.name);
    const reason=button.nextElementSibling;if(reason?.classList.contains('layer-action-reason'))reason.textContent=action.enabled?'':action.reason;
   }
  }
- root.PortalLayerActions={ids,management,canonical,describe,get,profile,markup,markupProfile,run,refresh};
+ root.PortalLayerActions={ids,management,canonical,describe,get,profile,sidebarPrimary,markup,markupProfile,run,refresh};
  if(root.document){
   // A capture listener prevents legacy delegated handlers from running a second
   // operation. Scoped workspace buttons retain their explicit input contract.

@@ -9,17 +9,45 @@
  const copy=value=>structuredClone(value);
  const style=l=>root.PortalProject.layerStyle(l);
  const lookup=id=>sheets.find(m=>m.id===id);
- const contains=id=>!active||!known.has(id)||active.layerIds.includes(id);
+ const contains=id=>store().has(id)&&(!active||!known.has(id)||active.styles.has(id));
+ const drawOrder=map=>map.getLayersOrder();
  const current=()=>active;
  const maps=()=>sheets.slice();
  const display=m=>m.defaultName?ui(kinds[m.kind]):m.name;
  function newSheet(kind,name){
-  return {id:'map-'+(++sequence),kind,name:name||kinds[kind],defaultName:!name,layerIds:[],styles:new Map(),active:null,selection:new WeakMap()};
+  return {id:'map-'+(++sequence),kind,name:name||kinds[kind],defaultName:!name,layerIds:[],styles:new Map(),detached:new WeakMap(),active:null,selection:new WeakMap()};
+ }
+ // One source per project. Keep a layer's drawing order, visibility and symbols
+ // in each map, including when it is temporarily removed and then put back.
+ function attach(m,l,s){
+  if(!m.styles.has(l.id)){
+   const position=m.detached.get(l)?.index??
+    (root.PortalLayers.isRaster(l)?m.layerIds.findIndex(id=>!root.PortalLayers.isRaster(store().get(id))):-1);
+   if(position<0)m.layerIds.push(l.id);
+   else m.layerIds.splice(position,0,l.id);
+  }
+  m.styles.set(l.id,s);m.detached.delete(l);m.active=l.id;known.add(l.id);
+ }
+ // Imports can finish after the user has switched away from their original map.
+ // Register the destination before the first render event can claim the source.
+ function registerLayer(id,mapId){
+  if(!mapId||!active)return true;
+  const m=lookup(mapId),l=store().get(id);
+  if(!m||!l||root.PortalReadOnlyMode)return false;
+  if(known.has(id))return m.styles.has(id);
+  attach(m,l,style(l));
+  if(m!==active){
+   l.visible=false;
+   for(const part of l.renderIds)if(root.portal.map.getLayer(part))root.portal.map.setLayoutProperty(part,'visibility','none');
+  }
+  return true;
  }
  function reconcile(){
   if(!active||changing)return;
+  let comparisonStale=false;
   for(const id of known)if(!store().has(id)){
    known.delete(id);
+   if(comparison?.target.styles.has(id))comparisonStale=true;
    for(const m of sheets){
     m.layerIds=m.layerIds.filter(x=>x!==id);m.styles.delete(id);
     if(m.active===id)m.active=null;
@@ -29,7 +57,13 @@
    known.add(id);active.layerIds.push(id);active.styles.set(id,style(l));
   }
   active.layerIds=Array.from(store().keys()).filter(id=>active.styles.has(id));
-  active.active=root.PortalLayers.active?.id||null;
+  const selected=root.PortalLayers.active?.id;
+  active.active=active.styles.has(selected)?selected:active.layerIds.at(-1)||null;
+  if(comparisonStale)stopCompare();
+ }
+ function captureStyles(){
+  if(!active||changing)return;
+  for(const id of active.layerIds)if(store().has(id))active.styles.set(id,style(store().get(id)));
  }
  function capture(){
   reconcile();
@@ -37,30 +71,37 @@
   active.file=root.PortalBasemaps?.current().file;
   active.place=($('#map-place-name')?.textContent||'United States').slice(0,200);
   active.layout=root.PortalComposer.projectOptions();
-  for(const id of active.layerIds)active.styles.set(id,style(store().get(id)));
+  captureStyles();
  }
- function assignStyle(l,s){
+ function presentation(s){
   // Only validated, known presentation fields cross the file boundary.
-  Object.assign(l,{colorField:null,colorStops:null,colorUnit:''},style(s));
+  return {colorField:null,colorStops:null,colorUnit:'',symbology:null,...style(s)};
  }
  function redraw(){
   const map=root.portal.map;
-  const order=map.getStyle().layers.map(s=>s.id);
+  const order=drawOrder(map),reload=[];
   for(const [id,l] of store()){
    const s=active.styles.get(id);
+   if(l.reload&&l.visible!==!!s?.visible)reload.push(l);
    if(!s){l.visible=false;continue;}
-   assignStyle(l,s);
+   Object.assign(l,presentation(s));
    if(!l.syncNativeStyle)for(const part of l.renderIds){
     const type=map.getLayer(part)?.type;
     if(type)map.setPaintProperty(part,type+'-opacity',l.opacity);
    }
   }
-  for(const id of active.layerIds){
+  const requested=active.layerIds.flatMap(id=>{
    const l=store().get(id);
-   for(const part of order)if(l.renderIds.includes(part))map.moveLayer(part,map.getLayer('measure-line')?'measure-line':undefined);
+   return l?order.filter(part=>l.renderIds.includes(part)):[];
+  });
+  const used=new Set(requested),current=order.filter(part=>used.has(part));
+  if(requested.some((part,i)=>part!==current[i])){
+   const before=map.getLayer('measure-line')?'measure-line':undefined;
+   for(const part of requested)map.moveLayer(part,before);
   }
   root.PortalLayers.set3D();
   root.PortalLayers.selectLayer(active.active||active.layerIds.at(-1)||null);
+  for(const l of reload)l.reload(false);
   root.portal.saveView();
  }
  function changed(){
@@ -74,30 +115,47 @@
  }
  function addLayer(id,mapId=active?.id){
   const m=lookup(mapId),l=store().get(id);
-  if(!m||!l||root.PortalReadOnlyMode)return false;
-  if(m.layerIds.includes(id))return true;
-  capture();
-  const s={...style(l),visible:true};
-  m.layerIds.push(id);m.styles.set(id,s);known.add(id);m.active=id;
-  if(m===active)redraw();
+  if(!m||!l||changing||root.PortalReadOnlyMode)return false;
+  reconcile();
+  const existing=m.styles.has(id);
+  const previous=existing?(m===active?style(l):m.styles.get(id)):m.detached.get(l)?.style||style(l);
+  if(existing&&previous.visible&&m.active===id)return true;
+  if(comparison?.target===m)stopCompare();
+  attach(m,l,{...previous,visible:true});
+  if(m===active){
+   if(!existing){
+    // Move just this layer. Reordering every layer also invalidates tile renderers.
+    const map=root.portal.map,order=drawOrder(map);
+    const next=store().get(m.layerIds[m.layerIds.indexOf(id)+1]);
+    const before=order.find(part=>next?.renderIds.includes(part))||(map.getLayer('measure-line')?'measure-line':undefined);
+    for(const part of order)if(l.renderIds.includes(part))map.moveLayer(part,before);
+    root.PortalLayers.setStyle(id,presentation(m.styles.get(id)));
+   }else if(!l.visible)root.PortalLayers.setStyle(id,{visible:true});
+   root.PortalLayers.selectLayer(id);
+  }
   changed();return true;
  }
  function removeLayer(id,mapId=active?.id){
-  const m=lookup(mapId);
-  if(!m?.layerIds.includes(id)||root.PortalReadOnlyMode)return false;
-  capture();
+  const m=lookup(mapId),l=store().get(id);
+  if(!m?.styles.has(id)||!l||changing||root.PortalReadOnlyMode)return false;
+  reconcile();
+  if(comparison?.target===m)stopCompare();
+  m.detached.set(l,{index:m.layerIds.indexOf(id),style:m===active?style(l):m.styles.get(id)});
+  if(m===active&&l.visible)root.PortalLayers.setStyle(id,{visible:false});
+  m.selection.delete(l);
   m.layerIds=m.layerIds.filter(key=>key!==id);m.styles.delete(id);
   if(m.active===id)m.active=m.layerIds.at(-1)||null;
   if(m===active){
    if(root.PortalLayers.focus?.layerId===id)root.PortalLayers.clearExternalSelection();
    if(root.PortalInventory?.tableContext.layerId===id&&root.PortalInventory.tableContext.visible)root.PortalInventory.toggleTable();
-   redraw();
+   root.PortalLayers.selectLayer(m.active);
+   root.portal.saveView();
   }
   changed();return true;
  }
  async function switchTo(id,{loadingResult=false}={}){
   const next=lookup(id);
-  if(!next||root.PortalReadOnlyMode)return false;
+  if(!next||changing||root.PortalReadOnlyMode)return false;
   if(next===active)return true;
   if(!loadingResult&&blocked())return false;
   stopCompare();root.portal.map.stop();capture();
@@ -105,9 +163,12 @@
   changing=true;
   try{
    const v=next.view;
+   if(v.crs&&root.PortalCRS?.get()!==v.crs)root.PortalCRS?.definition(v.crs);
    if(v.basemap==='custom'){
     if(previous.file!==next.file||JSON.stringify(previous.view.customBasemap)!==JSON.stringify(v.customBasemap))await root.PortalBasemaps.restore(v.customBasemap,next.file);
    }else if(previous.view.basemap!==v.basemap)root.portal.setBasemap(v.basemap);
+   // Opening a different project invalidates any pending image decode.
+   if(!sheets.includes(next))return false;
    if(!loadingResult)root.PortalDataWorkspace?.hide();
    if(root.PortalInventory?.tableContext.visible)root.PortalInventory.toggleTable();
    root.PortalLayers.clearExternalSelection();root.portal.clearSelection();
@@ -116,13 +177,19 @@
    if(root.portal.view3d!==v.view3d)root.portal.setViewMode(v.view3d,false);
    root.PortalComposer.applyProjectOptions(next.layout);
    $('#map-place-name').textContent=next.place;
-   redraw();
+   if(v.crs&&root.PortalCRS?.get()!==v.crs)root.PortalCRS?.set(v.crs);
    root.portal.map.jumpTo({center:v.center,zoom:v.zoom,pitch:v.pitch,bearing:v.bearing});
+   redraw();
    root.PortalMapViews?.resetHistory();
   }catch(error){
-   active=previous;
+   if(!sheets.includes(next))return false;
+   if(active===next){
+    root.PortalGISSelection?.useMap(previous.selection);
+    active=previous;
+    redraw();
+   }
    root.portal.toast(error.message);return false;
-  }finally{changing=false;}
+  }finally{if(sheets.includes(next))changing=false;}
   reconcile();changed();return true;
  }
  function unique(kind){
@@ -132,7 +199,7 @@
   return name;
  }
  async function create({kind='analysis',name,layer,layers=[],duplicate=false,loadingResult=false}={}){
-  if(!active||root.PortalReadOnlyMode||!Object.hasOwn(kinds,kind)||(!loadingResult&&blocked()))return null;
+  if(!active||changing||root.PortalReadOnlyMode||!Object.hasOwn(kinds,kind)||(!loadingResult&&blocked()))return null;
   capture();
   const next=newSheet(kind,String(name||'').trim().slice(0,100)||unique(kind));
   Object.assign(next,{view:copy(active.view),file:active.file,place:active.place,layout:copy(active.layout)});
@@ -166,7 +233,7 @@
  }
  function restore(value,rows,files){
   if(root.PortalReadOnlyMode)return;
-  stopCompare();dialog?.close();
+  changing=false;stopCompare();dialog?.close();
   known=new Set();sheets=[];
   if(value){
    for(const item of value.maps){
@@ -234,6 +301,8 @@
      if(s.minArea>0&&areaField)filters.push(['>=',['coalesce',['to-number',['get',areaField]],0],s.minArea]);
      item.filter=filters;
     }
+    Object.assign(item.paint,root.PortalSymbols?.paint({...l,...s,symbology:s.symbology||null},item.type));
+    if(item.paint['line-dasharray']?.[1]===0)delete item.paint['line-dasharray'];
     include(item);
    }
   }
@@ -247,7 +316,7 @@
   const camera=()=>({center:main.getCenter(),zoom:main.getZoom(),bearing:main.getBearing(),pitch:0});
   try{
    const map=new root.maplibregl.Map({container:panel.firstChild,interactive:false,style:{version:8,sources,layers},...camera()});
-   const sync=()=>map.jumpTo(camera());main.on('move',sync);comparison={map,panel,sync};render();
+   const sync=()=>map.jumpTo(camera());main.on('move',sync);comparison={map,panel,sync,target:m};render();
   }catch(error){surface.classList.remove('atlas-split');panel.remove();main.resize();root.portal.toast(error.message);}
  }
  function button(action,label,run){
@@ -298,7 +367,7 @@
     const m=await create({kind,name:title,layer:kind==='analysis'?store().get(input.value):null});
     if(!m)return;
     if(kind==='layout')root.PortalComposer.open('map');
-    else root.PortalProjectContents?.show('data');
+    else root.PortalProjectContents?.show('map');
    };
   }
   footer.append(submit);dialog.showModal();
@@ -325,12 +394,14 @@
   $('#map-column').prepend(bar);
   dialog=document.createElement('dialog');dialog.id='atlas-dialog';dialog.setAttribute('aria-labelledby','atlas-title');document.body.append(dialog);
   active=newSheet('explore');sheets=[active];capture();
+  root.PortalGISSelection?.useMap(active.selection);
   document.addEventListener('portal-layers-changed',reconcile);
+  document.addEventListener('portal-style-changed',captureStyles);
   document.addEventListener('portal-language-changed',render);
   render();root.portal.map.resize();
  }
  if(!root.PortalReadOnlyMode){
-  root.PortalAtlas={maps,current,contains,addLayer,removeLayer,switchTo,create,acceptResult,serialize,restore,compare,stopCompare,signature:()=>revision};
+  root.PortalAtlas={maps,current,contains,registerLayer,addLayer,removeLayer,switchTo,create,acceptResult,serialize,restore,compare,stopCompare,signature:()=>revision};
   document.addEventListener('portal-ready',init);
  }
 })(globalThis);

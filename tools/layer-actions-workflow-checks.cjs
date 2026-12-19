@@ -29,9 +29,9 @@ module.exports=async qa=>{
  ok(await row(ids.first).locator('[data-added-name]').evaluate(el=>el===document.activeElement)&&await p.evaluate(id=>PortalLayers.active.id!==id,ids.first),'Rename edits the clicked row without changing another layer');
  await p.evaluate(id=>PortalLayerActions.run('duplicate',id),ids.first);ok(await p.evaluate(()=>PortalLayers.active.cfg.name==='Imported Shapefile · copy'&&PortalLayers.active.data.features[0].properties.original_id==='9007199254740993123'),'Duplication retains independent original records through the shared action');
  await p.locator('#interface-language').selectOption('zh-CN');await row(ids.preview).locator('.layer-details').evaluate(d=>d.open=true);
- ok(await row(ids.preview).locator('.layer-purpose-actions [data-layer-action=table]').innerText()===await p.evaluate(()=>PortalI18n.t('Preview attributes')),'Display table entry translates as a preview rather than a complete attribute table');
+ ok(await row(ids.preview).locator('.layer-details [data-layer-action=table]').innerText()===await p.evaluate(()=>PortalI18n.t('Preview attributes')),'Display table entry translates as a preview rather than a complete attribute table');
  await p.evaluate(()=>PortalLayers.refresh());await p.locator('#interface-language').selectOption('en');await row(ids.preview).locator('.layer-details').evaluate(d=>d.open=true);
- ok(await row(ids.preview).locator('.layer-purpose-actions [data-layer-action=table]').innerText()==='Preview attributes'&&await row(ids.preview).locator('[data-layer-action=processing]').count()===0,'Role-specific menus return to English while preserving the display capability boundary');
+ ok(await row(ids.preview).locator('.layer-details [data-layer-action=table]').innerText()==='Preview attributes'&&await row(ids.preview).locator('[data-layer-action=processing]').count()===0,'Role-specific menus return to English while preserving the display capability boundary');
  await p.setViewportSize({width:390,height:844});ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'The common menu fits a phone viewport');await qa.screenshot('layer-actions-phone.png');
  ok(!qa.errors.length,'Shared layer actions produce no uncaught browser errors');
  require('fs').writeFileSync(qa.out+'/layer-actions.json',JSON.stringify({passed:true,checks:qa.checks},null,2));

@@ -24,7 +24,11 @@ module.exports=async qa=>{
  await p.waitForFunction(()=>PortalInventory.tableContext.visible&&PortalInventory.rows.length===1&&PortalLayers.active?.data?.provenance?.sourceDriver==='usbf',null,{timeout:90000});
  const result=await p.evaluate(()=>PortalDataWorkspace.current().id);
  ok(result!==id&&route.geoRequests.length>0&&await p.locator('#table-scope').inputValue()==='loaded','Loading the chosen area opens its separate original-record layer and table');
- await action(result,'statistics').click();
+ if(!await action(result,'statistics').count()){
+   const details=row(result).locator('.layer-details');
+   if(!await details.evaluate(el=>el.open))await details.locator('summary').click();
+   await details.locator('[data-layer-action="statistics"]:visible').click();
+ }else await action(result,'statistics').click();
  await p.locator('#analysis-capture').click();
  await p.waitForFunction(()=>!PortalAnalysis.busy&&PortalAnalysis.overview?.records===1);
  ok(await p.locator('#analysis-layer').inputValue()===result,'Statistics count records in the new workset');

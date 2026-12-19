@@ -1,0 +1,81 @@
+/* Row samples double as the edit affordance. Keep geometry visible on white. */
+.layer-row .added-main .layer-symbol-button,.layer-symbol-button,.symbols-preview{
+  display:grid;place-items:center;position:relative;flex:none;width:38px;max-width:100%;height:34px;
+  padding:0;border:1px solid #c9d8ce;border-radius:6px;background:#f7faf7;color:#315c4e;
+}
+.layer-row .added-main .layer-symbol-button:is(:hover,:focus-visible){border-color:#287b63;background:#e9f5ed}
+.layer-symbol-button > *{pointer-events:none}
+.layer-symbol-button::after{
+  position:absolute;right:1px;bottom:1px;width:10px;height:10px;content:"";border-radius:3px;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%231b5344' d='m2 10 8-8 4 4-8 8-5 1zM11 1l1-1 4 4-1 1z'/%3E%3C/svg%3E") center/8px no-repeat;
+}
+.layer-symbol-button:disabled::after{display:none}
+.symbol-swatch{display:grid;box-sizing:border-box;width:22px;height:16px;overflow:hidden;border:1px solid currentColor;border-radius:3px}
+.symbol-swatch>i{display:block;width:100%;height:100%}
+.symbol-swatch.symbol-line{height:0;width:25px;border-bottom:none!important;border-left:none!important;border-right:none!important;border-radius:0;transform:rotate(-29deg)}
+.symbol-swatch.symbol-point{border-radius:100%;box-shadow:0 0 0 1px #788f8138}
+.symbol-swatch.symbol-image{width:23px;height:18px;border-color:#65846e;background:linear-gradient(140deg,transparent 50%,#395c53 51% 80%,#97ad78 81%),linear-gradient(35deg,#81a468 50%,#c2dde6 51%)}
+#layer-symbols{
+  position:fixed;inset:12px auto auto 12px;width:min(372px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
+  margin:0;padding:0;overflow:hidden;border:1px solid #becfc3;border-radius:12px;
+  background:white;color:#274439;box-shadow:0 8px 36px #15352b33;font:inherit;font-size:13px;
+}
+#layer-symbols[open]{display:flex;flex-direction:column}
+#layer-symbols::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+#layer-symbols :is(button,input,select):focus-visible,.layer-symbol-button:focus-visible{outline:3px solid #1069ad;outline-offset:2px}
+#layer-symbols button,#layer-symbols select{font:inherit;color:#21483a;min-width:0;border:1px solid #cddbd2;background:white;border-radius:6px;padding:6px 9px;min-height:34px;cursor:pointer}
+#layer-symbols button:hover{border-color:#3c8065;background-color:#f1f8f1}
+#layer-symbols header,#layer-symbols footer{display:flex;align-items:center;gap:8px;flex:none;padding:13px 16px}
+#layer-symbols header{gap:11px;border-bottom:1px solid #e0eae2}
+#layer-symbols header div{flex:1;min-width:0}
+#layer-symbols h2{font-size:17px;color:#183f32;margin:0 0 2px}
+#symbols-layer{display:block;color:#4a675b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+#layer-symbols .symbols-preview{width:44px;height:42px}
+#layer-symbols .symbols-close{font-size:21px;line-height:1;border:0;width:34px}
+#layer-symbols .symbols-body{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;overflow:auto;overscroll-behavior:contain;padding:16px}
+.symbols-row,.symbols-range{display:flex;align-items:center;gap:9px;min-width:0;margin:0}
+#layer-symbols .symbols-hollow{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}
+#layer-symbols .symbols-hollow input{width:15px;height:15px;accent-color:#247465;margin:0}
+.symbols-row>span,.symbols-range>span{font-weight:600}
+.symbols-row>span{margin-right:auto}
+.symbols-row select{width:65%;text-overflow:ellipsis}
+.symbols-range{display:grid;grid-template-columns:32% minmax(45px,1fr) 48px}
+.symbols-range input{width:100%;min-width:0;margin:0;accent-color:#247461;height:26px;cursor:pointer}
+.symbols-range output{text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:#385a4b}
+.symbols-color{cursor:pointer;box-sizing:border-box;width:34px;height:30px;min-width:0;padding:2px;border:1px solid #9eafa4;background:white;border-radius:5px}
+.symbols-color::-webkit-color-swatch-wrapper{padding:0}
+.symbols-color::-webkit-color-swatch{border:none;border-radius:3px}
+.symbols-palette,.symbols-ramps,.symbols-patterns{display:grid;gap:8px;align-items:center}
+.symbols-palette{grid-template-columns:repeat(8,1fr) 34px}
+#layer-symbols .symbols-palette button{width:100%;height:auto;min-height:0;aspect-ratio:1;border:1px solid #21393133;border-radius:50%;padding:0}
+#layer-symbols :is(.symbols-palette,.symbols-ramps) button:is([aria-pressed=true],:hover){box-shadow:0 0 0 2px white,0 0 0 4px #255849}
+.symbols-ramps{grid-template-columns:repeat(4,1fr)}
+#layer-symbols .symbols-ramps button{min-height:24px;padding:0}
+.symbols-bounds{display:flex;justify-content:space-between;gap:1em;margin-top:-5px;overflow-wrap:anywhere;font-size:11px;color:#486456}
+.symbols-key{display:flex;flex-wrap:wrap;gap:6px 13px;color:#456355;font-size:12px}
+.symbols-key span{display:inline-flex;align-items:center;gap:5px}
+.symbols-key i{width:12px;height:12px;border-radius:3px}
+.symbols-patterns{grid-template-columns:repeat(3,1fr)}
+#layer-symbols .symbols-patterns button{display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 4px;font-size:12px}
+.symbols-patterns i{width:19px;border-top:2px solid}
+.symbols-patterns [data-symbol-dash=dash] i{border-top-style:dashed}
+.symbols-patterns [data-symbol-dash=dot] i{border-top-style:dotted}
+#layer-symbols :is(.symbols-match,.symbols-patterns button)[aria-pressed=true]{border-color:#348166;background:#e9f4eb;color:#1a5b43;font-weight:600}
+#layer-symbols .symbols-note{font-size:12px;color:#545f48;background:#f6f6e9;padding:8px;border-radius:4px;margin:0}
+#layer-symbols footer{border-top:1px solid #e0eae2;justify-content:flex-end}
+#layer-symbols .symbols-reset{margin-right:auto;border-color:transparent;padding:6px 2px}
+#layer-symbols .symbols-apply{background:#205f4b;border-color:#205f4b;color:white;font-weight:600;padding:6px 18px}
+#layer-symbols .symbols-apply:hover{background:#194738}
+@media(max-width:700px){
+  #layer-symbols{inset:auto 0 0!important;width:100%;max-width:100%;max-height:78dvh;border-radius:14px 14px 0 0}
+  #layer-symbols :is(button,select){min-height:39px}
+  #layer-symbols footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .symbols-range input{height:31px}
+  .symbols-patterns i{width:14px}
+}
+@media(max-width:360px){
+  #layer-symbols .symbols-body{padding:12px;gap:10px}
+  .symbols-palette{gap:6px}
+  .symbols-range{grid-template-columns:34% minmax(40px,1fr) 40px}
+  .symbols-row select{width:58%}
+}

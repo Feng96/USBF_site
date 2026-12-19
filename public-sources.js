@@ -208,8 +208,17 @@
       }catch(e){if(!stopped&&rev===revision){l.error=true;l.viewLimited=true;if(!received){l.loaded=false;l.viewBounds=null;}status('Building coverage incomplete. '+(e.name==='AbortError'?'Request timed out. Retry this view.':e.message));}}
       finally{clearTimeout(timeout);if(rev===revision){l.viewLoading=false;update();}}
     }
-    const schedule=()=>{cancel();if(stopped)return;status('Loading buildings in this view…',true);timer=setTimeout(()=>load(),300);};
-    map.on('moveend',schedule);l.reload=()=>load(true);
+    const schedule=()=>{
+      if(stopped)return;
+      if(!l.visible){
+        if(l.viewLoading||l.loaded||!l.viewNote)load(false);
+        return;
+      }
+      cancel();status('Loading buildings in this view…',true);timer=setTimeout(()=>load(),300);
+    };
+    // Visibility changes can reuse complete buffered coverage. An explicit
+    // Retry still requests a fresh copy, even when cached coverage exists.
+    map.on('moveend',schedule);l.reload=(force=true)=>load(force);
     l.clearCache=({preserveActive=false}={})=>{
       if(preserveActive&&l.viewLoading)return false;
       const interrupted=l.viewLoading;cancel();cache.clear();cacheFeatures=0;worker?.terminate();worker=null;l.viewLoading=false;

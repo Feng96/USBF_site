@@ -22,42 +22,92 @@
     node.addEventListener('click', action);
     return node;
   }
-  function setOpen(key, open) {
-    const section = sections.get(key);
-    if (!section) return;
-    section.body.hidden = !open;
-    section.toggle.setAttribute('aria-expanded', String(open));
+  let view = 'map', lastMap, nav, frameTools, sourceLink;
+  function expand(key) {
+    if (!sections.has(key)) return;
+    const switched = key !== view;
+    view = key;
+    for (const [id, section] of sections) section.hidden = id !== view;
+    panel.dataset.contentsView = view;
+    if (switched) {
+      panel.scrollTop = 0;
+      if (key === 'data') { search.value = ''; filter(); }
+      navigation();
+    }
   }
-  function expand(key) { setOpen(key, true); }
   function show(key) {
     root.PortalInterface?.revealPanel('sidebar');
     root.PortalSidebar.open('layers');
     expand(key);
-    sections.get(key)?.toggle.scrollIntoView({block: 'start'});
   }
-  function section(key, title, addTitle, add, open) {
-    const container = element('section', 'pc-section'), head = element('div', 'pc-heading');
+  function section(key, title) {
+    const container = element('section', 'pc-section');
     container.dataset.contentsSection = key;
-    const body = element('div', 'pc-body'), count = element('span', 'pc-count', '0');
-    body.id = 'contents-' + key;
-    const toggle = button('pc-toggle', '', () => setOpen(key, body.hidden));
-    toggle.setAttribute('aria-controls', body.id);
-    const heading = element('span', '', title);
-    heading.id = body.id + '-title';
-    heading.setAttribute('data-i18n', '');
-    container.setAttribute('aria-labelledby', heading.id);
-    toggle.append(heading, count);
-    const plus = button('pc-plus', '+', add);
-    plus.setAttribute('aria-label', addTitle);
-    plus.title = addTitle;
-    plus.setAttribute('data-i18n-title', '');
-    plus.setAttribute('data-i18n-aria-label', '');
-    head.append(toggle, plus);
-    container.append(head, body);
+    container.id = 'contents-' + key;
+    container.hidden = key !== view;
+    container.setAttribute('aria-label', title);
+    container.setAttribute('data-i18n-aria-label', '');
     panel.append(container);
-    sections.set(key, {body, count, toggle, plus});
-    setOpen(key, open);
-    return body;
+    sections.set(key, container);
+    return container;
+  }
+  function navigation() {
+    const current = root.PortalAtlas?.current(), kind = current?.kind || 'explore';
+    const total = library().length, areas = library().filter(isArea).length;
+    const locked = !!root.PortalReadOnlyMode;
+    panel.dataset.frameKind = kind;
+    const key = JSON.stringify([view, kind, total, areas, current?.id, current?.name, ui('Map Layers'), locked]);
+    if (nav.dataset.state === key) return;
+    nav.dataset.state = key;
+    const links = [];
+    function link(target, label, count) {
+      const node = button('pc-destination', '', () => {
+        show(target);
+        if (target === 'data' && !search.hidden && innerWidth > 700) search.focus({preventScroll:true});
+        else nav.querySelector('button')?.focus({preventScroll:true});
+      });
+      node.dataset.contentsOpen = target;
+      node.setAttribute('aria-controls','contents-' + target);
+      node.append(element('span', '', (target === 'map' ? '‹ ' : '') + ui(label)));
+      if (count != null) node.append(element('span','pc-count',String(count)));
+      links.push(node);
+    }
+    if (view !== 'map') link('map', 'Map Layers');
+    if (view !== 'data' && !locked) link('data', 'Project Data', total - areas);
+    if (view !== 'areas' && !locked && (view !== 'map' || kind === 'analysis')) link('areas', 'Study Areas', areas);
+    // Only one destination is needed while browsing or designing a page.
+    const inline = view === 'map' && kind !== 'analysis';
+    if (inline) $('#sidebar-heading').after(nav);
+    else if (nav.parentElement !== panel) panel.prepend(nav);
+    nav.replaceChildren(...links);
+    nav.hidden = !links.length;
+    sourceLink.hidden = locked || total === 0;
+    frameTools.replaceChildren();
+    if (!locked && kind === 'analysis') {
+      const load = element('button', 'pc-main-action', ui('Load records'));
+      load.type = 'button';
+      load.dataset.layerLoad = '';
+      const guide = element('button', 'pc-guide', ui('Count records step by step'));
+      guide.type = 'button';
+      guide.dataset.layerCountGuide = '';
+      frameTools.append(load, guide);
+    } else if (!locked && kind === 'layout') {
+      frameTools.append(button('pc-main-action', ui('Design page'), () => root.PortalComposer.open('map')));
+    }
+    frameTools.hidden = !frameTools.childElementCount;
+    for (const name of panel.querySelectorAll('[data-pc-target]')) {
+      name.textContent = current ? mapName(current) : ui('Current map');
+    }
+  }
+  function setMembership(l, m) {
+    if (root.PortalReadOnlyMode || root.PortalLayers.layers.get(l.id) !== l ||
+        root.PortalAtlas.current() !== m) return;
+    if (inMap(m,l) && l.visible) {
+      root.PortalLayers.setVisibility(l.id, false);
+    } else {
+      root.PortalLayers.clearFilter();
+      addToMap(l, m, false);
+    }
   }
   function addToMap(l, m, reveal) {
     if (!m || root.PortalReadOnlyMode || !root.PortalAtlas.addLayer(l.id, m.id)) return;
@@ -107,11 +157,14 @@
     if (status) state.prepend(element('b', '', ui(status) + ' · '));
     info.append(state);
     row.append(info);
-    if (current && !onMap && !root.PortalReadOnlyMode) {
-      const quick = button('pc-quick', '+', () => addToMap(l, root.PortalAtlas.current(), true));
-      quick.title = ui('Add to current map');
+    if (current && !root.PortalReadOnlyMode) {
+      const action = !onMap ? 'add' : l.visible ? 'hide' : 'show';
+      const quick = button('pc-quick', ui({add:'Add',hide:'Hide',show:'Show'}[action]), () => setMembership(l,current));
+      quick.dataset.pcAction = action;
+      quick.title = ui({add:'Add to current map',hide:'Hide on this map',show:'Show layer'}[action]);
       quick.setAttribute('aria-label', quick.title + ' · ' + l.cfg.name);
       row.append(quick);
+      row._map = current;
     }
     const p = l.data?.provenance?.workspaceWorkset;
     row.dataset.search = [l.cfg.name, role, ui(role), format, p?.sourceFormat, p?.sourceName, ...uses.map(mapName)].join(' ').toLowerCase();
@@ -126,31 +179,36 @@
     }
     empty.hidden = shown > 0;
     empty.textContent = ui(list.children.length ? 'No matching datasets.' : 'Data added to any map will appear here.');
-    sections.get('data').count.textContent = q ? shown + ' / ' + list.children.length : String(shown);
+    search.setAttribute('aria-describedby','pc-search-summary');
+    $('#pc-search-summary').textContent = ui('Project Data') + ' · ' + shown + ' / ' + list.children.length;
   }
   function render() {
     if (!panel) return;
     const all = library(), data = all.filter(l => !isArea(l)), allMaps = maps(), current = root.PortalAtlas?.current();
-    const locked = !!root.PortalReadOnlyMode;
-    for (const node of sections.values()) node.plus.hidden = locked;
-    sections.get('areas').count.textContent = all.length - data.length;
-    sections.get('map').count.textContent = current ? current.layerIds.length : all.length;
+    if (lastMap !== current) {
+      lastMap = current;
+      expand('map');
+      panel.scrollTop = 0;
+      root.PortalLayers.clearFilter();
+    }
+    navigation();
     if (!data.length) search.value = '';
     search.hidden = !data.length;
     const existing = new Map(Array.from(list.children, row => [row.dataset.projectDataset, row]));
-    data.reverse().forEach((l, index) => {
+    // The project list must not reorder itself when a map changes draw order.
+    data.sort((a,b) => a.cfg.name.localeCompare(b.cfg.name) || a.id.localeCompare(b.id)).forEach((l, index) => {
       const row = datasetRow(l, allMaps, current), prev = existing.get(l.id);
       row.hidden = !!prev?.hidden;
-      if (prev && prev.isEqualNode(row) && prev === list.children[index] && prev._source === l) return;
-      const focus = prev?.contains(document.activeElement);
+      if (prev && prev.isEqualNode(row) && prev === list.children[index] && prev._source === l && prev._map === row._map) return;
+      const focus = prev?.contains(document.activeElement) && (document.activeElement.matches('.pc-quick') ? '.pc-quick' : '.pc-info');
       row._source = l;
       prev?.remove();
       list.insertBefore(row, list.children[index] || null);
-      if (focus) row.firstElementChild.focus({preventScroll: true});
+      if (focus) row.querySelector(focus)?.focus({preventScroll: true});
     });
     for (const [id, row] of existing) if (!root.PortalLayers.layers.has(id) || isArea(root.PortalLayers.layers.get(id))) row.remove();
     filter();
-    if (dialog.open && root.PortalLayers.layers.get(inspection.id) !== inspection) dialog.close();
+    if (dialog.open && root.PortalLayers.layers.get(inspection?.id) !== inspection) dialog.close();
   }
 
   // An extract can be loaded elsewhere only through the original source.
@@ -301,20 +359,35 @@
     if (panel) return;
     panel = $('#layers-panel');
     const controls = Array.from(panel.childNodes);
-    const data = section('data', 'Project Data', 'Add data to the project', () => root.PortalLayers.open('catalog'), true);
-    const areas = section('areas', 'Study Areas', 'Create Study Area', () => {
-      expand('areas');
-      root.PortalStudyAreas.open();
-    }, false);
-    const map = section('map', 'Map Layers', 'Add a dataset to this map', () => {
-      const available = list.querySelector('.pc-quick');
-      if (!available) return root.PortalLayers.open('catalog');
+    panel.dataset.contentsView = 'map';
+    nav = element('nav', 'pc-nav');
+    nav.setAttribute('aria-label','Contents');
+    nav.setAttribute('data-i18n-aria-label','');
+    nav.setAttribute('data-i18n-ignore','');
+    panel.append(nav);
+    const map = section('map', 'Map Layers'), data = section('data', 'Project Data'), areas = section('areas', 'Study Areas');
+    frameTools = element('div', 'pc-frame-tools');
+    frameTools.setAttribute('data-i18n-ignore','');
+    map.append(frameTools, ...controls);
+    for (const [container, title, action] of [[data,'Project Data','Add data'],[areas,'Study Areas','Create Study Area']]) {
+      const header = element('div','pc-heading'), titles = element('div');
+      const name = element('strong','',title), target = element('span','pc-target');
+      target.dataset.pcTarget = '';
+      target.setAttribute('data-i18n-ignore','');
+      name.setAttribute('data-i18n','');
+      titles.append(name, target);
+      const add = button('pc-plus',action,()=> container === data ? root.PortalLayers.open('catalog') : root.PortalStudyAreas.open());
+      add.setAttribute('data-i18n','');
+      add.hidden = !!root.PortalReadOnlyMode;
+      header.append(titles,add);
+      container.append(header);
+    }
+    sourceLink = button('pc-reuse', 'Use project data', () => {
+      $('#data-dialog').close();
       show('data');
-      search.value = '';
-      filter();
-      available.focus();
-    }, true);
-    map.append(...controls);
+    });
+    sourceLink.setAttribute('data-i18n','');
+    $('#data-dialog .data-dialog-header').insertBefore(sourceLink,$('#close-data-dialog'));
     search = element('input', 'pc-search');
     search.type = 'search';
     search.placeholder = 'Search project data…';
@@ -325,7 +398,10 @@
     list = element('ul', 'pc-list');
     list.setAttribute('data-i18n-ignore', '');
     empty = element('p', 'pc-empty');
-    data.append(search, list, empty);
+    const summary = element('span','sr-only');
+    summary.id = 'pc-search-summary';
+    summary.setAttribute('aria-live','polite');
+    data.append(search, summary, list, empty);
     dialog = element('dialog', 'pc-dialog');
     dialog.id = 'project-dataset-dialog';
     dialog.setAttribute('aria-labelledby', 'pc-dialog-name');
@@ -333,11 +409,17 @@
     dialog.addEventListener('close', () => { if (!dialog.open) { inspection = null; dialog.replaceChildren(); } });
     document.body.append(dialog);
     root.PortalStudyAreas.mount(areas);
+    $('#tab-layers').addEventListener('click', () => expand('map'));
+    panel.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && view !== 'map' && !document.querySelector('dialog[open]')) {
+        e.stopPropagation(); expand('map'); nav.querySelector('button')?.focus();
+      }
+    });
     // Register after Atlas so a newly added dataset has its membership before we count it.
     for (const key of ['portal-layers-changed', 'portal-atlas-changed', 'portal-native-engine-changed', 'portal-language-changed']) {
       document.addEventListener(key, () => {
         render();
-        if (dialog.open && key !== 'portal-layers-changed') inspect(inspection);
+        if (dialog.open && inspection && key !== 'portal-layers-changed') inspect(inspection);
       });
     }
     render();

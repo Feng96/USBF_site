@@ -1,6 +1,15 @@
 /* Dataset, field, area and user-defined map names stay unchanged. */
 (function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
 Contents|内容
+Add|添加
+Hide|隐藏
+Show|显示
+Hide on this map|在当前地图隐藏
+Use project data|使用项目数据
+Add layers to design your map.|添加图层，开始制图。
+More|更多
+Load records|加载记录
+Analysis input details|分析输入详情
 Project Data|项目数据
 Study Areas|研究区
 Map Layers|地图图层

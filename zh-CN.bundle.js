@@ -3248,6 +3248,41 @@ Object.assign(window.PortalTranslations['zh-CN'], {
  });
 })();
 ;
+/* i18n-layer-symbols-zh.js */
+/* The layer name and raw field names are left unchanged. */
+Object.assign(window.PortalTranslations['zh-CN'],{
+ 'Edit symbology':'编辑符号样式',
+ 'Recorded changes':'修改记录',
+ 'Symbology':'符号样式',
+ 'Single color':'单一颜色',
+ 'Choose custom color':'自定义颜色',
+ 'Green to violet':'绿紫渐变',
+ 'Blues':'蓝色渐变',
+ 'Yellow to red':'黄红渐变',
+ 'Building height':'建筑高度',
+ 'Outline':'轮廓',
+ 'Outline only':'仅轮廓',
+ 'Modified records':'已修改',
+ 'Unchanged records':'未修改',
+ 'No recorded status':'未记录',
+ 'Apply and open raster settings':'应用并打开栅格设置',
+ 'Match color':'跟随填色',
+ 'Solid':'实线',
+ 'Dashed':'虚线',
+ 'Dotted':'点线',
+ 'Outline width':'轮廓宽度',
+ 'Line width':'线宽',
+ 'Fill opacity':'填充不透明度',
+ 'Point radius':'点半径',
+ 'Point outline':'点轮廓',
+ 'Point outline width':'点轮廓宽度',
+ 'Contrast':'对比度',
+ 'Saturation':'饱和度',
+ 'This layer is hidden. Show it on the map to see changes.':'当前图层已隐藏。显示图层后即可在地图上查看更改。',
+ 'Reset style':'重置样式',
+ 'Apply':'应用'
+});
+;
 /* i18n-project-atlas-zh.js */
 Object.assign(window.PortalTranslations['zh-CN'],{
  'Project maps':'项目地图','Explore map':'浏览地图','Analysis map':'分析地图','Layout map':'制图地图',
@@ -3270,6 +3305,15 @@ Object.assign(window.PortalTranslations['zh-CN'],{
 /* Dataset, field, area and user-defined map names stay unchanged. */
 (function(){const d=window.PortalTranslations['zh-CN'];for(const row of `
 Contents|内容
+Add|添加
+Hide|隐藏
+Show|显示
+Hide on this map|在当前地图隐藏
+Use project data|使用项目数据
+Add layers to design your map.|添加图层，开始制图。
+More|更多
+Load records|加载记录
+Analysis input details|分析输入详情
 Project Data|项目数据
 Study Areas|研究区
 Map Layers|地图图层

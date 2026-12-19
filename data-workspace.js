@@ -604,7 +604,11 @@
  </div>
 </footer>
 `;document.body.append(panel);
-  const bar=document.createElement('div');bar.id='data-scope-bar';bar.innerHTML='<button data-data-workspace class="dw-entry" data-i18n-system>Load analysis data</button><div data-operation-bar></div><span class="dw-legacy-context" hidden><small data-i18n>STUDY AREA</small><b data-dw-bar-area></b></span><span class="dw-legacy-context" hidden><small data-i18n>ANALYSIS WORKSET</small><b data-dw-bar-workset></b></span><span class="dw-legacy-context" hidden><small data-i18n>RECORD SCOPE</small><b data-dw-bar-mode data-i18n-system></b></span>';document.querySelector('.ribbon').after(bar);
+  const bar=document.createElement('div');bar.id='data-scope-bar';bar.innerHTML='<button data-data-workspace class="dw-entry" data-i18n-system>Load analysis data</button><div data-operation-bar id="scope-brief-summary"></div><button type="button" class="scope-brief-toggle" aria-controls="scope-brief-summary" aria-expanded="false" title="Analysis input details" aria-label="Analysis input details"><span aria-hidden="true">⌄</span></button><span class="dw-legacy-context" hidden><small data-i18n>STUDY AREA</small><b data-dw-bar-area></b></span><span class="dw-legacy-context" hidden><small data-i18n>ANALYSIS WORKSET</small><b data-dw-bar-workset></b></span><span class="dw-legacy-context" hidden><small data-i18n>RECORD SCOPE</small><b data-dw-bar-mode data-i18n-system></b></span>';document.querySelector('.ribbon').after(bar);
+  const briefToggle=bar.querySelector('.scope-brief-toggle');
+  briefToggle.addEventListener('click',()=>{
+   briefToggle.setAttribute('aria-expanded',String(bar.classList.toggle('scope-expanded')));
+  });
   const position=()=>{document.documentElement.style.setProperty('--scope-panel-top',Math.round(bar.getBoundingClientRect().bottom)+'px');root.portal.map.resize();};new ResizeObserver(position).observe(bar);window.addEventListener('resize',position);position();
   panelProject=projectKey();
   widget=root.PortalGISRange.mount($('[data-dw-range]'));

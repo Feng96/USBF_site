@@ -10,7 +10,7 @@
  function count(l=active()){if(l?.cfg.nativeSource)return root.PortalNativeResults?.count(l)||0;return l?state(l).set.size:0;}
  function has(l,f){return !!l&&state(l).set.has(f);}
  function update(){
-  if(!map)return;const l=active(),items=l?features(l):[];map.getSource('gis-bulk-selection')?.setData({type:'FeatureCollection',features:items});
+  if(!map)return;const l=active(),items=l?.visible?features(l):[];map.getSource('gis-bulk-selection')?.setData({type:'FeatureCollection',features:items});
   const label=document.querySelector('[data-gis-selection-count]');if(label)label.textContent=count(l).toLocaleString('en-US');
   document.dispatchEvent(new CustomEvent('portal-bulk-selection-changed'));
  }

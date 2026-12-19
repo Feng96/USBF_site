@@ -53,12 +53,15 @@ module.exports = async qa => {
   try {
     await qa.open('?empty=1');
     await page.evaluate(center => { portal.map.jumpTo({center, zoom:17, pitch:0, bearing:0}); }, fixture.center);
-    await section('analysis').locator('[data-layer-count-guide]').click();
+    const explore = await page.evaluate(()=>PortalAtlas.current().id);
+    await page.evaluate(()=>PortalAtlas.create({kind:'analysis'}));
+    await page.locator('[data-layer-count-guide]').click();
     ok(await page.locator('#task-guides-dialog').isVisible() && await page.locator('[data-workflow-next]').isDisabled() &&
       await page.evaluate(() => PortalTaskGuides.serialize().activeGoal) === 'count',
       'The empty records list opens the shared count guide at its first prerequisite');
     await page.locator('[data-workflow-close]').click();
-    await section('display').locator('[data-add-data]').click();
+    await page.evaluate(id=>PortalAtlas.switchTo(id),explore);
+    await page.locator('#contents-map [data-add-data]').click();
     const catalog = page.locator('#data-dialog');
     const catalogEntry = id => catalog.locator('[data-catalog-add="' + id + '"]');
     ok(await catalogEntry('usbf-live').innerText() === 'Add map preview' &&
@@ -70,10 +73,9 @@ module.exports = async qa => {
     if (await catalog.isVisible()) await page.locator('#close-data-dialog').click();
     const source = await page.evaluate(() => [...PortalLayers.layers.values()].find(l => l.cfg.id === 'usbf-live').id);
     await page.waitForFunction(id => PortalLayers.layers.get(id)?.renderTiled && portal.map.isSourceLoaded(id), source);
-    ok(await page.locator('#layer-content-display').innerText() === 'Map previews' &&
-      await page.locator('#layer-content-analysis').innerText() === 'Analysis data' &&
-      equal(await page.locator('[data-layer-jump]').allInnerTexts(), ['Map previews','Analysis data']),
-      'English section headings and jump links use the same layer group names');
+    ok(await row(source).isVisible() && (await row(source).innerText()).includes('Map preview') &&
+      !await page.locator('[data-layer-jump]').count() && !await page.locator('[data-layer-load]').count(),
+      'Explore lists only map layers and labels each preview directly');
     await qa.screenshot('layer-intent-desktop-en.png');
     await action(source, 'load-data').click();
     await handoff.waitFor();
@@ -108,11 +110,8 @@ module.exports = async qa => {
       await row(cases.area).locator('[data-layer-action="statistics"]').count() === 0,
       'Reference imagery and a saved boundary cannot be counted as building records');
     const before = await workspaceState(page);
-    for (const group of ['display', 'analysis']) {
-      const summary = section(group).locator(':scope > summary');
-      await summary.click();
-      await summary.click();
-    }
+    await page.locator('[data-contents-open=data]').click();
+    await page.locator('[data-contents-open=map]').click();
     ok(equal(await workspaceState(page), before),
       'Reading the layer sections preserves visibility, map camera, selection, study area, workset and operation scope');
     await action(cases.preview, 'find-original').click();
@@ -125,37 +124,22 @@ module.exports = async qa => {
     await page.evaluate(() => PortalI18n.setLocale('zh-CN'));
     await page.setViewportSize({width:390, height:844});
     await page.evaluate(() => PortalSidebar.open('layers'));
-    await page.waitForFunction(() => document.querySelector('#layer-content-display')?.innerText === '地图预览');
-    ok(await page.locator('#layer-content-analysis').innerText() === '分析数据' &&
-      equal(await page.locator('[data-layer-jump]').allInnerTexts(), ['地图预览','分析数据']) &&
-      (await action(source, 'load-data').innerText()).includes('选范围') &&
-      (await row(source).innerText()).includes('PMTiles'), 'Chinese uses action labels and keeps format names intact');
+    await page.waitForFunction(() => document.querySelector('[data-contents-open=data]')?.textContent.includes('项目数据'));
+    ok((await row(cases.original).innerText()).includes('分析数据') &&
+      (await row(source).innerText()).includes('地图预览') &&
+      (await action(source,'load-data').innerText()).includes('选范围') &&
+      (await row(source).innerText()).includes('PMTiles'), 'Chinese keeps layer purposes and the original format visible');
     const phoneFits = locator => locator.evaluate(el => el.scrollWidth <= el.clientWidth + 1);
-    ok(await phoneFits(section('display')) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-      'The layer guidance fits a phone viewport');
-    const toggle = section('display').locator(':scope > summary');
-    await toggle.focus(); await page.keyboard.press('Enter');
-    ok(!await section('display').evaluate(el => el.open) && await section('analysis').evaluate(el => el.open),
-      'Both sections can be used independently with a keyboard');
-    await page.keyboard.press('Enter');
-    const beforeJumps = await workspaceState(page);
-    const analysisSummary = section('analysis').locator(':scope > summary');
-    await analysisSummary.click();
-    const jump = async group => {
-      await page.locator('[data-layer-jump="' + group + '"]').click();
-      const position = await section(group).evaluate(section => {
-        const heading = section.querySelector('summary');
-        const bounds = heading.getBoundingClientRect();
-        const nav = document.querySelector('[data-layer-jump]').parentElement.getBoundingClientRect();
-        const panel = document.querySelector('#layers-panel').getBoundingClientRect();
-        return {focused:section.open && document.activeElement === heading, top:bounds.top,
-          bottom:bounds.bottom, navBottom:nav.bottom, panelBottom:panel.bottom};
-      });
-      if (!position.focused || position.top < position.navBottom - 1 || position.bottom > position.panelBottom + 1)
-        throw new Error('Jump to ' + group + ' left the heading obscured or unfocused: ' + JSON.stringify(position));
-    };
-    await jump('analysis'); await jump('display');
-    ok(true, 'Phone jump links open their sections and focus a heading fully visible below the navigation');
+    ok(await phoneFits(page.locator('#contents-map')) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      'The single list fits a phone viewport');
+    const beforeJumps=await workspaceState(page);
+    for(const target of ['data','areas','map']){
+      const button = page.locator('[data-contents-open="'+target+'"]');
+      await button.focus();await page.keyboard.press('Enter');
+      await page.locator('#contents-'+target).waitFor();
+      ok(await page.locator('[data-contents-section]:visible').count()===1 && await phoneFits(page.locator('#contents-'+target)),
+        'Keyboard opens one unobscured phone view · '+target);
+    }
     ok(equal(await workspaceState(page), beforeJumps) && routes.geoRequests.length === 0,
       'Jumping between layer sections preserves camera, visibility, selection and the analysis target');
     await qa.screenshot('layer-intent-phone-zh.png');
@@ -195,7 +179,10 @@ module.exports = async qa => {
       'The original map preview remains in place after the requested load');
     await page.setViewportSize({width:1440, height:960});
     await page.evaluate(() => PortalI18n.setLocale('en'));
-    await action(result.id, 'statistics').click();
+    // Explore keeps the table in the row and exposes statistics under More.
+    const stats=row(result.id).locator('[data-layer-action="statistics"]');
+    if(!await stats.isVisible())await row(result.id).locator('.layer-details>summary').click();
+    await stats.click();
     await page.locator('#analysis-capture').click();
     await page.waitForFunction(() => !PortalAnalysis.busy && PortalAnalysis.overview?.records === 1);
     ok(await page.locator('#analysis-layer').inputValue() === result.id && !qa.errors.length,

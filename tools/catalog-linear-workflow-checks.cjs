@@ -24,6 +24,7 @@ module.exports = async qa => {
   try {
     await qa.open('?empty=1#base=blank');
     const previous = await camera();
+    await page.evaluate(()=>PortalAtlas.create({kind:'analysis'}));
     await page.locator('[data-layer-load]').click();
     await panel.waitFor();
     ok(await source() === 'catalog:usbf-live' && await layerCount() === 0 && await camera() === previous,

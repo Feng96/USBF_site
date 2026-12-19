@@ -49,11 +49,12 @@
   if(layer?.cfg?.nativeSource)return 'analysis';
   return layer?.cfg?.type==='geojson'&&root.PortalAnalysisData?.capabilities(layer).geometryAnalysis?'analysis':'display';
  }
- function primaryMarkup(layer){
+ function primaryMarkup(layer,sidebar=false){
   const profile=root.PortalLayerActions.profile(layer),state=describe(layer);
-  let html=root.PortalLayerActions.markup(layer,{ids:profile.primary,legacyPurpose:{'load-data':'data','find-original':'original',table:'table'}});
+  const primary=sidebar&&root.PortalLayerActions.sidebarPrimary?root.PortalLayerActions.sidebarPrimary(profile):profile.primary;
+  let html=root.PortalLayerActions.markup(layer,{ids:primary,legacyPurpose:{'load-data':'data','find-original':'original',table:'table'}});
   // Existing scoped tools may still address these aliases; they use the same guard.
-  if(state.action&&state.action!=='original'&&profile.primary.includes('load-data'))html+=root.PortalLayerActions.markup(layer,{ids:['load-data'],legacyPurpose:{'load-data':state.action}}).replace('<button ','<button hidden ');
+  if(state.action&&state.action!=='original'&&primary.includes('load-data'))html+=root.PortalLayerActions.markup(layer,{ids:['load-data'],legacyPurpose:{'load-data':state.action}}).replace('<button ','<button hidden ');
   return html;
  }
  function markup(layer,options={}){
@@ -62,7 +63,7 @@
   let actions='';
   if(id&&options.actions!==false){
    if(root.PortalLayerActions){
-    actions=primaryMarkup(layer);
+    actions=primaryMarkup(layer,options.sidebar);
    }else{
    if(layer.cfg.nativeSource)actions=button('native-table','View full result table')+button('native-process','Process full native result');
    if(state.action)actions=button('data','Load analyzable data',loading)+button(state.action,state.actionLabel,loading);

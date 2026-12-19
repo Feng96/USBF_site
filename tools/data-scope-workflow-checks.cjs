@@ -12,7 +12,11 @@ module.exports=async qa=>{
  await p.evaluate(id=>{const l=PortalLayers.layers.get(id);l.sourceFilter='microsoft';l.minArea=999999;},preview);await p.locator('[data-dw-load]').click();await p.waitForFunction(()=>!PortalDataWorkspace.loading&&PortalDataWorkspace.current()?.data?.provenance?.workspaceWorkset,null,{timeout:90000});
  const raw=await p.evaluate(()=>{const l=PortalDataWorkspace.current();return {id:l.id,n:l.data.features.length,p:l.data.provenance};});
  ok(raw.n===1&&raw.p.workspaceWorkset.sourceFormat==='GeoParquet'&&raw.p.workspaceWorkset.storageFormat==='GeoJSON'&&raw.p.workspaceWorkset.area.label==='Saved neighborhood A'&&route.geoRequests.length>0,'Only explicit loading creates a fixed GeoJSON workset with GeoParquet origin and saved-area provenance');
- ok(await p.locator('[data-added-row="'+raw.id+'"] .layer-scope-facts').innerText().then(s=>s.includes('GeoParquet → GeoJSON')&&s.includes('Saved neighborhood A')),'Contents permanently shows origin, storage format and actual loading area');
+ await p.locator('#analysis-workspace[open] [data-analysis-close]').click();
+ await p.evaluate(()=>{PortalDataWorkspace.hide();PortalSidebar.open('layers');});
+ const layerDetails=p.locator('[data-added-row="'+raw.id+'"] .layer-details');
+ if(!await layerDetails.evaluate(el=>el.open))await layerDetails.locator('summary').click();
+ ok(await layerDetails.locator('.layer-scope-facts').innerText().then(s=>s.includes('GeoParquet → GeoJSON')&&s.includes('Saved neighborhood A')),'More shows origin, storage format and actual loading area');
  const traffic=route.geoRequests.length;
  ok(true,'Loading ignores map display source and area filters');
  const data=await p.evaluate(async()=>{const f=(n,x)=>({type:'Feature',id:'duplicate',properties:{usbf_id:'record-'+n,height_m:10*n,flag:false,long_id:'900719925474099312'+n},geometry:{type:'Polygon',coordinates:[[[x,38.912],[x+.00018,38.912],[x+.00018,38.91218],[x,38.91218],[x,38.912]]]}});const l=await PortalLayers.addGeoJSON('Fixed input records',{type:'FeatureCollection',features:[f(1,-77.072),f(2,-77.0716),f(3,-77.0712)]},{dataRole:'buildings',heightField:'height_m'});PortalGISSelection.set(l,l.data.features.slice(0,2),'replace');PortalDataWorkspace.hide();return l.id;});

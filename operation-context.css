@@ -5,3 +5,21 @@
 #data-scope-bar:has(.empty-operation-context){align-items:center;min-height:40px}
 #data-scope-bar .empty-operation-context{font-size:12px;line-height:1.4;padding:0;overflow-wrap:anywhere}
 #data-scope-bar .operation-context-area{padding-inline-start:12px}
+
+/* On phones keep the analysis input and warnings in view when the layer list opens. */
+#data-scope-bar .scope-brief-toggle{display:none}
+@media (max-width:700px){
+  #data-scope-bar{flex-wrap:nowrap;padding-right:32px}
+  #data-scope-bar [data-operation-bar]{flex:1 1 0}
+  #data-scope-bar:has(.operation-context-heading) .scope-brief-toggle{
+    display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;
+    color:#205642;background:white;border:1px solid #cbded2;border-radius:5px;font-size:18px
+  }
+  #data-scope-bar .scope-brief-toggle[aria-expanded=true] span{transform:rotate(180deg)}
+  #data-scope-bar:not(.scope-expanded){align-items:center;min-height:46px}
+  #data-scope-bar:not(.scope-expanded) .operation-context-heading{display:grid;grid-template-columns:minmax(0,1fr);gap:1px}
+  #data-scope-bar:not(.scope-expanded) .operation-context-heading>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #data-scope-bar:not(.scope-expanded) .operation-context>:is(.operation-context-badges,.operation-context-facts,.operation-context-states){display:none}
+  #data-scope-bar.scope-expanded .operation-context-area{display:block}
+  #data-scope-bar.scope-expanded [data-operation-bar]{max-height:35dvh;overflow:auto}
+}

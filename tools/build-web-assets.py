@@ -17,7 +17,7 @@ device-settings.css native-result-map.css task-guides.css
 operation-context.css workspace-activity.css layer-content.css
 study-reports.css task-center.css map-share.css
 readonly-viewer.css toolbar-layout.css tool-finder.css
-map-file-drop.css project-atlas.css study-areas.css project-contents.css
+map-file-drop.css project-atlas.css study-areas.css project-contents.css layer-symbols.css
 """.split()
 CHINESE = """
 i18n-zh.js i18n-projects-zh.js i18n-usbf-zh.js
