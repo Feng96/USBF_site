@@ -413,6 +413,7 @@
     if(!source)throw Error('Source unavailable');
     l.error=false;
     try{
+      if(l.renderTiled&&l.cfg.driver==='usbf')PortalUSBF.clearDisplayTiles?.();
       if(l.cfg.type==='viewport'&&!l.renderTiled&&l.cfg.driver!=='usbf'&&l.reload)await l.reload();
       else if(source.updateImage&&l.cfg.imageURL)source.updateImage({url:l.cfg.imageURL,coordinates:l.cfg.coordinates});
       else if(source.setData&&l.data)l.setData(l.data);
@@ -530,7 +531,7 @@
     sourceTab(next.dataset.sourceTab);next.focus();
   });
   async function pmtilesRequest(request,controller){
-    const response=await protocol.tile(request,controller);
+    const response=await (PortalUSBF.readTile?.(protocol,request,controller)??protocol.tile(request,controller));
     // MapLibre 5.6 image requests remain pending on null protocol data. A missing
     // raster tile is a 404, allowing sparse archives and rounded bounds to settle.
     if(request.type==='image'&&response?.data==null){const missing=Error('No raster tile at this archive coordinate.');missing.status=404;throw missing;}

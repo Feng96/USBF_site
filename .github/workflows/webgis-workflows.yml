@@ -40,6 +40,7 @@ jobs:
           node tools/local-engine-client-qa.cjs
           node tools/viewport-source-qa.cjs
           node tools/usbf-lazy-worker-qa.cjs
+          node tools/usbf-update-qa.cjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'

@@ -13,7 +13,7 @@ Choose **Save project** under the Project name to return to the same work later.
 1. **Layers** shows only the current map. Use **Add data** to browse sources, import a file or reuse project data. Uncheck a layer to hide it. The × beside its name removes it from this map and keeps the dataset in the Project.
 2. Click the **symbol beside the layer name** to preview a style on this map. Point size, outlines, line patterns, fills, opacity and field-based colors depend on the layer. **Apply** keeps the changes. **Cancel** returns to the previous style. **More** shows the source, loading area and other available operations.
 3. **Project Data** lists datasets across all maps. Use **Add**, **Show** or **Hide** to change the current map without leaving the list. Click a dataset name to review its format, coverage and map membership. Removing the dataset from the Project affects every map and requires confirmation.
-4. **Explore** keeps one main action per layer. A PMTiles preview follows the view. Choose **Choose area & load records** to work with original records. On an **Analysis map**, use **Load records**, choose a source and an area, and open the resulting attribute table. Saving that area is optional. A **Layout map** offers **Design page** and keeps the layer list focused on presentation.
+4. **Explore** keeps one main action per layer. A PMTiles preview follows the view. Use **Choose area & load records** to work with original records. On an **Analysis map**, use **Load records**, choose a source and an area, and open the resulting attribute table. Saving that area is optional. A **Layout map** offers **Design page** and keeps the layer list focused on presentation.
 5. **Study Areas** holds named polygon boundaries. Open it directly on an Analysis map or through **Project Data**. Draw a boundary, import GeoPackage or GeoJSON, or generate one from records or a selection. A buffer can keep distant groups separate. A convex hull also covers the gaps between them. Export one or all boundaries to a GeoPackage for another GIS. Editing a saved area leaves previous extracts unchanged.
 6. **+ New map** creates a map at the current location. Reuse analysis data, load a new area, or start an empty map. A layout map copies the current presentation and opens the page designer. **Map options** also offers duplicate, rename, delete and a linked comparison. A second renderer runs only during comparison. The comparison uses the current basemap and a 2D view of supported layers. Viewport services and local engine previews are excluded.
 7. **Save project** stores the maps, layer references, camera positions and styles. In-memory browser selections belong to a map for this session. Save a selection as a layer to keep it. Local engine results still require their original workspace. Older project files open with one map.
@@ -380,8 +380,8 @@ The display and analysis paths have different contracts:
 | Input | Map display | Statistics and spatial analysis |
 |---|---|---|
 | Full imported vector | Browser GeoJSON tiles | Frozen complete source geometry, or whole features intersecting a chosen extent |
-| USBF with its analytical source | Versioned PMTiles with renderer tile caching | Data & scope explicitly loads originals for a saved boundary; analytical tools use the resulting fixed workset |
-| GBA / government batch | Current neighborhood | Live display cache only; prepare a fixed workset for a saved area before analysis |
+| USBF with its analytical source | Versioned PMTiles shared across maps | Load original records for a chosen area. Analysis uses that fixed set of records. |
+| GBA / government batch | Current neighborhood | Choose an area and load a fixed set of records before analysis. |
 | PMTiles / MVT | Fast, clipped/simplified tiles | Display and attribute inspection only; analytical inputs and original-data exports require a fixed full-geometry workset |
 | Raster tiles / raster image preview | Georeferenced display | Excluded from vector analysis; GeoTIFF details expose clearly labelled preview sample summaries rather than claiming full-resolution pixel statistics |
 
@@ -484,6 +484,11 @@ known publications. These indexes load when an original-data tool needs them.
 - Opening USBF fetches the small display manifest and the requested PMTiles
   ranges. Map navigation uses MapLibre's tile cache and never starts a source
   GeoParquet worker. Original-data metadata is requested when a data tool needs it.
+- Reopening a hidden USBF layer or switching maps can reuse up to 128 recent
+  preview tiles (8 MiB total) in this tab. The cache key includes the archive
+  version and tile coordinates. Clearing the cache, removing the source from
+  the Project or changing releases drops these tiles. Responses with
+  `Cache-Control: no-store` are excluded.
 - A visible layer in a visible browser tab checks every five minutes. Returning
   to a foreground tab checks again if the last check was over 30 seconds ago.
   Hidden layers and background tabs pause automatic checks.

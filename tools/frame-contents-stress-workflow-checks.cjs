@@ -5,7 +5,7 @@ const {createFixtures, installRoutes} = require('./usbf-display-fixtures.cjs');
 module.exports = async qa => {
   const {page, ok} = qa;
   const fixture = createFixtures();
-  const routes = await installRoutes(page, fixture);
+  const routes = await installRoutes(page, fixture, {displayCacheControl:'private, no-cache, no-transform'});
   const mapPanel = page.locator('#contents-map');
   const projectPanel = page.locator('#contents-data');
   const projectRow = id => projectPanel.locator('[data-project-dataset="' + id + '"]');
@@ -86,8 +86,18 @@ module.exports = async qa => {
     await useCatalog();
     await page.waitForFunction(() => PortalLayers.active?.renderTiled && PortalLayers.active.loaded);
     const tiles = await page.evaluate(() => PortalLayers.active.id);
+    const waitPreview = shown => page.waitForFunction(({tiles,shown})=>{
+      const map=portal.map;
+      const count=map.queryRenderedFeatures({layers:[tiles+'-fill']}).length;
+      return shown ? count>0 && map.isSourceLoaded(tiles) : count===0;
+    },{tiles,shown});
+    await waitPreview(true);
+    const initialReads = routes.tileRequests.length;
     await toggle(tiles);
+    await waitPreview(false);
     await useCatalog();
+    await waitPreview(true);
+    ok(initialReads>0 && initialReads===routes.tileRequests.length,'Restoring the same visible USBF tile avoids a second range read');
     ok(await mapRow(tiles).locator('[data-added-toggle]').isChecked() &&
       await page.evaluate(() => PortalLayers.layers.size === 1), 'Selecting a hidden PMTiles preview restores it without duplicating it');
 

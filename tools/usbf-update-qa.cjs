@@ -31,6 +31,36 @@ function harness({noDisplay=false}={}){
 }
 (async()=>{
  const h=harness(),api=h.api,parsed=api.parseManifest(h.live);
+ // A returned tile may be transferred into a MapLibre worker immediately.
+ {
+   const url='pmtiles://'+api.parseDisplay(display()).url+'/16/11200/';
+   let reads=0;
+   const protocol={tile:async()=>({data:new Uint8Array([++reads,42])})};
+   const tile=(key,source=protocol)=>api.readTile(source,{url:key});
+   const first=await tile(url+'2');
+   structuredClone(first.data,{transfer:[first.data.buffer]});
+   ok((await tile(url+'2')).data[1]===42&&reads===1,'A worker transfer cannot detach the cached tile');
+   await tile(url.replace('a'.repeat(64),'b'.repeat(64))+'2');
+   ok(reads===2,'A new release cannot reuse old map geometry');
+   api.clearDisplayTiles();
+   await tile(url+'2');
+   ok(reads===3,'Clearing the map cache forces a fresh read');
+   const pending=tile(url+'3');api.clearDisplayTiles();await pending;
+   await tile(url+'3');
+   ok(reads===5,'Responses from before a cache clear cannot refill it');
+   const unversioned=url.split('?')[0]+'/16/11200/2';
+   await tile(unversioned);await tile(unversioned);
+   ok(reads===7,'Unversioned tile sources bypass the USBF cache');
+   let noStore=0;
+   const transient={tile:async()=>({data:new Uint8Array([++noStore]),cacheControl:'private, no-store'})};
+   await tile(url+'2',transient);await tile(url+'2',transient);
+   ok(noStore===2,'A no-store response is never kept in the preview cache');
+   let large=0;
+   const big={tile:async()=>{large++;return {data:new Uint8Array(3*1024*1024)};}};
+   for(const y of [4,5,4,6,5])await tile(url+y,big);
+   ok(large===4,'The byte limit evicts the least recently used tile');
+   api.clearDisplayTiles();
+ }
  // Preserve the original eight scientific/source-identity checks.
  ok(parsed.count===1&&parsed.buildings===1,'Published counts are validated from the current manifest');
  ok(api.selectTiles(parsed,[-76.991,38.9,-76.9905,38.901]).length===1,'Tile selection uses actual published footprint bounds at grid edges');

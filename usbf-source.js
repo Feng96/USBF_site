@@ -50,6 +50,35 @@
     if(data.schema_version!==1||data.type!=='pmtiles'||data.benchmark===true||data.partial_display===true||data.input_buildings!==release?.buildings||url.origin!=='https://data.source.coop'||!url.pathname.startsWith('/opengeos/us-buildings/USBF_display/releases/')||!url.pathname.endsWith('.pmtiles')||url.username||url.password||url.search||url.hash||data.source_layer!=='usbf'||!/^[a-f0-9]{64}$/.test(data.sha256)||release?.name!=='USBF_v1'||!Number.isFinite(Date.parse(release.updated))||!Number.isSafeInteger(release.buildings)||release.buildings<1||!Number.isSafeInteger(release.tiles)||release.tiles<1||!validBox(data.bounds)||!Number.isInteger(data.minzoom)||!Number.isInteger(data.maxzoom)||data.minzoom<0||data.maxzoom>22||data.minzoom>data.maxzoom||!Array.isArray(data.fields)||data.fields.length>100||!data.fields.every(name=>typeof name==='string'&&/^[a-zA-Z_][a-zA-Z0-9_]{0,99}$/.test(name))||!['usbf_id','cx','cy','height_m'].every(name=>data.fields.includes(name)))throw Error('The building map publication is not supported.');
     return {...data,url:url.href+'?v='+data.sha256,source_release:clone(release)};
   }
+  // MapLibre releases tile buffers when the last visible style goes away.
+  // Reuse only the exact release + coordinate, across maps in this page.
+  const displayTiles=new Map(), maxDisplayBytes=8*1024*1024;
+  let displayBytes=0, displayGeneration=0;
+  function clearDisplayTiles(){
+    displayGeneration++;displayTiles.clear();displayBytes=0;
+  }
+  async function readTile(protocol,request,controller){
+    const key=request.url;
+    if(!/^pmtiles:\/\/https:\/\/data\.source\.coop\/opengeos\/us-buildings\/USBF_display\/releases\/[^?#]+\.pmtiles\?v=[a-f0-9]{64}\/\d+\/\d+\/\d+$/.test(key))
+      return protocol.tile(request,controller);
+    const cached=displayTiles.get(key);
+    if(cached){
+      displayTiles.delete(key);displayTiles.set(key,cached);
+      // The worker takes ownership of the returned buffer.
+      return {...cached,data:cached.data.slice()};
+    }
+    const generation=displayGeneration;
+    const tile=await protocol.tile(request,controller),size=tile?.data?.byteLength;
+    if(!size||size>maxDisplayBytes||controller?.signal?.aborted||generation!==displayGeneration||
+        displayTiles.has(key)||/\bno-store\b/i.test(tile.cacheControl||''))return tile;
+    while(displayTiles.size>=128||displayBytes+size>maxDisplayBytes){
+      const oldest=displayTiles.keys().next().value;
+      displayBytes-=displayTiles.get(oldest).data.byteLength;
+      displayTiles.delete(oldest);
+    }
+    displayTiles.set(key,{...tile,data:tile.data.slice()});displayBytes+=size;
+    return tile;
+  }
   async function getDisplay(signal){const url=new URL(displayManifestURL);url.searchParams.set('_check',Date.now());return parseDisplay(await readJSON(url,{signal,optional:true}));}
   async function getPublication(signal){
     const url=new URL(manifestURL);url.searchParams.set('_check',Date.now());
@@ -183,6 +212,7 @@
     };
     l.cancelAnalysis=()=>{generation++;for(const cancel of Array.from(metadataWaits))cancel();for(const [id,job] of jobs){worker?.postMessage({type:'cancel',id});job.cleanup();job.reject(aborted());}jobs.clear();l.analysisState.loading=false;update();};
     l.clearCache=({preserveActive=false}={})=>{
+      clearDisplayTiles();
       if(preserveActive&&(jobs.size||metadataWaits.size))return false;
       l.cancelAnalysis();worker?.terminate();worker=null;cache.clear();cacheSize=0;manifestAt=0;l.analysisState={...l.analysisState,loading:false,cached:false,error:null};status();return true;
     };
@@ -194,7 +224,7 @@
         if(!next&&l.renderTiled)throw Error('The map publication is unavailable. The last map is still shown.');
         l.releaseWarning='';
         if(next&&connection.display?.sha256!==next.sha256){
-          if(l.renderTiled&&map.getSource(l.id)?.setUrl){map.getSource(l.id).setUrl('pmtiles://'+next.url);connection.display=next;l.displayRelease=clone(next.source_release);l.displayStale=!!manifest&&l.displayRelease.updated!==manifest.updated;manifestAt=0;l.releaseWarning='';}
+          if(l.renderTiled&&map.getSource(l.id)?.setUrl){clearDisplayTiles();map.getSource(l.id).setUrl('pmtiles://'+next.url);connection.display=next;l.displayRelease=clone(next.source_release);l.displayStale=!!manifest&&l.displayRelease.updated!==manifest.updated;manifestAt=0;l.releaseWarning='';}
           else l.releaseWarning='A building map is available. Remove this layer and add it again to open the map.';
         }
         l.releaseWarning=l.releaseWarning||'';status();
@@ -204,8 +234,8 @@
     const visible=()=>{if(l.visible&&document.visibilityState==='visible'&&Date.now()-lastCheck>30000)checkUpdates();};
     document.addEventListener('visibilitychange',visible);
     l.reload=()=>{l.syncCoverageStyle();status();};l.checkUpdates=checkUpdates;
-    l.stop=()=>{if(stopped)return;stopped=true;l.cancelAnalysis();clearInterval(interval);worker?.terminate();worker=null;cache.clear();cacheSize=0;document.removeEventListener('visibilitychange',visible);if(map.getLayer(coverageLayer))map.removeLayer(coverageLayer);if(map.getSource(coverageSource))map.removeSource(coverageSource);};
+    l.stop=()=>{if(stopped)return;stopped=true;clearDisplayTiles();l.cancelAnalysis();clearInterval(interval);worker?.terminate();worker=null;cache.clear();cacheSize=0;document.removeEventListener('visibilitychange',visible);if(map.getLayer(coverageLayer))map.removeLayer(coverageLayer);if(map.getSource(coverageSource))map.removeSource(coverageSource);};
     coverage(manifest);status();
   }
-  globalThis.PortalUSBF={entry,columns,parseManifest,selectTiles,buffered,tileURL,normalize,attach,prepare,parseDisplay,validBox,contains,intersects,pollMs,manifestURL,displayManifestURL};
+  globalThis.PortalUSBF={entry,readTile,clearDisplayTiles,columns,parseManifest,selectTiles,buffered,tileURL,normalize,attach,prepare,parseDisplay,validBox,contains,intersects,pollMs,manifestURL,displayManifestURL};
 })();

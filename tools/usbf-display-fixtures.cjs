@@ -18,7 +18,7 @@ function createFixtures(options={}){
  const publication={release:'USBF_v1',updated_utc:updated,layout:'flat_half_degree_geographic_tiles',crs:'EPSG:4326',tile_degrees:.5,scope:'CONUS48+DC',tiles:1,buildings:1,files:[copy(tileInfo)],description:display.description};
  return {directory,sidecar,feature:copy(feature),bounds:sidecar.near.bounds,center:[cx,cy],parquet,parquetPath,pmtiles,display,publication,displayPath,parquetURL:namespace+'USBF_v1/'+tileInfo.path,namespace};
 }
-async function installRoutes(page,fixtures){
+async function installRoutes(page,fixtures,{displayCacheControl='no-store'}={}){
  const state={geoRequests:[],tileRequests:[],manifestRequests:[],holdRaw:false,failManifest:false,held:[]},cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET, HEAD, OPTIONS','access-control-allow-headers':'Range, If-Match','access-control-expose-headers':'Content-Range, Accept-Ranges, ETag, Content-Length','cache-control':'no-store'};
  function rangeResponse(request,body,etag,type){
   const value=request.headers().range;if(!value)return {status:200,contentType:type,headers:{...cors,etag,'accept-ranges':'bytes','content-length':String(body.length)},body};
@@ -33,7 +33,10 @@ async function installRoutes(page,fixtures){
    return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify(url.pathname.includes('/USBF_display/')?fixtures.display:fixtures.publication)});
   }
   if(url.pathname.endsWith('/'+fixtures.displayPath)){
-   state.tileRequests.push({url:url.href,range:request.headers().range});return route.fulfill(rangeResponse(request,fixtures.pmtiles.archive,'"'+fixtures.display.sha256+'"','application/vnd.pmtiles'));
+   state.tileRequests.push({url:url.href,range:request.headers().range});
+   const result=rangeResponse(request,fixtures.pmtiles.archive,'"'+fixtures.display.sha256+'"','application/vnd.pmtiles');
+   result.headers['cache-control']=displayCacheControl;
+   return route.fulfill(result);
   }
   if(url.origin+decodeURIComponent(url.pathname)===fixtures.parquetURL){
    state.geoRequests.push({url:url.href,range:request.headers().range});if(state.holdRaw)await new Promise(resolve=>state.held.push(resolve));
